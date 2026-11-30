@@ -25,10 +25,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e .
 
-      - name: Smoke test (imports, app, settings, security, module registry)
+      - name: Smoke test (app, settings, security, crypto, cors, lifespan, async db)
         run: python scripts/smoke_test.py
 
-      - name: Smoke test (HTTP через httpx)
+      - name: Smoke test (HTTP через httpx, lifespan startup/shutdown)
         run: python scripts/smoke_http.py
 
       - name: Build wheel and verify py.typed

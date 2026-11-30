@@ -14,15 +14,15 @@ from neurocad_dev import create_app, Module
 
 ```python
 from fastapi import APIRouter
-from fastapi.middleware.cors import CORSMiddleware
 
 from neurocad_dev import Module, create_app
+from neurocad_dev.utils.cors import setup_cors
 
 router = APIRouter()
 
 
 @router.get("/hello/{name}")
-def hello(name: str) -> dict[str, str]:
+async def hello(name: str) -> dict[str, str]:
     return {"hello": name}
 
 
@@ -31,7 +31,7 @@ users = Module(name="users", router=router, prefix="/users")
 app = create_app(title="My API", version="1.0.0")
 app.include_module(users)
 
-app.add_middleware(CORSMiddleware, allow_origins=["*"])
+setup_cors(app, host="127.0.0.1")  # на localhost middleware не добавляется
 app.get("/health")(lambda: {"ok": True})
 ```
 
@@ -52,9 +52,15 @@ curl localhost:8000/users/hello/Alice   # {"hello":"Alice"}
 | `neurocad_dev.create_app` | обёртка `create_app(**kwargs) -> App` |
 | `neurocad_dev.Settings` | база на `pydantic-settings` (`.env`, `env="dev"`, `secret_key`) |
 | `neurocad_dev.utils.security` | `hash_password` / `verify_password` (scrypt), JWT на PyJWT |
-| `neurocad_dev.utils.logging` | `setup_logging()`, `get_logger(name)` |
+| `neurocad_dev.utils.crypto` | `Crypto` — обратимое шифрование Fernet (ключи в БД) |
+| `neurocad_dev.utils.cors` | `setup_cors(app, host)` — на localhost CORS выключен |
+| `neurocad_dev.utils.lifespan` | `get_lifespan(startup, shutdown)` — фабрика lifespan |
+| `neurocad_dev.utils.testing` | `Client` — httpx-клиент с bearer-токеном для тестов |
+| `neurocad_dev.utils.logging` | `setup_logging()`, `get_logger(name)` — stdlib → journald, без файлов |
 | `neurocad_dev.db.base` | `Base`, `TimestampMixin` (SQLAlchemy 2.0) |
-| `neurocad_dev.db.session` | `engine`, `SessionLocal`, `get_session` (FastAPI dependency), `DB` |
+| `neurocad_dev.db.session` | **async**: `engine`, `SessionLocal`, `get_session`, `DB` |
+| `neurocad_dev.db.sqlite` | `apply_sqlite_pragmas` (WAL, busy_timeout, FK), `make_session_factory`, `ping` |
+| `neurocad_dev.db.mysql` | `init_mysql(url)`, `close_mysql()`, `get_db_mysql` — asyncmy, ленивая инициализация |
 
 Пакет полностью типизирован (`py.typed`).
 
@@ -65,8 +71,8 @@ from neurocad_dev import Settings
 
 
 class MySettings(Settings):
-    db_url: str = "sqlite:///./app.db"
-
+    app_host: str = "127.0.0.1"
+    database_url: str = "sqlite+aiosqlite:///./app.db"
 
 settings = MySettings()  # читает .env, лишние переменные игнорируются
 ```
@@ -93,12 +99,14 @@ refresh = create_token("user-42", settings.secret_key, token_type="refresh")
 decode_token(refresh, settings.secret_key, token_type="refresh")
 ```
 
-### БД
+### БД (async)
 
 ```python
+from sqlalchemy import select
 from sqlalchemy.orm import Mapped, mapped_column
 
-# engine создаётся из DATABASE_URL (по умолчанию sqlite:///./app.db)
+# engine создаётся из DATABASE_URL (по умолчанию sqlite+aiosqlite:///./app.db)
+# MySQL: DATABASE_URL=mysql+asyncmy://user:pass@host:3306/db
 from neurocad_dev.db.base import Base, TimestampMixin
 from neurocad_dev.db.session import DB
 
@@ -109,8 +117,61 @@ class User(TimestampMixin, Base):
 
 
 @router.get("/users")
-def list_users(db: DB):
-    return db.query(User).all()
+async def list_users(db: DB):
+    return (await db.execute(select(User))).scalars().all()
+```
+
+MySQL-движок создаётся лениво и проверяется при старте:
+
+```python
+from neurocad_dev.db.mysql import close_mysql, init_mysql
+from neurocad_dev.utils.lifespan import get_lifespan
+
+
+async def startup(app) -> None:
+    if settings.database_url:
+        await init_mysql(settings.database_url)
+
+
+async def shutdown(app) -> None:
+    await close_mysql()
+```
+
+### CORS
+
+```python
+from neurocad_dev.utils.cors import setup_cors
+
+setup_cors(app, host=settings.app_host)  # 127.0.0.1/localhost → ничего не добавляет
+```
+
+### Шифрование секретов
+
+```python
+from neurocad_dev.utils.crypto import Crypto, generate_key
+
+key = generate_key()                       # в .env: NEUROCAD_SECRET_KEY=...
+crypto = Crypto(settings.neurocad_secret_key)
+token = crypto.encrypt("sk-...")           # хранить в БД
+assert crypto.decrypt(token) == "sk-..."
+```
+
+### Тестирование живого инстанса
+
+```python
+from neurocad_dev.utils.testing import Client
+
+client = Client("http://127.0.0.1:8000")
+client.login("/auth/login", username="admin", password="secret")
+client.get("/health").raise_for_status()
+```
+
+### Логирование
+
+stdout/stderr, без файлов — на проде journald забирает их сам:
+
+```bash
+journalctl -u project-backend -f
 ```
 
 ## Принципы

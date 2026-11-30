@@ -1,32 +1,47 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-
-_DEFAULT_URL = "sqlite:///./app.db"
-
-engine = create_engine(
-    os.getenv("DATABASE_URL", _DEFAULT_URL),
-    pool_pre_ping=True,
-    connect_args={"check_same_thread": False}
-    if os.getenv("DATABASE_URL", _DEFAULT_URL).startswith("sqlite")
-    else {},
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
 )
-SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+
+_DEFAULT_SQLITE_URL = "sqlite+aiosqlite:///./app.db"
+
+DATABASE_URL: str = os.getenv("DATABASE_URL", "") or _DEFAULT_SQLITE_URL
+IS_SQLITE: bool = DATABASE_URL.startswith("sqlite")
+
+engine: AsyncEngine = create_async_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    echo=False,
+    # SQLite's async adapter wants check_same_thread=False.
+    connect_args={"check_same_thread": False} if IS_SQLITE else {},
+)
+
+if IS_SQLITE:
+    from neurocad_dev.db.sqlite import apply_sqlite_pragmas
+
+    apply_sqlite_pragmas(engine)
+
+SessionLocal = async_sessionmaker(
+    engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autoflush=False,
+)
 
 
-def get_session() -> Iterator[Session]:
-    """FastAPI dependency yielding a SQLAlchemy session."""
-    session = SessionLocal()
-    try:
+async def get_session() -> AsyncIterator[AsyncSession]:
+    """FastAPI dependency yielding an ``AsyncSession``."""
+    async with SessionLocal() as session:
         yield session
-    finally:
-        session.close()
 
 
-DB = Annotated[Session, Depends(get_session)]
+DB = Annotated[AsyncSession, Depends(get_session)]

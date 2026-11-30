@@ -5,23 +5,39 @@
 #          curl localhost:8000/users/hello/Alice
 
 from fastapi import APIRouter
-from fastapi.middleware.cors import CORSMiddleware
 
 from neurocad_dev import Module, create_app
+from neurocad_dev.utils.cors import setup_cors
+from neurocad_dev.utils.lifespan import get_lifespan
 
 # A module is a plain APIRouter wrapped with a name and a mount prefix.
 users_router = APIRouter(tags=["users"])
 
 
 @users_router.get("/hello/{name}")
-def hello(name: str) -> dict[str, str]:
+async def hello(name: str) -> dict[str, str]:
     return {"hello": name}
 
 
 users_module = Module(name="users", router=users_router, prefix="/users")
 
-app = create_app(title="My API", version="1.0.0")
+
+async def startup(app) -> None:
+    print("startup")
+
+
+async def shutdown(app) -> None:
+    print("shutdown")
+
+
+app = create_app(
+    title="My API",
+    version="1.0.0",
+    lifespan=get_lifespan(startup, shutdown),
+)
 app.include_module(users_module)
 
-app.add_middleware(CORSMiddleware, allow_origins=["*"])
+# Skipped automatically on 127.0.0.1/localhost, enabled on a real host.
+setup_cors(app, host="127.0.0.1")
+
 app.get("/health")(lambda: {"ok": True})
