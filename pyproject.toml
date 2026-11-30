@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "neurocad-dev"
+version = "0.1.0"
+description = "Thin FastAPI scaffold for building modular applications"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "aleksmir", email = "aleksmir@list.ru" }]
+keywords = ["fastapi", "framework", "modules", "neurocad"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+dependencies = [
+    "fastapi>=0.115",
+    "pydantic>=2",
+    "pydantic-settings>=2",
+    "PyJWT>=2.8",
+    "sqlalchemy>=2",
+]
+
+[project.urls]
+Homepage = "https://github.com/aleksmir-dev/neurocad-dev"
+Repository = "https://github.com/aleksmir-dev/neurocad-dev"
+Issues = "https://github.com/aleksmir-dev/neurocad-dev/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["neurocad_dev"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"neurocad_dev/py.typed" = "neurocad_dev/py.typed"
+
+[tool.hatch.build.targets.sdist]
+include = ["neurocad_dev", "examples", "README.md", "LICENSE"]
