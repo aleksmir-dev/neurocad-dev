@@ -2,8 +2,11 @@
 
 import asyncio
 import os
+import sys
+import tempfile
+from pathlib import Path
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from sqlalchemy import Integer, String, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -22,7 +25,7 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.1.0"
+assert __version__ == "0.1.1"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 
@@ -172,6 +175,115 @@ def test_lifespan_and_db() -> None:
     asyncio.run(main())
 
 
+def _make_app_tree(tmpdir: str) -> str:
+    """Create an importable fake project package with two modules, one broken."""
+    root = Path(tmpdir)
+    pkg = root / "fakecore"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("")
+    for name in ("zzz", "aaa"):
+        module = pkg / name
+        module.mkdir()
+        (module / "__init__.py").write_text(
+            "from fastapi import APIRouter\n"
+            f"router = APIRouter(prefix='/{name}')\n"
+            f"router.get('')(lambda: {{'module': '{name}'}})\n"
+        )
+    (pkg / "_private").mkdir()  # skipped: prefix "_"
+    sys.path.insert(0, str(root))
+    return "fakecore"
+
+
+def test_dependencies_and_errors() -> None:
+    from fastapi.testclient import TestClient
+
+    from neurocad_dev.core.dependencies import BearerAuth, CurrentUser
+    from neurocad_dev.core.errors import ConflictError, register_exception_handlers
+
+    key = "deps-key-0123456789-0123456789abc"
+    auth = BearerAuth(key)
+    users_router = APIRouter()
+
+    @users_router.get("/me")
+    async def me(user: CurrentUser = Depends(auth.require)) -> dict[str, str]:
+        return {"sub": user.subject}
+
+    @users_router.get("/whoami")
+    async def whoami(user: CurrentUser | None = Depends(auth.optional)) -> dict[str, bool]:
+        return {"authenticated": user is not None}
+
+    router = APIRouter(prefix="/x")
+    router.get("/boom")(lambda: _raise(ConflictError("taken", details={"id": 1})))
+
+    app = create_app()
+    app.include_router(users_router, prefix="/u")
+    app.include_router(router)
+    register_exception_handlers(app)
+
+    client = TestClient(app)
+    assert client.get("/u/me").status_code == 401
+    assert client.get("/u/me", headers={"Authorization": f"Bearer {create_access_token('u1', key, 60)}"}).json() == {"sub": "u1"}
+    assert client.get("/u/me", headers={"Authorization": "Bearer garbage"}).status_code == 401
+    # a refresh token is not an access token
+    refresh = create_token("u1", key, token_type="refresh")
+    assert client.get("/u/me", headers={"Authorization": f"Bearer {refresh}"}).status_code == 401
+
+    assert client.get("/u/whoami").json() == {"authenticated": False}
+
+    r = client.get("/x/boom")
+    assert r.status_code == 409 and r.json() == {"detail": "taken", "details": {"id": 1}}
+
+
+def _raise(exc: Exception) -> None:
+    raise exc
+
+
+def test_discovery() -> None:
+    from neurocad_dev.core.discovery import discover_modules, iter_module_names, load_module
+
+    with tempfile.TemporaryDirectory() as tmp:
+        package = _make_app_tree(tmp)
+        try:
+            names = [name for name, _ in iter_module_names(package)]
+            assert names == ["aaa", "zzz"], names  # sorted, "_private" skipped
+
+            modules = discover_modules(package)
+            assert [m.name for m in modules] == ["aaa", "zzz"]
+            assert modules[0].router.prefix == "/aaa"
+
+            assert load_module(package, "zzz").name == "zzz"
+        finally:
+            sys.path.remove(tmp)
+
+        # Broken module: no router in __init__.py -> fail fast
+        broken = Path(tmp) / "brokenpkg"
+        broken.mkdir()
+        (broken / "__init__.py").write_text("")
+        (broken / "nomodule").mkdir()
+        (broken / "nomodule" / "__init__.py").write_text("")
+        (broken / "nopkg").mkdir()
+        (broken / "nopkg" / "x.py").write_text("")
+        sys.path.insert(0, tmp)
+        try:
+            # Generators are lazy: consume them to trigger the fail-fast checks.
+            for func in (discover_modules, iter_module_names):
+                try:
+                    list(func("brokenpkg"))
+                except (ImportError, AttributeError):
+                    pass
+                else:
+                    raise AssertionError(f"{func.__name__} must fail fast on a bad module")
+        finally:
+            sys.path.remove(tmp)
+
+        try:
+            discover_modules("definitely_not_a_package")
+        except ModuleNotFoundError:
+            pass
+        else:
+            raise AssertionError("unknown module root must raise ModuleNotFoundError")
+
+
 if __name__ == "__main__":
     test_app()
     test_settings()
@@ -180,4 +292,6 @@ if __name__ == "__main__":
     test_crypto()
     test_cors()
     test_lifespan_and_db()
+    test_dependencies_and_errors()
+    test_discovery()
     print("smoke_test: OK")

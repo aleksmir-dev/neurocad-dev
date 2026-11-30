@@ -59,9 +59,15 @@ def create_access_token_expires_in(
     expires_delta: timedelta = timedelta(minutes=30),
     *,
     algorithm: str = ALGORITHM,
+    token_type: str | None = "access",
     **claims: Any,
 ) -> str:
-    """Create a signed JWT with ``sub`` and ``exp``, plus extra claims."""
+    """Create a signed JWT with ``sub`` and ``exp``, plus extra claims.
+
+    ``token_type`` is written to the ``type`` claim (``"access"`` by default,
+    ``None`` omits it) — :class:`neurocad_dev.core.dependencies.BearerAuth`
+    checks it to reject refresh tokens on protected endpoints.
+    """
     now = datetime.now(UTC)
     payload: dict[str, Any] = {
         **claims,
@@ -69,6 +75,8 @@ def create_access_token_expires_in(
         "iat": now,
         "exp": now + expires_delta,
     }
+    if token_type is not None:
+        payload["type"] = token_type
     return jwt.encode(payload, secret_key, algorithm=algorithm)
 
 
@@ -80,12 +88,13 @@ def create_access_token(
     algorithm: str = ALGORITHM,
     **claims: Any,
 ) -> str:
-    """Create a signed JWT with ``sub`` and ``exp``, TTL in seconds."""
+    """Create a signed access JWT (``type="access"``), TTL in seconds."""
     return create_access_token_expires_in(
         subject,
         secret_key,
         timedelta(seconds=expires_in),
         algorithm=algorithm,
+        token_type="access",
         **claims,
     )
 
@@ -98,11 +107,11 @@ def create_token(
     **claims: Any,
 ) -> str:
     """Create a signed JWT tagged with ``type`` (access/refresh), TTL in seconds."""
-    return create_access_token(
+    return create_access_token_expires_in(
         subject,
         secret_key,
-        expires_in,
-        type=token_type,
+        timedelta(seconds=expires_in),
+        token_type=token_type,
         **claims,
     )
 

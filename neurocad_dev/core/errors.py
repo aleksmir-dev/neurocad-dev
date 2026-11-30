@@ -1,13 +1,32 @@
-"""Domain exceptions and their HTTP mapping.
+"""Application errors and their HTTP mapping.
 
-Raise `AppError` subclasses from services; the handler registered in
-`app.main` turns them into JSON responses.
+Raise :class:`AppError` subclasses from services; :func:`register_exception_handlers`
+turns them into JSON ``{"detail": ..., "details": ...}`` responses.
+
+    from neurocad_dev.core.errors import ConflictError, register_exception_handlers
+
+    def create_user(...):
+        if exists:
+            raise ConflictError("email already registered")
+
+    app = create_app()
+    register_exception_handlers(app)
 """
 
 from __future__ import annotations
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+
+__all__ = [
+    "AppError",
+    "BadRequestError",
+    "NotFoundError",
+    "ConflictError",
+    "ForbiddenError",
+    "app_error_handler",
+    "register_exception_handlers",
+]
 
 
 class AppError(Exception):
@@ -19,6 +38,10 @@ class AppError(Exception):
         super().__init__(message)
         self.message = message
         self.details = details
+
+
+class BadRequestError(AppError):
+    status_code = status.HTTP_400_BAD_REQUEST
 
 
 class NotFoundError(AppError):
@@ -41,4 +64,5 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    """Map :class:`AppError` and its subclasses to JSON responses."""
     app.add_exception_handler(AppError, app_error_handler)

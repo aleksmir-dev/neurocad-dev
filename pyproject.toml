@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neurocad-dev"
-version = "0.1.0"
+version = "0.1.1"
 description = "Thin FastAPI scaffold for building modular applications"
 readme = "README.md"
 license = "MIT"
@@ -35,9 +35,6 @@ dependencies = [
     "httpx>=0.27",
 ]
 
-[project.scripts]
-neurocad-dev = "neurocad_dev.cli:main"
-
 [project.urls]
 Homepage = "https://github.com/aleksmir-dev/neurocad-dev"
 Repository = "https://github.com/aleksmir-dev/neurocad-dev"
@@ -46,7 +43,6 @@ Issues = "https://github.com/aleksmir-dev/neurocad-dev/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["neurocad_dev"]
 
-# Never ship bytecode or editor state from the template tree.
 [tool.hatch.build]
 exclude = [
     "**/__pycache__",

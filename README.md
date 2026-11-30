@@ -35,7 +35,7 @@ setup_cors(app, host="127.0.0.1")  # на localhost middleware не добавл
 app.get("/health")(lambda: {"ok": True})
 ```
 
-Полный пример — в [`examples/main.py`](examples/main.py):
+Полный пример — в [`examples/main.py`](examples/main.py) (модуль, JWT, ошибки, БД):
 
 ```bash
 uvicorn examples.main:app --reload
@@ -61,47 +61,63 @@ curl localhost:8000/users/hello/Alice   # {"hello":"Alice"}
 | `neurocad_dev.db.session` | **async**: `engine`, `SessionLocal`, `get_session`, `DB` |
 | `neurocad_dev.db.sqlite` | `apply_sqlite_pragmas` (WAL, busy_timeout, FK), `make_session_factory`, `ping` |
 | `neurocad_dev.db.mysql` | `init_mysql(url)`, `close_mysql()`, `get_db_mysql` — asyncmy, ленивая инициализация |
-| `neurocad_dev.core.template` | `Template`, `TemplateFile` — описание шаблона проекта |
-| `neurocad_dev.utils.template_render` | `load_template`, `render_template`, `render_package_template` |
-| `neurocad_dev.cli` | `neurocad-dev init` — CLI-генератор проекта |
+| `neurocad_dev.core.discovery` | `discover_modules("app.core")` — автодискавери модулей |
+| `neurocad_dev.core.errors` | `AppError`/`NotFoundError`/…, `register_exception_handlers` |
+| `neurocad_dev.core.dependencies` | `BearerAuth(secret)` → `auth.require` / `auth.optional`, `CurrentUser` |
 
-Пакет полностью типизирован (`py.typed`) и поставляет шаблон проекта внутри wheel.
+Пакет полностью типизирован (`py.typed`). Генератора проектов и шаблонов
+в нём нет — модули и функции используются напрямую.
 
-## Генератор проекта
+## Модули и автодискавери
 
-```bash
-neurocad-dev --version
-neurocad-dev templates                     # список шаблонов
-neurocad-dev init my_app                   # -> ./my_app
-neurocad-dev init my_app --title "My App" --host app.example.com
+Модуль — это обычный `APIRouter` с префиксом, равным имени папки. Пакет
+находит все модули в `app/core/*` (плоско, уникальные имена), берёт `router`
+из `__init__.py`, сортирует по имени и падает сразу на любой опечатке::
+
+    # app/utils/routes.py
+    from neurocad_dev.core.discovery import discover_modules
+
+    def setup_routes(app):
+        for module in discover_modules("app.core"):
+            app.include_module(module)
+
+    # app/core/users/__init__.py
+    from .router import router      # router = APIRouter(prefix="/users")
+    __all__ = ["router"]
+
+## Ошибки как HTTP
+
+```python
+from neurocad_dev.core.errors import NotFoundError, register_exception_handlers
+
+register_exception_handlers(app)   # один раз при сборке приложения
+
+@router.get("/users/{user_id}")
+async def get_user(user_id: int):
+    raise NotFoundError("user not found", details={"id": user_id})  # -> 404 JSON
 ```
 
-Раскладывает каркас из Части 2 ТЗ: `back/` (FastAPI + `app/utils/routes.py`
-с автодискавери `app/core/*`), `front/` (React + Vite + TS, `src/core/*`
-зеркалит `back/app/core/*`), `deploy/` (systemd, nginx, deploy/migrate/backup),
-`Makefile`, `.env.example`, `README.md`.
+## Аутентификация
 
-Правила шаблона:
+Секрет берётся из настроек, поэтому зависимость создаётся на приложение:
 
-* `{{ project_name }}`, `{{ project_title }}`, `{{ project_host }}`,
-  `{{ app_module }}` подставляются в пути и в содержимое;
-* `*.ts`, `*.tsx`, `*.js` **не** рендерятся (JSX-скобки и `${}` в шаблонных
-  строках не трогаются);
-* dotfiles в шаблоне хранятся как `__dot__gitignore` / `__dot__env.example`
-  (renderer возвращает настоящие имена);
-* `__pycache__`, `node_modules`, `.venv`, `dist` в шаблон никогда не попадают.
+```python
+from fastapi import Depends
+from neurocad_dev.core.dependencies import BearerAuth, CurrentUser
 
-Дальше — обычный цикл:
+auth = BearerAuth(settings.secret_key)          # проверяет type == "access"
 
-```bash
-cd my_app
-cp back/.env.example back/.env          # SECRET_KEY
-make install
-make dev-back                           # http://127.0.0.1:8000/docs
-make dev-front                          # http://127.0.0.1:5173
-make types                              # types.ts из OpenAPI (бэк должен быть запущен)
-make test
+@router.get("/me")
+async def me(user: CurrentUser = Depends(auth.require)):      # 401 без токена
+    return {"sub": user.subject}
+
+@router.get("/feed")
+async def feed(user: CurrentUser | None = Depends(auth.optional)):  # None для гостя
+    return {"personalised": user is not None}
 ```
+
+`create_access_token()` ставит `type="access"`, `create_token(...,
+token_type="refresh")` — `"refresh"`; `auth.require` отвергает refresh-токены.
 
 ### Настройки
 

@@ -31,19 +31,20 @@ jobs:
       - name: Smoke test (HTTP через httpx, lifespan startup/shutdown)
         run: python scripts/smoke_http.py
 
-      - name: Template + CLI tests (init renders the full project)
-        run: python scripts/test_templates.py
+      - name: Editable install check (pip install -e, as consumers do)
+        run: |
+          python -m venv /tmp/editable-venv
+          /tmp/editable-venv/bin/pip install --quiet --upgrade pip
+          /tmp/editable-venv/bin/pip install --quiet -e .
+          /tmp/editable-venv/bin/python -c "import neurocad_dev; print(neurocad_dev.__version__)"
 
-      - name: Build wheel, verify py.typed and CLI
+      - name: Build wheel and verify py.typed
         if: matrix.python-version == '3.12'
         run: |
           pip install build
           python -m build --wheel
           unzip -l dist/*.whl | grep py.typed
-          python -m venv /tmp/cli-venv
-          /tmp/cli-venv/bin/pip install --quiet "$(ls dist/*.whl)"
-          /tmp/cli-venv/bin/neurocad-dev --version
-          /tmp/cli-venv/bin/neurocad-dev init /tmp/wheel-project
-          test -f /tmp/wheel-project/back/app/main.py
-          test -f /tmp/wheel-project/front/src/utils/router.tsx
+          python -m venv /tmp/wheel-venv
+          /tmp/wheel-venv/bin/pip install --quiet "$(ls dist/*.whl)"
+          /tmp/wheel-venv/bin/python -c "import neurocad_dev; print(neurocad_dev.__version__)"
           ! unzip -l dist/*.whl | grep -q "__pycache__"
