@@ -21,6 +21,9 @@ from sqlalchemy.ext.asyncio import (
 from neurocad_dev.db.sqlite import apply_sqlite_pragmas
 
 from app.utils.config import settings
+from app.utils.models import Base, TimestampMixin
+
+__all__ = ["Base", "TimestampMixin", "DB", "engine", "SessionLocal", "get_session", "dispose_engine"]
 
 IS_SQLITE: bool = settings.DATABASE_URL.startswith("sqlite")
 

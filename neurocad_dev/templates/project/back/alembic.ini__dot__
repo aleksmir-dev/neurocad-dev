@@ -1,0 +1,66 @@
+# Alembic configuration for {{project_title}}.
+#
+# Run from back/ with the venv active:
+#   alembic upgrade head
+#   alembic revision --autogenerate -m "add users"
+#   alembic downgrade -1
+#
+# Revisions are stored in nested year/month/day folders (see file_template and
+# env.py) — one directory per day keeps long histories browsable.
+
+[alembic]
+script_location = %(here)s/alembic
+prepend_sys_path = .
+path_separator = os
+compare_type = true
+compare_server_default = true
+recursive_version_locations = true
+version_locations = %(here)s/alembic/versions
+file_template = %%(year)d/%%(month).2d/%%(day).2d/%%(hour).2d%%(minute).2d%%(second).2d_%%(slug)s
+
+# Empty: the URL comes from app settings / DATABASE_URL in alembic/env.py.
+sqlalchemy.url =
+
+# New revisions are formatted with black. Without it `alembic revision`
+# fails with "Could not find entrypoint console_scripts.black" — run
+# `pip install black` (it is in [dev] of pyproject.toml) or delete this
+# section to skip formatting.
+[post_write_hooks]
+hooks = black
+black.type = console_scripts
+black.entrypoint = black
+black.options = -l 100 REVISION_SCRIPT_FILENAME
+
+[loggers]
+keys = root,sqlalchemy,alembic
+
+[handlers]
+keys = console
+
+[formatters]
+keys = generic
+
+[logger_root]
+level = WARNING
+handlers = console
+qualname =
+
+[logger_sqlalchemy]
+level = WARNING
+handlers =
+qualname = sqlalchemy.engine
+
+[logger_alembic]
+level = INFO
+handlers =
+qualname = alembic
+
+[handler_console]
+class = StreamHandler
+args = (sys.stderr,)
+level = NOTSET
+formatter = generic
+
+[formatter_generic]
+format = %(levelname)-5.5s [%(name)s] %(message)s
+datefmt = %H:%M:%S

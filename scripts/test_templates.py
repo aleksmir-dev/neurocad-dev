@@ -89,6 +89,9 @@ def test_packaged_project_template() -> None:
         "README.md",
         ".gitignore",
         "back/pyproject.toml",
+        "back/.alembic.ini",
+        "back/alembic/env.py",
+        "back/alembic/script.py.mako",
         "back/app/main.py",
         "back/app/utils/routes.py",
         "back/app/utils/db.py",
@@ -101,6 +104,8 @@ def test_packaged_project_template() -> None:
         "deploy/systemd/{{project_name}}-backend.service",
         "deploy/nginx/{{project_name}}.conf",
         "deploy/scripts/deploy.sh",
+        "deploy/scripts/install.sh",
+        "deploy/scripts/migrate.sh",
     }
     assert required <= paths, sorted(required - paths)
 
@@ -124,7 +129,16 @@ def test_packaged_project_template() -> None:
 
         service = (target / "deploy" / "systemd" / "acme_shop-backend.service").read_text()
         assert "/opt/acme_shop/back/current" in service
-        assert (target / "deploy" / "scripts" / "deploy.sh").stat().st_mode & 0o111
+        for script in ("deploy", "install", "migrate", "backup"):
+            path = target / "deploy" / "scripts" / f"{script}.sh"
+            assert path.is_file(), script
+            assert path.stat().st_mode & 0o111, f"{script}.sh is not executable"
+
+        # Systemd/nginx configs are owned by the repo and linked by install.sh.
+        assert (target / "deploy" / "systemd" / "acme_shop-backend.service").is_file()
+        assert (target / "deploy" / "nginx" / "acme_shop.conf").is_file()
+        install_sh = (target / "deploy" / "scripts" / "install.sh").read_text()
+        assert "ln -sfn" in install_sh and "/etc/systemd/system/" in install_sh
         assert (target / "back" / ".env.example").is_file()
 
 

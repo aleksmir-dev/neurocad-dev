@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
 from app.utils.routes import discover_modules  # noqa: E402
 
+DISCOVERED = [module.name for module in discover_modules()]
+
 
 def test_health() -> None:
     with TestClient(app) as client:
@@ -29,7 +31,15 @@ def test_cors_disabled_on_localhost() -> None:
 
 
 def test_modules_are_discovered_alphabetically() -> None:
-    names = [module.name for module in discover_modules()]
-    assert names == sorted(names)
-    assert "health" in names
-    assert list(app.modules) == names
+    assert DISCOVERED == sorted(DISCOVERED)
+    assert "health" in DISCOVERED
+    assert list(app.modules) == DISCOVERED
+
+
+def test_module_prefix_equals_directory_name() -> None:
+    with TestClient(app) as client:
+        paths = client.get("/openapi.json").json()["paths"]
+    for name in DISCOVERED:
+        assert any(path == f"/{name}" or path.startswith(f"/{name}/") for path in paths), (
+            f"module '{name}' has no route under /{name}"
+        )

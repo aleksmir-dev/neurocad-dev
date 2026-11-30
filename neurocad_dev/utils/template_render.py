@@ -47,9 +47,10 @@ PLACEHOLDER = re.compile(r"(?<!\{)\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}(?!\})")
 #: Extensions whose contents are copied verbatim (no placeholder substitution).
 RENDERED_SUFFIXES_EXCLUDED = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"})
 
-#: Prefix used to store dotfiles in the in-package template, so build
-#: tools cannot strip them: ``__dot__gitignore`` -> ``.gitignore``,
-#: ``__dot__env.example`` -> ``.env.example``.
+#: Marker used to store dotfiles in the in-package template, so build tools
+#: cannot strip them: ``__dot__gitignore`` -> ``.gitignore`` (prefix form, also
+#: works for ``.env.example``) and ``alembic.ini__dot__`` -> ``.alembic.ini``
+#: (suffix form, keeps the file extension so editors/linters see it).
 DOTFILE_PREFIX = "__dot__"
 
 
@@ -122,12 +123,18 @@ def packaged_templates_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "templates"
 
 
+def _normalise_segment(segment: str) -> str:
+    # ``__dot__gitignore`` -> ``.gitignore``; ``alembic.ini__dot__`` -> ``.alembic.ini``
+    if segment.startswith(DOTFILE_PREFIX):
+        return "." + segment[len(DOTFILE_PREFIX):]
+    if segment.endswith(DOTFILE_PREFIX):
+        return "." + segment[: -len(DOTFILE_PREFIX)]
+    return segment
+
+
 def _normalise_rel(path: str) -> str:
-    """Restore dotfiles: ``__dot__gitignore`` -> ``.gitignore`` (any segment)."""
-    return "/".join(
-        "." + segment[len(DOTFILE_PREFIX):] if segment.startswith(DOTFILE_PREFIX) else segment
-        for segment in path.split("/")
-    )
+    """Restore dotfiles in any segment (prefix or suffix form)."""
+    return "/".join(_normalise_segment(segment) for segment in path.split("/"))
 
 
 #: File and directory names never copied into a generated project.

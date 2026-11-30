@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
-# migrate.sh — run database migrations for the *current* backend release.
-# The template has no alembic yet; add `alembic` and drop the guard below.
+# migrate.sh — apply Alembic migrations for the *current* backend release.
+#
+#   sudo deploy/scripts/migrate.sh
 set -euo pipefail
 
 APP="{{project_name}}"
 CURRENT="/opt/${APP}/back/current"
+ENV_FILE="/etc/${APP}/backend.env"
 
-if [[ -d "${CURRENT}/alembic" ]]; then
-  cd "${CURRENT}"
-  "${CURRENT}/venv/bin/alembic" -c alembic.ini upgrade head
-  echo "migrations applied"
-else
-  echo "no alembic/ in ${CURRENT} — nothing to migrate"
-fi
+[[ -x "${CURRENT}/venv/bin/alembic" ]] || {
+  echo "no alembic in ${CURRENT}/venv — is the release installed?" >&2
+  exit 1
+}
+
+cd "${CURRENT}"
+set -a
+# shellcheck disable=SC1090
+source "${ENV_FILE}"
+set +a
+
+"${CURRENT}/venv/bin/alembic" -c alembic.ini upgrade head
+echo "migrations applied: ${CURRENT}"
