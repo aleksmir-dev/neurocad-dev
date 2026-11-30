@@ -1,0 +1,23 @@
+[Unit]
+Description={{project_title}} backend (FastAPI)
+After=network.target
+
+[Service]
+Type=simple
+User=app
+Group=app
+WorkingDirectory=/opt/{{project_name}}/back/current
+EnvironmentFile=/etc/{{project_name}}/backend.env
+ExecStart=/opt/{{project_name}}/back/current/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2
+Restart=on-failure
+RestartSec=3
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/{{project_name}}/data
+
+[Install]
+WantedBy=multi-user.target

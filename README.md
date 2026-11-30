@@ -61,8 +61,47 @@ curl localhost:8000/users/hello/Alice   # {"hello":"Alice"}
 | `neurocad_dev.db.session` | **async**: `engine`, `SessionLocal`, `get_session`, `DB` |
 | `neurocad_dev.db.sqlite` | `apply_sqlite_pragmas` (WAL, busy_timeout, FK), `make_session_factory`, `ping` |
 | `neurocad_dev.db.mysql` | `init_mysql(url)`, `close_mysql()`, `get_db_mysql` — asyncmy, ленивая инициализация |
+| `neurocad_dev.core.template` | `Template`, `TemplateFile` — описание шаблона проекта |
+| `neurocad_dev.utils.template_render` | `load_template`, `render_template`, `render_package_template` |
+| `neurocad_dev.cli` | `neurocad-dev init` — CLI-генератор проекта |
 
-Пакет полностью типизирован (`py.typed`).
+Пакет полностью типизирован (`py.typed`) и поставляет шаблон проекта внутри wheel.
+
+## Генератор проекта
+
+```bash
+neurocad-dev --version
+neurocad-dev templates                     # список шаблонов
+neurocad-dev init my_app                   # -> ./my_app
+neurocad-dev init my_app --title "My App" --host app.example.com
+```
+
+Раскладывает каркас из Части 2 ТЗ: `back/` (FastAPI + `app/utils/routes.py`
+с автодискавери `app/core/*`), `front/` (React + Vite + TS, `src/core/*`
+зеркалит `back/app/core/*`), `deploy/` (systemd, nginx, deploy/migrate/backup),
+`Makefile`, `.env.example`, `README.md`.
+
+Правила шаблона:
+
+* `{{ project_name }}`, `{{ project_title }}`, `{{ project_host }}`,
+  `{{ app_module }}` подставляются в пути и в содержимое;
+* `*.ts`, `*.tsx`, `*.js` **не** рендерятся (JSX-скобки и `${}` в шаблонных
+  строках не трогаются);
+* dotfiles в шаблоне хранятся как `__dot__gitignore` / `__dot__env.example`
+  (renderer возвращает настоящие имена);
+* `__pycache__`, `node_modules`, `.venv`, `dist` в шаблон никогда не попадают.
+
+Дальше — обычный цикл:
+
+```bash
+cd my_app
+cp back/.env.example back/.env          # SECRET_KEY
+make install
+make dev-back                           # http://127.0.0.1:8000/docs
+make dev-front                          # http://127.0.0.1:5173
+make types                              # types.ts из OpenAPI (бэк должен быть запущен)
+make test
+```
 
 ### Настройки
 

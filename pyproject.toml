@@ -35,6 +35,9 @@ dependencies = [
     "httpx>=0.27",
 ]
 
+[project.scripts]
+neurocad-dev = "neurocad_dev.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/aleksmir-dev/neurocad-dev"
 Repository = "https://github.com/aleksmir-dev/neurocad-dev"
@@ -43,8 +46,17 @@ Issues = "https://github.com/aleksmir-dev/neurocad-dev/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["neurocad_dev"]
 
+# Never ship bytecode or editor state from the template tree.
+[tool.hatch.build]
+exclude = [
+    "**/__pycache__",
+    "**/*.py[cod]",
+    "**/node_modules",
+    "**/.venv",
+]
+
 [tool.hatch.build.targets.wheel.force-include]
 "neurocad_dev/py.typed" = "neurocad_dev/py.typed"
 
 [tool.hatch.build.targets.sdist]
-include = ["neurocad_dev", "examples", "README.md", "LICENSE"]
+include = ["neurocad_dev", "examples", "scripts", "README.md", "LICENSE"]
