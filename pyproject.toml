@@ -55,7 +55,6 @@ exclude = [
 
 [tool.hatch.build.targets.wheel.force-include]
 "neurocad_dev/py.typed" = "neurocad_dev/py.typed"
-"neurocad_dev/front/dist" = "neurocad_dev/front/dist"
 
 [tool.hatch.build.targets.sdist]
 include = ["neurocad_dev", "examples", "scripts", "README.md", "LICENSE"]
