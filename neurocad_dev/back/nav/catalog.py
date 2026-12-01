@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.nav.models import NavModule, utcnow
+from neurocad_dev.core.discovery import NO_INIT_PREFIX, _import_flat
 from neurocad_dev.back.nav.roles import RoleService
 
 __all__ = ["ModuleCatalog", "folder_names"]
@@ -34,22 +35,32 @@ _SKIP_PREFIXES = ("_", ".")
 
 
 def folder_names(root: Path) -> list[str]:
-    """Module package names inside ``root``, sorted; empty if the root is missing."""
+    """Module names inside ``root``, sorted; empty if the root is missing.
+
+    Both shapes count: a package with ``__init__.py``, and a ``_nsp_<name>``
+    folder for projects that keep ``__init__.py`` out of their code
+    (see :mod:`neurocad_dev.core.discovery`).
+    """
     if not root.is_dir():
         return []
     names: list[str] = []
     for entry in sorted(root.iterdir(), key=lambda p: p.name):
-        if not entry.is_dir() or entry.name.startswith(_SKIP_PREFIXES):
+        if not entry.is_dir() or entry.name.startswith("."):
             continue
-        if entry.joinpath("__init__.py").is_file():
+        if entry.name.startswith(NO_INIT_PREFIX):
+            names.append(entry.name[len(NO_INIT_PREFIX) :])
+        elif not entry.name.startswith(_SKIP_PREFIXES) and entry.joinpath("__init__.py").is_file():
             names.append(entry.name)
     return names
 
 
 def _meta(package: str, name: str) -> tuple[str, str]:
-    """``(title, version)`` from the module package; falls back to the folder name."""
+    """``(title, version)`` from the module; falls back to the folder name."""
     try:
-        module = import_module(f"{package}.{name}")
+        if (Path(import_module(package).__path__[0]) / f"{NO_INIT_PREFIX}{name}").is_dir():
+            module = _import_flat(package, name)
+        else:
+            module = import_module(f"{package}.{name}")
     except Exception as exc:  # a broken module must not stop the app
         logger.warning("module %s could not be imported: %s", name, exc)
         return name, ""
