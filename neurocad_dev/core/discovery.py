@@ -124,8 +124,19 @@ def front_entries(package: str) -> dict[str, Path]:
 def load_module(package: str, name: str) -> Module:
     """Import one module folder and wrap its ``router`` into a :class:`Module`."""
     entry = Path(import_module(package).__path__[0]) / name
-    if entry.joinpath("__init__.py").is_file():
+    has_inits = entry.joinpath("__init__.py").is_file()
+    if has_inits:
         imported: Any = import_module(f"{package}.{name}")
+        if getattr(imported, "router", None) is None and _code_file(entry, name) is not None:
+            # `touch orders/__init__.py` is a reflex, and it silently turns the
+            # module into a package whose __init__ has no router: say so instead
+            # of a bare AttributeError that looks like a library bug
+            raise ImportError(
+                f"module '{package}/{name}': __init__.py exists but exports no 'router', "
+                f"while {_code_file(entry, name).name} does — remove "
+                f"{entry.name}/__init__.py (a module folder needs only module.py), "
+                f"or move 'router' into __init__.py and delete module.py"
+            )
     else:
         code = _code_file(entry, name)
         if code is None:

@@ -27,7 +27,7 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.8.1"
+assert __version__ == "0.8.2"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 
@@ -281,6 +281,63 @@ def test_discovery() -> None:
             assert module.document and module.document.VALUE == 42  # relative import worked
         finally:
             sys.path.remove(tmp)
+
+        # A stray __init__.py next to module.py: explain the fix, do not crash mysteriously.
+        stray = Path(tmp) / "straypkg"
+        stray.mkdir()
+        (stray / "__init__.py").write_text("")
+        (stray / "orders").mkdir()
+        (stray / "orders" / "__init__.py").write_text("")  # `touch` reflex
+        (stray / "orders" / "module.py").write_text(
+            "from fastapi import APIRouter\n\nrouter = APIRouter(prefix='/orders')\n"
+        )
+        sys.path.insert(0, tmp)
+        try:
+            try:
+                discover_modules("straypkg")
+            except ImportError as exc:
+                assert "remove orders/__init__.py" in str(exc), exc
+            else:
+                raise AssertionError("an empty __init__.py next to module.py must be explained")
+        finally:
+            sys.path.remove(tmp)
+
+        # A static route declared after a parameterised one is unreachable: warn.
+        from fastapi import APIRouter
+
+        from neurocad_dev.core.module import Module
+        from neurocad_dev.core.registry import _covers, _shadowed_routes
+
+        assert _covers("/orders/{order_id}", "/orders/summary")
+        assert not _covers("/orders/{order_id}", "/orders/a/b")
+        router = APIRouter(prefix="/orders")
+
+        @router.get("/{order_id}")
+        def _one(order_id: int) -> dict[str, int]:
+            return {"id": order_id}
+
+        @router.get("/summary")
+        def _summary() -> dict[str, int]:
+            return {}
+
+        class _Bare:
+            class router:  # noqa: N801 - minimal stand-in for the app
+                routes: list[object] = []
+
+        shadowed = _shadowed_routes(_Bare(), Module(name="orders", router=router))
+        assert shadowed == [("/orders/summary", "/orders/{order_id}", "GET")], shadowed
+
+        good = APIRouter(prefix="/ok")
+
+        @good.get("/summary")
+        def _ok_summary() -> dict[str, int]:
+            return {}
+
+        @good.get("/{order_id}")
+        def _ok_one(order_id: int) -> dict[str, int]:
+            return {"id": order_id}
+
+        assert _shadowed_routes(_Bare(), Module(name="ok", router=good)) == [], "static first is fine"
 
         # A folder without router in __init__.py still fails fast at load time.
         bad = Path(tmp) / "badpkg"
