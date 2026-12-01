@@ -127,6 +127,40 @@ app/core/subscribe/
 `__init__.py`, он тоже подхватывается. Папки без кода модуля (`utils/` с
 хелперами) просто не регистрируются — забытый файл не роняет старт.
 
+## Внешние базы данных (RAW SQL)
+
+Собственные данные библиотеки (пользователи, сессии, навигатор, настройки) —
+в основной базе `DATABASE_URL`. Модули могут работать с любым количеством
+других баз: они объявляются по имени в `.env`, пароли нигде в коде не живут.
+
+```dotenv
+DATABASE_URL=sqlite+aiosqlite:///./app.db       # движок
+DB_CRM_URL=mysql://robot:secret@10.0.0.5:3306/crm
+DB_WMS_URL=postgresql://reader@10.0.0.7/warehouse
+```
+
+```python
+from neurocad_dev.db.external import ExternalDb, external
+
+@router.get("/orders")
+async def orders(state: str = "new", db: ExternalDb = Depends(external("crm"))):
+    rows = await db.fetch_all(
+        "select id, total from orders where state = :state", {"state": state}
+    )
+    return rows                      # список словарей
+
+@router.post("/orders/{order_id}/done")
+async def done(order_id: int, db: ExternalDb = Depends(external("crm"))):
+    await db.execute("update orders set state = 'done' where id = :id", {"id": order_id})
+```
+
+- `:name` одинаково для SQLite, MySQL и Postgres; для `asyncpg` библиотека сама
+  переводит в `$1`.
+- Схему чужой базы библиотека не создаёт и не меняет — только выполняет SQL.
+- Опечатка в плейсхолдере даёт 422 с именем параметра, а не молча неверный запрос.
+- Вне запроса (скрипты, фоновые задачи): `from neurocad_dev.db.external import db`
+  и `await db("crm").fetch_all(...)`.
+
 ## Свои способы входа
 
 Метод входа — это класс, который модуль регистрирует при импорте. Библиотека

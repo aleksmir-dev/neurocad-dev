@@ -27,7 +27,7 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.8.0"
+assert __version__ == "0.8.1"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 

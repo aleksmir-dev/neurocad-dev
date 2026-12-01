@@ -38,6 +38,7 @@ from neurocad_dev.back.ratelimit import RateLimiter
 from neurocad_dev.back.settings import AuthSettings
 from neurocad_dev.db.base import Base, load_models
 from neurocad_dev.db.database import Database
+from neurocad_dev.db.external import ExternalDatabases
 
 __all__ = ["AuthManager"]
 
@@ -67,6 +68,8 @@ class AuthManager:
         self.module_roots: dict[Path, str] = {}
         #: extra UI bundles, mounted at ``/ui/<name>.js`` and loaded by the SPA
         self.ui_entries: dict[str, Path] = {}
+        #: external databases from ``DB_<NAME>_URL`` (see db/external.py)
+        self.external = ExternalDatabases()
         self.captcha = CaptchaService(self.settings)
         self.mailer = Mailer(self.settings)
         self.limiter = RateLimiter()

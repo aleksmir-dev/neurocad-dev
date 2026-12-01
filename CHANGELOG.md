@@ -10,6 +10,44 @@
 
 Пока пусто.
 
+## [0.8.1] — 2026-12-01
+
+### Добавлено
+
+- **Любое количество внешних баз, RAW SQL.** Движок живёт на одной базе
+  (`DATABASE_URL` — SQLite/Postgres/MySQL), модули работают с чужими базами,
+  которые объявлены по имени в `.env`:
+
+  ```dotenv
+  DATABASE_URL=sqlite+aiosqlite:///./app.db
+  DB_CRM_URL=mysql://robot:secret@10.0.0.5:3306/crm
+  DB_WMS_URL=postgresql://reader@10.0.0.7/warehouse
+  ```
+
+  ```python
+  from neurocad_dev.db.external import ExternalDb, external
+
+  @router.get("/orders")
+  async def orders(db: ExternalDb = Depends(external("crm"))):
+      return await db.fetch_all("select * from orders where state = :state", {"state": "new"})
+  ```
+
+- `fetch_all` / `fetch_one` / `fetch_scalar` / `execute` / `execute_many` /
+  `ping`; строки — обычные словари, готовые к JSON.
+- Схему внешней базы библиотека **никогда не создаёт и не меняет** — только
+  выполняет переданный SQL.
+- Один синтаксис параметров `:name` для SQLite, MySQL и Postgres (для asyncpg
+  переводятся в `$1`; внутри строк и комментариев `:` не трогается).
+- Ошибочный вызов — понятная 422 с именем плейсхолдера (лишний или
+  недостающий параметр не превращается в молча неверный запрос).
+- `GET /health/databases` — доступность баз для администратора, без URL и
+  паролей в ответе.
+
+### Замечание
+
+- Внешние базы — только для чтения/записи данных модулей; их владелец, а не
+  библиотека, отвечает за структуру.
+
 ## [0.8.0] — 2026-12-01
 
 ### Добавлено
@@ -362,7 +400,8 @@
 - Генератор проектов с Alembic-ревизиями в папках `year/month/day`
   (удалён в 0.1.1).
 
-[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.2...v0.6.3

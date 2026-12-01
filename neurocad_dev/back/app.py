@@ -29,9 +29,10 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any, AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from neurocad_dev.back.admin.router import build_router as build_admin_router
 from neurocad_dev.back.auth.router import build_router as build_auth_router
@@ -42,6 +43,7 @@ from neurocad_dev.back.profile.router import build_router as build_profile_route
 from neurocad_dev.back.social.router import build_router as build_social_router
 from neurocad_dev.back.settings import AuthSettings
 from neurocad_dev.core.registry import App
+from neurocad_dev.db.external import ExternalDatabases, declare_registry, declared_names
 from neurocad_dev.utils.cors import setup_cors
 
 __all__ = ["create_app"]
@@ -58,6 +60,7 @@ def create_app(
     cors_origins: list[str] | None = None,
     debug: bool | None = None,
     lifespan: Any = None,
+    external_urls: Mapping[str, str] | None = None,
     **fastapi_kwargs: Any,
 ) -> App:
     """Build the application.
@@ -77,17 +80,29 @@ def create_app(
         created on startup, and a lagging schema is logged as a warning.
     cors_origins:
         Extra allowed origins. Same-origin (the default) needs nothing.
+    external_urls:
+        External databases by name (``{"crm": "mysql+asyncmy://..."}``).
+        When omitted, every ``DB_<NAME>_URL`` from the environment and
+        ``.env`` is used — the usual way.
     lifespan:
         Extra lifespan hook; it is chained with the built-in one.
     """
     cfg = settings or AuthSettings()
     manager = AuthManager(cfg, migrate=migrate)
 
+    # external databases are declared by name in .env (DB_<NAME>_URL); the
+    # module-facing registry is global, so `Depends(external("crm"))` works
+    # from any module without passing the app around
+    external_databases = ExternalDatabases(external_urls if external_urls is not None else declared_names())
+    manager.external = external_databases
+    declare_registry(external_databases)
+
     base_lifespan = lifespan
 
     @asynccontextmanager
     async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         await manager.startup()
+        await external_databases.start()
         logger.info("neurocad-dev auth ready (%s)", manager.database.kind)
         try:
             if base_lifespan is not None:
@@ -97,6 +112,7 @@ def create_app(
         finally:
             if base_lifespan is not None:
                 await context.__aexit__(None, None, None)
+            await external_databases.close()
             await manager.shutdown()
 
     kwargs: dict[str, Any] = {
@@ -119,6 +135,15 @@ def create_app(
     app.include_router(build_nav_router(manager))
     app.include_router(build_profile_router(manager))
     app.include_router(build_admin_router(manager))
+
+    @app.get("/health/databases", include_in_schema=False)
+    async def databases_health(_admin: Any = Depends(manager.current_admin())) -> dict[str, Any]:
+        """Reachability of every external database (admins only, no credentials)."""
+        items = []
+        for entry in external_databases.describe():
+            reachable = await external_databases.db(entry["name"]).ping()
+            items.append({**entry, "reachable": reachable})
+        return {"databases": items}
 
     if auto_discover:
         from importlib import import_module
