@@ -27,7 +27,7 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.6.1"
+assert __version__ == "0.6.2"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 
@@ -257,24 +257,44 @@ def test_discovery() -> None:
         finally:
             sys.path.remove(tmp)
 
-        # Broken module: no router in __init__.py -> fail fast
-        broken = Path(tmp) / "brokenpkg"
-        broken.mkdir()
-        (broken / "__init__.py").write_text("")
-        (broken / "nomodule").mkdir()
-        (broken / "nomodule" / "__init__.py").write_text("")
-        (broken / "nopkg").mkdir()
-        (broken / "nopkg" / "x.py").write_text("")
+        # A module file without __init__.py: allowed only under the _nsp_ marker,
+        # otherwise discovery explains the fix instead of silently half-importing.
+        loose = Path(tmp) / "loosepkg"
+        loose.mkdir()
+        (loose / "__init__.py").write_text("")
+        (loose / "users").mkdir()
+        (loose / "users" / "module.py").write_text(
+            "from fastapi import APIRouter\n\nrouter = APIRouter(prefix='/users')\n"
+        )
         sys.path.insert(0, tmp)
         try:
-            # Generators are lazy: consume them to trigger the fail-fast checks.
-            for func in (discover_modules, iter_module_names):
-                try:
-                    list(func("brokenpkg"))
-                except (ImportError, AttributeError):
-                    pass
-                else:
-                    raise AssertionError(f"{func.__name__} must fail fast on a bad module")
+            try:
+                list(discover_modules("loosepkg"))
+            except ImportError as exc:
+                assert "_nsp_users" in str(exc), exc
+            else:
+                raise AssertionError("an unmarked module must be refused with guidance")
+
+            # named with the marker, the same folder is accepted
+            (loose / "users").rename(loose / "_nsp_users")
+            assert [m.name for m in discover_modules("loosepkg")] == ["users"]
+        finally:
+            sys.path.remove(tmp)
+
+        # A folder without router in __init__.py still fails fast at load time.
+        bad = Path(tmp) / "badpkg"
+        bad.mkdir()
+        (bad / "__init__.py").write_text("")
+        (bad / "nomodule").mkdir()
+        (bad / "nomodule" / "__init__.py").write_text("")
+        sys.path.insert(0, tmp)
+        try:
+            try:
+                discover_modules("badpkg")
+            except AttributeError as exc:
+                assert "router" in str(exc), exc
+            else:
+                raise AssertionError("a module without router must fail fast")
         finally:
             sys.path.remove(tmp)
 

@@ -10,6 +10,25 @@
 
 Пока пусто.
 
+## [0.6.2] — 2026-12-01
+
+### Изменено
+
+- **Модуль без `__init__.py` — одна понятная форма вместо «иногда работает»**:
+  папка `core/_nsp_<name>/` с кодом в `<name>/module.py`, `<name>.py` или
+  `module.py`. Импорт идёт по пути к файлу, поэтому не зависит от того, как
+  Python трактует папку.
+- Папка без `__init__.py`, но с кодом модуля **больше не роняет старт** — она
+  игнорируется, если это не модуль, и получает подсказку с `_nsp_`, если это
+  модуль без маркера.
+- Каталог модулей (`nc_modules`) и `TITLE`/`VERSION` понимают те же формы.
+
+### Исправлено
+
+- `_nsp_`-модуль, у которого код лежит в подпапке (`_nsp_users/users/module.py`),
+  не находился; нагрузка файла по пути чинит и это, и прежнее
+  «импортируется namespace вместо кода».
+
 ## [0.6.1] — 2026-12-01
 
 ### Добавлено
@@ -258,7 +277,8 @@
 - Генератор проектов с Alembic-ревизиями в папках `year/month/day`
   (удалён в 0.1.1).
 
-[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.4.0...v0.5.0

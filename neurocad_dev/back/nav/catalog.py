@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.nav.models import NavModule, utcnow
-from neurocad_dev.core.discovery import NO_INIT_PREFIX, _import_flat
+from neurocad_dev.core.discovery import NO_INIT_PREFIX, _import_flat, has_code
 from neurocad_dev.back.nav.roles import RoleService
 
 __all__ = ["ModuleCatalog", "folder_names"]
@@ -48,16 +48,23 @@ def folder_names(root: Path) -> list[str]:
         if not entry.is_dir() or entry.name.startswith("."):
             continue
         if entry.name.startswith(NO_INIT_PREFIX):
-            names.append(entry.name[len(NO_INIT_PREFIX) :])
-        elif not entry.name.startswith(_SKIP_PREFIXES) and entry.joinpath("__init__.py").is_file():
-            names.append(entry.name)
+            name = entry.name[len(NO_INIT_PREFIX) :]
+            if has_code(entry, name, root):
+                names.append(name)
+        elif not entry.name.startswith(_SKIP_PREFIXES):
+            is_package = entry.joinpath("__init__.py").is_file()
+            if is_package or has_code(entry, entry.name, root):
+                names.append(entry.name)
     return names
 
 
 def _meta(package: str, name: str) -> tuple[str, str]:
     """``(title, version)`` from the module; falls back to the folder name."""
     try:
-        if (Path(import_module(package).__path__[0]) / f"{NO_INIT_PREFIX}{name}").is_dir():
+        root = Path(import_module(package).__path__[0])
+        if not (root / name / "__init__.py").is_file() and (
+            (root / f"{NO_INIT_PREFIX}{name}").is_dir() or has_code(root / name, name, root)
+        ):
             module = _import_flat(package, name)
         else:
             module = import_module(f"{package}.{name}")
