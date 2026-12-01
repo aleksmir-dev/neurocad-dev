@@ -12,6 +12,7 @@ interface AuthState {
   login: (identifier: string, password: string, remember: boolean) => Promise<User>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
+  reloadConfig: () => Promise<void>;
   setUser: (user: User | null) => void;
 }
 
@@ -59,6 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return me;
   }, []);
 
+  const reloadConfig = useCallback(async () => {
+    setConfig(await api.config());
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api.logout();
@@ -76,9 +81,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refresh,
+      reloadConfig,
       setUser,
     }),
-    [user, config, loading, login, logout, refresh],
+    [user, config, loading, login, logout, refresh, reloadConfig],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

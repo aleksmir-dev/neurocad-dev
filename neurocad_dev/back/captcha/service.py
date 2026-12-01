@@ -4,6 +4,9 @@ Only the *server* side lives here; the widget is rendered by the UI.
 
 Math: a fresh question is stored in the DB, the answer hashed with SHA-256 and
 the challenge is single-use with a TTL.
+
+Settings are read through ``SettingsStore`` on every call, so an admin who
+switches the captcha kind in the UI takes effect immediately.
 """
 
 from __future__ import annotations
@@ -21,19 +24,21 @@ from neurocad_dev.back.errors import CaptchaFailed
 from neurocad_dev.back.auth.models import CaptchaChallenge
 from neurocad_dev.back.auth.utils import as_utc, utcnow
 from neurocad_dev.back.settings import AuthSettings
+from neurocad_dev.back.social.settings_store import SettingsStore
 
 __all__ = ["CaptchaService", "captcha_public_config"]
 
 _TIMEOUT = httpx.Timeout(8.0)
 
 
-def captcha_public_config(settings: AuthSettings) -> dict[str, object]:
-    kind = settings.captcha
+async def captcha_public_config(store: "SettingsStore") -> dict[str, object]:
+    """Kind + the site key the browser widget needs (never a secret key)."""
+    kind = str(await store.get("auth.captcha.kind") or "math")
     site_key = ""
     if kind == "yandex":
-        site_key = settings.yandex_site_key
+        site_key = str(await store.get("auth.captcha_yandex_site_key") or "")
     elif kind == "cloudflare":
-        site_key = settings.turnstile_site_key
+        site_key = str(await store.get("auth.captcha_turnstile_site_key") or "")
     return {"kind": kind, "site_key": site_key or None}
 
 
@@ -41,19 +46,14 @@ class CaptchaService:
     def __init__(self, settings: AuthSettings) -> None:
         self.settings = settings
 
-    @property
-    def kind(self) -> str:
-        return self.settings.captcha
-
-    @property
-    def enabled(self) -> bool:
-        return self.kind != "none"
+    def _store(self, session: AsyncSession) -> SettingsStore:
+        return SettingsStore(session, self.settings)
 
     # ---- challenge ---------------------------------------------------
 
     async def new_challenge(self, session: AsyncSession) -> dict[str, object]:
-        if self.kind != "math":
-            cfg = captcha_public_config(self.settings)
+        cfg = await captcha_public_config(self._store(session))
+        if cfg["kind"] != "math":
             return {"id": "", "kind": cfg["kind"], "question": None, "site_key": cfg["site_key"]}
 
         a, b = random.randint(2, 19), random.randint(2, 19)
@@ -93,17 +93,21 @@ class CaptchaService:
         captcha_token: str | None,
         ip: str | None,
     ) -> None:
-        if not self.enabled:
+        store = self._store(session)
+        kind = str(await store.get("auth.captcha.kind") or "math")
+        if kind == "none":
             return
-        if self.kind == "math":
+        if kind == "math":
             await self._verify_math(session, captcha_id, captcha_answer)
             return
         if not captcha_token:
             raise CaptchaFailed("Пройдите проверку «я не робот»")
-        if self.kind == "yandex":
-            await self._verify_yandex(captcha_token, ip)
-        elif self.kind == "cloudflare":
-            await self._verify_turnstile(captcha_token, ip)
+        if kind == "yandex":
+            secret = str(await store.get("auth.captcha_yandex_server_key") or "")
+            await self._verify_yandex(captcha_token, ip, secret)
+        elif kind == "cloudflare":
+            secret = str(await store.get("auth.captcha_turnstile_secret") or "")
+            await self._verify_turnstile(captcha_token, ip, secret)
 
     async def _verify_math(self, session: AsyncSession, captcha_id: str | None, answer: str | None) -> None:
         if not captcha_id or answer is None:
@@ -121,10 +125,10 @@ class CaptchaService:
         row.solved_at = utcnow()
         await session.commit()
 
-    async def _verify_yandex(self, token: str, ip: str | None) -> None:
-        if not self.settings.yandex_server_key:
+    async def _verify_yandex(self, token: str, ip: str | None, secret: str) -> None:
+        if not secret:
             raise CaptchaFailed("Капча не настроена на сервере")
-        data = {"secret": self.settings.yandex_server_key, "token": token}
+        data = {"secret": secret, "token": token}
         if ip:
             data["ip"] = ip
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
@@ -133,10 +137,10 @@ class CaptchaService:
         if not ok:
             raise CaptchaFailed("Проверка «я не робот» не пройдена")
 
-    async def _verify_turnstile(self, token: str, ip: str | None) -> None:
-        if not self.settings.turnstile_secret_key:
+    async def _verify_turnstile(self, token: str, ip: str | None, secret: str) -> None:
+        if not secret:
             raise CaptchaFailed("Капча не настроена на сервере")
-        data = {"secret": self.settings.turnstile_secret_key, "response": token}
+        data = {"secret": secret, "response": token}
         if ip:
             data["remoteip"] = ip
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:

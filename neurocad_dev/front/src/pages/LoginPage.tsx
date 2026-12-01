@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
 import { Alert, Button, Field, PasswordField } from "@/components/ui";
+import { SocialButtons } from "@/components/SocialButtons";
 import { errorText } from "@/lib/hooks";
 
 export function LoginPage() {
@@ -15,6 +16,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice] = useState<string | null>(location.state?.message ?? null);
+  // The OAuth callback redirects here with ?social_error=… instead of JSON.
+  const socialError = new URLSearchParams(window.location.search).get("social_error");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,9 +58,9 @@ export function LoginPage() {
             <Alert kind="success">{notice}</Alert>
           </div>
         ) : null}
-        {error ? (
+        {error || socialError ? (
           <div style={{ marginBottom: 14 }}>
-            <Alert kind="error">{error}</Alert>
+            <Alert kind="error">{error ?? socialError}</Alert>
           </div>
         ) : null}
 
@@ -105,6 +108,8 @@ export function LoginPage() {
             Войти
           </Button>
         </form>
+
+        <SocialButtons next={location.state?.from ?? "/"} />
 
         {config?.registrationEnabled ? (
           <p className="muted" style={{ textAlign: "center", marginTop: 18, marginBottom: 0, fontSize: 13 }}>

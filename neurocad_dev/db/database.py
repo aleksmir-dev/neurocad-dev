@@ -116,6 +116,20 @@ class Database:
         async with self.engine.begin() as conn:
             await conn.run_sync(metadata.drop_all)
 
+    async def current_revision(self, version_table: str = "nc_alembic_version") -> str | None:
+        """Revision recorded by Alembic, or ``None`` when the table is absent."""
+        from sqlalchemy import inspect
+
+        from alembic.runtime.migration import MigrationContext
+
+        def read(sync_conn: Any) -> str | None:
+            if not inspect(sync_conn).has_table(version_table):
+                return None
+            return MigrationContext.configure(sync_conn, opts={"version_table": version_table}).get_current_revision()
+
+        async with self.engine.connect() as conn:
+            return await conn.run_sync(read)
+
     async def ping(self) -> bool:
         async with self.engine.connect() as conn:
             return (await conn.execute(text("SELECT 1"))).scalar_one() == 1

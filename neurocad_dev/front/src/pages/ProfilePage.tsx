@@ -13,7 +13,9 @@ import {
   PasswordField,
   useToast,
 } from "@/components/ui";
+import { providerMark } from "@/components/providers";
 import { errorText } from "@/lib/hooks";
+import { IconKey } from "@/components/icons";
 import { PasswordStrength } from "./RegisterPage";
 
 function formatDate(value: string | null): string {
@@ -23,7 +25,7 @@ function formatDate(value: string | null): string {
 }
 
 export function ProfilePage() {
-  const { user, setUser } = useAuth();
+  const { user, setUser, config } = useAuth();
   const toast = useToast();
   const [displayName, setDisplayName] = useState(user?.profile.displayName ?? "");
   const [phone, setPhone] = useState(user?.profile.phone ?? "");
@@ -35,9 +37,27 @@ export function ProfilePage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [busyPassword, setBusyPassword] = useState(false);
+  const [busyLink, setBusyLink] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!user) return null;
+
+  const linked = new Set((user.identities ?? []).map((i) => i.provider));
+  const unlinked = (config?.social ?? []).filter((p) => !linked.has(p.provider) && p.kind !== "miniapp");
+
+  async function unlink(provider: string) {
+    setBusyLink(provider);
+    setError(null);
+    try {
+      await api.unlinkIdentity(provider);
+      setUser(await api.profile());
+      toast("Аккаунт отвязан", "success");
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusyLink(null);
+    }
+  }
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -204,6 +224,74 @@ export function ProfilePage() {
                 </Button>
               </div>
             </form>
+          </Card>
+
+          <Card>
+            <CardHeader title="Способы входа" />
+            <div className="card-body stack-sm">
+              <div className="linked-row">
+                <span className="social-mark social-mark--password">
+                  <IconKey size={15} />
+                </span>
+                <div className="linked-text">
+                  <div>Пароль</div>
+                  <div className="faint">
+                    {user.hasPassword ? "задан — вход по email и паролю" : "не задан"}
+                  </div>
+                </div>
+                {user.hasPassword ? (
+                  <Badge kind="ok">активен</Badge>
+                ) : (
+                  <a className="btn btn-sm" href="/forgot-password">
+                    Задать пароль
+                  </a>
+                )}
+              </div>
+
+              {(user.identities ?? []).map((identity) => {
+                const provider = config?.social.find((p) => p.provider === identity.provider);
+                return (
+                  <div className="linked-row" key={identity.provider}>
+                    <span className={`social-mark social-mark--${identity.provider}`}>
+                      {providerMark(identity.provider as never, 15)}
+                    </span>
+                    <div className="linked-text">
+                      <div>{provider?.title ?? identity.provider}</div>
+                      <div className="faint">{identity.email ?? "привязан"}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      loading={busyLink === identity.provider}
+                      disabled={!user.hasPassword && (user.identities?.length ?? 0) <= 1}
+                      title={
+                        !user.hasPassword && (user.identities?.length ?? 0) <= 1
+                          ? "Сначала задайте пароль"
+                          : "Отвязать"
+                      }
+                      onClick={() => unlink(identity.provider)}
+                    >
+                      Отвязать
+                    </Button>
+                  </div>
+                );
+              })}
+
+              {unlinked.map((provider) => (
+                <div className="linked-row linked-row--add" key={provider.provider}>
+                  <span className={`social-mark social-mark--${provider.provider}`}>
+                    {providerMark(provider.provider, 15)}
+                  </span>
+                  <div className="linked-text">
+                    <div>{provider.title}</div>
+                    <div className="faint">не привязан</div>
+                  </div>
+                  <a className="btn btn-sm" href={api.socialStartUrl(provider.provider, "/profile")}>
+                    Привязать
+                  </a>
+                </div>
+              ))}
+            </div>
           </Card>
         </div>
       </div>

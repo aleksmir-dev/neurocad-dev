@@ -100,6 +100,15 @@ def user_public(user: User) -> dict[str, Any]:
         "role": user.role,
         "is_active": user.is_active,
         "is_verified": user.is_verified,
+        "has_password": bool(user.password_hash),
+        "identities": [
+            {
+                "provider": identity.provider,
+                "email": identity.email,
+                "linked_at": _iso(identity.created_at),
+            }
+            for identity in sorted(user.identities, key=lambda item: item.created_at)
+        ],
         "created_at": _iso(user.created_at),
         "last_login_at": _iso(user.last_login_at),
         "profile": {

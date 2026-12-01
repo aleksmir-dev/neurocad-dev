@@ -34,6 +34,9 @@ jobs:
       - name: Built-in auth/admin/UI end-to-end
         run: python scripts/smoke_auth.py
 
+      - name: Social (Yandex/VK/Sber/Mail/MAX) + settings end-to-end
+        run: python scripts/smoke_social.py
+
       - name: Editable install check (pip install -e, as consumers do)
         run: |
           python -m venv /tmp/editable-venv
@@ -52,6 +55,9 @@ jobs:
           python -m build --wheel
           unzip -l dist/*.whl | grep py.typed
           unzip -l dist/*.whl | grep -q "front/dist/index.html"
+          unzip -l dist/*.whl | grep -q "alembic/versions/2026"
+          python -c "from neurocad_dev.cli import main; from neurocad_dev.migrations import run_migrations"
+          pip install dist/*.whl && neurocad-dev --version
           python -m venv /tmp/wheel-venv
           /tmp/wheel-venv/bin/pip install --quiet "$(ls dist/*.whl)"
           /tmp/wheel-venv/bin/python -c "import neurocad_dev; print(neurocad_dev.__version__)"

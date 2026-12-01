@@ -1,15 +1,25 @@
-"""Built-in tables: users, profiles, sessions, one-time tokens, captcha."""
+"""Built-in tables: users, profiles, sessions, one-time tokens, captcha, socials."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from neurocad_dev.db.base import Base, TimestampMixin
+from neurocad_dev.db.types import BIGINT_COMPAT
 
-__all__ = ["User", "Profile", "UserSession", "ActionToken", "CaptchaChallenge"]
+__all__ = [
+    "User",
+    "Profile",
+    "UserSession",
+    "ActionToken",
+    "CaptchaChallenge",
+    "Identity",
+    "OAuthState",
+    "SettingOverride",
+]
 
 
 def utcnow() -> datetime:
@@ -22,7 +32,8 @@ class User(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True, nullable=False)
     username: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Null for social accounts that have not set a password yet.
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(16), default="user", nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -33,10 +44,17 @@ class User(TimestampMixin, Base):
     profile: Mapped["Profile"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan", lazy="selectin"
     )
+    identities: Mapped[list["Identity"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", lazy="selectin"
+    )
 
     @property
     def is_admin(self) -> bool:
         return self.role == "admin"
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
 
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         return f"<User {self.id} {self.email}>"
@@ -47,7 +65,7 @@ class Profile(TimestampMixin, Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
-        BigInteger().with_variant(Integer, "sqlite"),
+        BIGINT_COMPAT,
         ForeignKey("nc_users.id", ondelete="CASCADE"),
         unique=True,
         index=True,
@@ -69,13 +87,14 @@ class UserSession(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(
-        BigInteger().with_variant(Integer, "sqlite"),
+        BIGINT_COMPAT,
         ForeignKey("nc_users.id", ondelete="CASCADE"),
         index=True,
         nullable=False,
     )
     user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    provider: Mapped[str] = mapped_column(String(20), default="password", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -89,7 +108,7 @@ class ActionToken(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(
-        BigInteger().with_variant(Integer, "sqlite"),
+        BIGINT_COMPAT,
         ForeignKey("nc_users.id", ondelete="CASCADE"),
         index=True,
         nullable=False,
@@ -112,3 +131,58 @@ class CaptchaChallenge(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     solved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Identity(Base):
+    """A social account linked to a user (yandex, vk, sber, mail, max)."""
+
+    __tablename__ = "nc_identities"
+    __table_args__ = (
+        UniqueConstraint("provider", "subject", name="uq_nc_identities_provider_subject"),
+        UniqueConstraint("provider", "user_id", name="uq_nc_identities_provider_user"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BIGINT_COMPAT,
+        ForeignKey("nc_users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    subject: Mapped[str] = mapped_column(String(128), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(320), nullable=True)
+    display_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped[User] = relationship(back_populates="identities")
+
+
+class OAuthState(Base):
+    """Pending social login: CSRF state, PKCE verifier, where to return afterwards."""
+
+    __tablename__ = "nc_oauth_states"
+
+    state: Mapped[str] = mapped_column(String(64), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    code_verifier: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    code_challenge: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    device_id: Mapped[str | None] = mapped_column(String(128), nullable=True)  # VK ID
+    nonce: Mapped[str | None] = mapped_column(String(64), nullable=True)  # OIDC (Sber ID)
+    next_path: Mapped[str] = mapped_column(String(512), default="/", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SettingOverride(Base):
+    """Admin-editable settings that beat .env values (secrets are encrypted)."""
+
+    __tablename__ = "nc_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_secret: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )

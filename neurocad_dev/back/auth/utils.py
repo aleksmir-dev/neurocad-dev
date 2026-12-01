@@ -84,3 +84,11 @@ def session_id_from_token(token: str | None, secret: str) -> str | None:
         return decode_access_token(token, secret).get("sid")
     except InvalidToken:
         return None
+
+
+def safe_next(path: str | None, fallback: str = "/") -> str:
+    """Only same-site relative paths: blocks open redirects after OAuth."""
+    candidate = (path or "").strip()
+    if not candidate.startswith("/") or candidate.startswith("//") or "\\" in candidate:
+        return fallback
+    return candidate[:512]

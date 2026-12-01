@@ -6,6 +6,7 @@ import type { CaptchaKind } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Alert, Button, Field, PasswordField } from "@/components/ui";
 import { Captcha, ExternalCaptcha } from "@/components/Captcha";
+import { SocialButtons } from "@/components/SocialButtons";
 import { errorText } from "@/lib/hooks";
 
 export function passwordScore(pw: string): { score: 0 | 1 | 2 | 3; label: string } {
@@ -207,6 +208,8 @@ export function RegisterPage() {
             Создать аккаунт
           </Button>
         </form>
+
+        <SocialButtons />
 
         <p className="muted" style={{ textAlign: "center", marginTop: 18, marginBottom: 0, fontSize: 13 }}>
           Уже есть аккаунт? <Link to="/login">Войти</Link>

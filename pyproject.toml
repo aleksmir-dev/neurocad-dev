@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neurocad-dev"
-version = "0.2.0"
+version = "0.3.0"
 description = "Thin FastAPI scaffold for building modular applications"
 readme = "README.md"
 license = "MIT"
@@ -25,16 +25,26 @@ classifiers = [
 ]
 dependencies = [
     "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
     "pydantic>=2",
     "pydantic-settings>=2",
     "PyJWT>=2.8",
     "sqlalchemy[asyncio]>=2",
+    "alembic>=1.13",
     "aiosqlite>=0.19",
     "asyncmy>=0.2",
     "asyncpg>=0.29",
     "cryptography>=41",
     "httpx>=0.27",
 ]
+
+[project.optional-dependencies]
+# Sync drivers used by `neurocad-dev migrate` (Alembic runs synchronously).
+db = ["psycopg2-binary>=2.9", "pymysql>=1.1"]
+dev = ["pytest>=8", "ruff>=0.6", "build>=1.2", "twine>=5"]
+
+[project.scripts]
+neurocad-dev = "neurocad_dev.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/aleksmir-dev/neurocad-dev"
@@ -57,4 +67,4 @@ exclude = [
 "neurocad_dev/py.typed" = "neurocad_dev/py.typed"
 
 [tool.hatch.build.targets.sdist]
-include = ["neurocad_dev", "examples", "scripts", "README.md", "LICENSE"]
+include = ["neurocad_dev", "examples", "scripts", "README.md", "LICENSE", ".env.example"]

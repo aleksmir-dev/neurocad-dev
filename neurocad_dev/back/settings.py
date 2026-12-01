@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 __all__ = ["AuthSettings", "SmtpSettings", "normalise_captcha"]
@@ -85,7 +85,7 @@ class AuthSettings(BaseSettings):
     cookie_domain: str | None = Field(default=None, validation_alias="AUTH_COOKIE_DOMAIN")
 
     # --- captcha -------------------------------------------------------
-    captcha: str = Field(default="math", validation_alias="AUTH_CAPTCHA")
+    captcha: str = Field(default="math", validation_alias=AliasChoices("AUTH_CAPTCHA", "captcha"))
     captcha_math_ttl: int = Field(default=600, validation_alias="AUTH_CAPTCHA_MATH_TTL")
     yandex_site_key: str = Field(default="", validation_alias="YANDEX_CAPTCHA_SITE_KEY")
     yandex_server_key: str = Field(default="", validation_alias="YANDEX_CAPTCHA_SERVER_KEY")

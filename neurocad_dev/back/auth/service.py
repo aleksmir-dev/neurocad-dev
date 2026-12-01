@@ -37,6 +37,7 @@ from neurocad_dev.back.mail.mailer import Mailer, MailResult, render_reset, rend
 from neurocad_dev.back.security.passwords import hash_password, needs_rehash, verify_password
 from neurocad_dev.back.security.tokens import InvalidToken, create_access_token, decode_access_token
 from neurocad_dev.back.settings import AuthSettings
+from neurocad_dev.back.social.settings_store import SettingsStore
 from neurocad_dev.back.users.repository import UserRepository, user_public
 
 __all__ = ["AuthService", "SessionInfo"]
@@ -75,6 +76,28 @@ class AuthService:
         self.limiter = limiter
 
     # ------------------------------------------------------------------
+    # settings (DB overrides beat .env — see SettingsStore)
+    # ------------------------------------------------------------------
+
+    async def policy(self) -> dict[str, Any]:
+        """Effective auth policy for the current request."""
+        store = SettingsStore(self.session, self.settings)
+        keys = await store.get_many(
+            "auth.password_min_length",
+            "auth.access_token_minutes",
+            "auth.remember_days",
+            "auth.email_verification",
+        )
+        smtp = await store.smtp()
+        return {
+            "password_min_length": int(keys["auth.password_min_length"] or 8),
+            "access_minutes": int(keys["auth.access_token_minutes"] or 60),
+            "remember_days": int(keys["auth.remember_days"] or 30),
+            # asking for confirmation only makes sense when mail can be sent
+            "verification_required": bool(keys["auth.email_verification"]) and smtp.configured,
+        }
+
+    # ------------------------------------------------------------------
     # login / logout
     # ------------------------------------------------------------------
 
@@ -94,7 +117,8 @@ class AuthService:
         )
 
         user = await self.users.by_identifier(identifier)
-        if user is None or not verify_password(password, user.password_hash):
+        # Social-only accounts have no password: never verify against None.
+        if user is None or not user.password_hash or not verify_password(password, user.password_hash):
             if user is not None:
                 user.failed_logins = (user.failed_logins or 0) + 1
                 await self.session.commit()
@@ -104,7 +128,7 @@ class AuthService:
 
         if not user.is_active:
             raise ForbiddenAction("Аккаунт заблокирован. Обратитесь к администратору.")
-        if self.settings.verification_required and not user.is_verified:
+        if (await self.policy())["verification_required"] and not user.is_verified:
             raise ForbiddenAction(
                 "Подтвердите адрес электронной почты — письмо уже отправлено. "
                 "Можно запросить новое на странице входа.",
@@ -117,17 +141,30 @@ class AuthService:
         user.last_login_at = utcnow()
         self.limiter.reset(f"login:{identifier.lower()}")
 
-        info = await self._start_session(user, remember=remember, user_agent=user_agent, ip=ip)
+        info = await self.start_session(
+            user, remember=remember, user_agent=user_agent, ip=ip, provider="password"
+        )
         await self.session.commit()
         return info
 
-    async def _start_session(
-        self, user: User, *, remember: bool, user_agent: str | None, ip: str | None
+    async def start_session(
+        self,
+        user: User,
+        *,
+        remember: bool,
+        user_agent: str | None,
+        ip: str | None,
+        provider: str = "password",
     ) -> SessionInfo:
+        """Open a server-side session and mint the JWT bound to it.
+
+        Used by password login and by social sign-in; the caller commits.
+        """
+        policy = await self.policy()
         lifetime = (
-            timedelta(days=self.settings.remember_days)
+            timedelta(days=policy["remember_days"])
             if remember
-            else timedelta(minutes=self.settings.access_token_minutes)
+            else timedelta(minutes=policy["access_minutes"])
         )
         sid = secrets.token_urlsafe(24)
         now = utcnow()
@@ -137,6 +174,7 @@ class AuthService:
                 user_id=user.id,
                 user_agent=(user_agent or "")[:255] or None,
                 ip=ip,
+                provider=provider,
                 created_at=now,
                 expires_at=now + lifetime,
             )
@@ -208,7 +246,8 @@ class AuthService:
         captcha_token: str | None = None,
         ip: str | None = None,
     ) -> tuple[User, MailResult | None]:
-        if not self.settings.registration_enabled:
+        store = SettingsStore(self.session, self.settings)
+        if not await store.get("auth.registration_enabled"):
             raise ForbiddenAction("Регистрация закрыта администратором", code="registration_closed")
         self.limiter.check(
             f"register:{ip}", self.settings.mail_rate_limit * 2, self.settings.mail_rate_window
@@ -221,7 +260,7 @@ class AuthService:
             raise ValidationFailed(
                 "Имя пользователя: 3–32 символа, латиница, цифры, «_» и «-»", code="invalid_username"
             )
-        problem = password_problem(password, self.settings.password_min_length)
+        problem = password_problem(password, (await self.policy())["password_min_length"])
         if problem:
             raise ValidationFailed(problem, code="weak_password")
 
@@ -233,7 +272,7 @@ class AuthService:
             ip=ip,
         )
 
-        verified = not self.settings.verification_required
+        verified = not (await self.policy())["verification_required"]
         user = await self.users.create(
             email=email,
             username=username,
@@ -278,7 +317,8 @@ class AuthService:
         captcha_answer: str | None = None,
         captcha_token: str | None = None,
     ) -> None:
-        if not self.settings.password_reset_enabled:
+        store = SettingsStore(self.session, self.settings)
+        if not await store.get("auth.password_reset_enabled"):
             raise ForbiddenAction("Восстановление пароля отключено", code="reset_disabled")
         self.limiter.check(f"reset:{ip}", self.settings.mail_rate_limit, self.settings.mail_rate_window)
         await self.captcha.verify(
@@ -297,7 +337,7 @@ class AuthService:
         await self.mailer.send(user.email, subject, text, html)
 
     async def reset_password(self, token: str, new_password: str) -> User:
-        problem = password_problem(new_password, self.settings.password_min_length)
+        problem = password_problem(new_password, (await self.policy())["password_min_length"])
         if problem:
             raise ValidationFailed(problem, code="weak_password")
         user = await self._consume_token(token, RESET)
@@ -310,7 +350,7 @@ class AuthService:
     async def change_password(self, user: User, current: str, new: str, *, keep_sid: str | None) -> None:
         if not verify_password(current, user.password_hash):
             raise InvalidCredentials("Текущий пароль неверен", code="wrong_password")
-        problem = password_problem(new, self.settings.password_min_length)
+        problem = password_problem(new, (await self.policy())["password_min_length"])
         if problem:
             raise ValidationFailed(problem, code="weak_password")
         if current == new:
@@ -404,7 +444,7 @@ class AuthService:
                 if other is not None and other.id != user.id:
                     raise Conflict("Этот email уже используется", code="email_taken")
                 user.email = email
-                if self.settings.verification_required:
+                if (await self.policy())["verification_required"]:
                     user.is_verified = False
         if username is not None and username.strip():
             username = normalise_username(username)

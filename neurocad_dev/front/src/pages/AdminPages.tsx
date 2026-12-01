@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api } from "@/lib/api";
-import type { Role, User } from "@/lib/api";
+import type { AdminStats, Role, User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   Alert,
@@ -13,11 +13,11 @@ import {
   CardHeader,
   Empty,
   Field,
-  Loading,
   PasswordField,
   useToast,
 } from "@/components/ui";
-import { IconPlus, IconRefresh, IconSearch, IconTrash, IconUsers } from "@/components/icons";
+import { IconLink, IconPlus, IconRefresh, IconSearch, IconTrash, IconUsers } from "@/components/icons";
+import { SkeletonCards, SkeletonRows } from "@/components/Skeleton";
 import { errorText } from "@/lib/hooks";
 import { formatDate } from "./ProfilePage";
 
@@ -181,7 +181,9 @@ export function AdminUsersPage() {
 
       {loading && items.length === 0 ? (
         <Card>
-          <Loading />
+          <CardBody>
+            <SkeletonRows rows={6} columns={5} />
+          </CardBody>
         </Card>
       ) : items.length === 0 ? (
         <Card>
@@ -377,9 +379,7 @@ function CreateUserCard({ onCreated, onCancel }: { onCreated: (u: User) => void;
 }
 
 export function AdminOverviewPage() {
-  const [stats, setStats] = useState<{ users: number; active: number; verified: number; admins: number; new7d: number } | null>(
-    null,
-  );
+  const [stats, setStats] = useState<AdminStats | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -398,6 +398,7 @@ export function AdminOverviewPage() {
             { label: "Подтверждённых", value: stats.verified, icon: <Badge kind="accent">●</Badge> },
             { label: "Администраторов", value: stats.admins, icon: <Badge>●</Badge> },
             { label: "Новых за 7 дней", value: stats.new7d, icon: <Badge kind="warn">●</Badge> },
+            { label: "Соцвходов", value: stats.social, icon: <IconLink size={15} /> },
           ]
         : [],
     [stats],
@@ -409,7 +410,7 @@ export function AdminOverviewPage() {
         Обзор
       </h1>
       {error ? <Alert kind="error">{error}</Alert> : null}
-      {!stats && !error ? <Loading /> : null}
+      {!stats && !error ? <SkeletonCards count={6} /> : null}
       {stats ? (
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
           {cards.map((c) => (

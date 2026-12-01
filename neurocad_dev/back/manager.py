@@ -18,6 +18,7 @@ import secrets
 from collections.abc import AsyncIterator
 from typing import Any
 
+from alembic.config import Config
 from fastapi import Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,8 +39,17 @@ logger = logging.getLogger("neurocad_dev.auth")
 
 
 class AuthManager:
-    def __init__(self, settings: AuthSettings | None = None, *, database: Database | None = None) -> None:
+    def __init__(
+        self,
+        settings: AuthSettings | None = None,
+        *,
+        database: Database | None = None,
+        migrate: bool = False,
+    ) -> None:
         self.settings = settings or AuthSettings()
+        # ``migrate``: schemas are managed by Alembic, so never create tables
+        # on startup — a missing ``alembic upgrade`` should fail loudly.
+        self.migrate = migrate
         if not self.settings.secret_key:
             self.settings.secret_key = os.getenv("SECRET_KEY") or secrets.token_hex(32)
             logger.warning(
@@ -133,12 +143,38 @@ class AuthManager:
     # ---- lifecycle ---------------------------------------------------
 
     async def startup(self) -> None:
-        if self.database.auto_create:
+        if self.migrate:
+            await self.check_migrations()
+        elif self.database.auto_create:
             await self.database.create_all(Base.metadata)
         async with self.database.session() as session:
             created = await self.auth_service(session).ensure_superadmin()
         if created is not None:
             logger.info("Superadmin %s created", created.email)
+
+    async def check_migrations(self) -> None:
+        """Warn when the database lags behind ``head`` (never touches the schema)."""
+        from alembic.script import ScriptDirectory
+
+        import os
+
+        from neurocad_dev.migrations import NC_VERSION_TABLE, library_versions, version_dirs
+
+        versions = library_versions()
+        config = Config()
+        config.set_main_option("script_location", str(versions.parent))
+        config.set_main_option(
+            "version_locations", os.pathsep.join(str(p) for p in version_dirs(versions))
+        )
+        heads = set(ScriptDirectory.from_config(config).get_heads())
+
+        current = await self.database.current_revision(NC_VERSION_TABLE)
+        if heads and current not in heads:
+            logger.warning(
+                "Database schema is at %s, head is %s — run `neurocad-dev migrate`",
+                current or "no revision",
+                ", ".join(sorted(heads)),
+            )
 
     async def shutdown(self) -> None:
         await self.database.dispose()

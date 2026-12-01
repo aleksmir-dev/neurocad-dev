@@ -19,6 +19,7 @@ from neurocad_dev.back.schemas import (
     ForgotPasswordIn,
     LoginIn,
     PublicConfig,
+    PublicProvider,
     RegisterIn,
     RegisterOut,
     ResetPasswordIn,
@@ -26,6 +27,7 @@ from neurocad_dev.back.schemas import (
     VerifyEmailIn,
 )
 from neurocad_dev.back.settings import AuthSettings
+from neurocad_dev.back.social.settings_store import SettingsStore
 from neurocad_dev.back.users.repository import user_public
 
 __all__ = ["build_router"]
@@ -45,17 +47,26 @@ def build_router(manager: AuthManager) -> APIRouter:
     # ---- config / captcha -------------------------------------------
 
     @router.get("/config", response_model=PublicConfig)
-    async def config() -> PublicConfig:
-        cap = captcha_public_config(settings)
+    async def config(session: AsyncSession = Depends(manager.get_session)) -> PublicConfig:
+        """What the login/register pages may show.
+
+        Values come from the database when an administrator saved them there,
+        otherwise from ``.env`` — see ``SettingsStore``.
+        """
+        store = SettingsStore(session, settings)
+        cap = await captcha_public_config(store)
+        smtp = await store.smtp()
+        social = [PublicProvider(**p.public_config()) for p in await store.enabled_providers()]
         return PublicConfig(
             app_title=settings.app_title,
             env=settings.env,
-            registration_enabled=settings.registration_enabled,
-            email_verification_required=settings.verification_required,
-            password_reset_enabled=settings.password_reset_enabled and settings.smtp.configured,
-            captcha=cap["kind"],
+            registration_enabled=bool(await store.get("auth.registration_enabled")),
+            email_verification_required=bool(await store.get("auth.email_verification")) and smtp.configured,
+            password_reset_enabled=bool(await store.get("auth.password_reset_enabled")) and smtp.configured,
+            captcha=str(cap["kind"]),
             captcha_site_key=cap["site_key"],
-            smtp_configured=settings.smtp.configured,
+            smtp_configured=smtp.configured,
+            social=social,
         )
 
     @router.get("/captcha", response_model=CaptchaChallengeOut)

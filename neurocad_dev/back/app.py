@@ -12,8 +12,9 @@ and ``uvicorn main:app`` gives you the API plus the bundled admin UI at ``/``.
 Included out of the box:
 
 * ``/auth/*``     login, registration, e-mail confirmation, password reset
+* ``/auth/social`` sign-in via Yandex, VK ID, Sber ID, Mail.ru, MAX
 * ``/profile``    the signed-in user's data
-* ``/admin/*``    user management and statistics (admin role)
+* ``/admin/*``    users, statistics and settings (admin role)
 * ``/``           React SPA from ``neurocad_dev/front/dist``
 * first start     tables are created and the superadmin from ``SUPERADMIN_*``
                   is provisioned
@@ -33,6 +34,7 @@ from neurocad_dev.back.auth.router import build_router as build_auth_router
 from neurocad_dev.back.errors import register_handlers
 from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.profile.router import build_router as build_profile_router
+from neurocad_dev.back.social.router import build_router as build_social_router
 from neurocad_dev.back.settings import AuthSettings
 from neurocad_dev.core.registry import App
 from neurocad_dev.utils.cors import setup_cors
@@ -47,6 +49,7 @@ def create_app(
     settings: AuthSettings | None = None,
     auto_discover: str | None = None,
     frontend: bool = True,
+    migrate: bool = False,
     cors_origins: list[str] | None = None,
     debug: bool | None = None,
     lifespan: Any = None,
@@ -64,13 +67,16 @@ def create_app(
     frontend:
         Serve the bundled SPA at ``/``. Disable when the UI is served
         elsewhere (nginx).
+    migrate:
+        Schema is owned by Alembic (``neurocad-dev migrate``): tables are not
+        created on startup, and a lagging schema is logged as a warning.
     cors_origins:
         Extra allowed origins. Same-origin (the default) needs nothing.
     lifespan:
         Extra lifespan hook; it is chained with the built-in one.
     """
     cfg = settings or AuthSettings()
-    manager = AuthManager(cfg)
+    manager = AuthManager(cfg, migrate=migrate)
 
     base_lifespan = lifespan
 
@@ -104,6 +110,7 @@ def create_app(
         setup_cors(app, host="prod", extra_origins=cors_origins)
 
     app.include_router(build_auth_router(manager))
+    app.include_router(build_social_router(manager))
     app.include_router(build_profile_router(manager))
     app.include_router(build_admin_router(manager))
 

@@ -1,0 +1,8 @@
+Alembic setup shipped with neurocad-dev.
+
+* neurocad_dev/migrations.py — a ready-to-use Config for *your* project:
+  `from neurocad_dev.migrations import run_migrations; run_migrations()`
+  (or the `neurocad-dev migrate` CLI command).
+
+Revisions are stored in nested year/month/day folders:
+versions/2026/12/01/<revision>_<slug>.py — see the user's convention.

@@ -128,3 +128,19 @@ export const IconChip = (p: P) => (
     <path d="M10 3.5v1.8M14 3.5v1.8M10 18.7v1.8M14 18.7v1.8M3.5 10h1.8M3.5 14h1.8M18.7 10h1.8M18.7 14h1.8" />
   </svg>
 );
+
+export const IconSliders = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 7h9M18 7h2M4 12h3M12 12h8M4 17h11M20 17h0" />
+    <circle cx="16" cy="7" r="1.8" />
+    <circle cx="10" cy="12" r="1.8" />
+    <circle cx="18" cy="17" r="1.8" />
+  </svg>
+);
+
+export const IconLink = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </svg>
+);

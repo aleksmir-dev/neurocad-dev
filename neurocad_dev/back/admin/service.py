@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Integer
 
-from neurocad_dev.back.auth.models import Profile, User
+from neurocad_dev.back.auth.models import Identity, Profile, User
 from neurocad_dev.back.auth.utils import (
     EMAIL_RE,
     USERNAME_RE,
@@ -21,6 +21,7 @@ from neurocad_dev.back.auth.utils import (
 from neurocad_dev.back.errors import Conflict, ForbiddenAction, ValidationFailed
 from neurocad_dev.back.security.passwords import hash_password
 from neurocad_dev.back.settings import AuthSettings
+from neurocad_dev.back.social.settings_store import SETTING_DEFS, SettingsStore, overridden_keys
 from neurocad_dev.back.users.repository import UserRepository, user_admin
 
 __all__ = ["AdminService"]
@@ -52,6 +53,7 @@ class AdminService:
         new7d = (
             await self.session.execute(select(func.count(User.id)).where(User.created_at >= week_ago))
         ).scalar_one()
+        social = (await self.session.execute(select(func.count(Identity.id)))).scalar_one()
         total, active, verified, admins = row
         return {
             "users": int(total or 0),
@@ -59,6 +61,7 @@ class AdminService:
             "verified": int(verified or 0),
             "admins": int(admins or 0),
             "new7d": int(new7d or 0),
+            "social": int(social or 0),
         }
 
     # ---- listing ------------------------------------------------------
@@ -129,9 +132,10 @@ class AdminService:
             raise ValidationFailed(
                 "Имя пользователя: 3–32 символа, латиница, цифры, «_» и «-»", code="invalid_username"
             )
-        if len(password) < self.settings.password_min_length:
+        minimum = int(await SettingsStore(self.session, self.settings).get("auth.password_min_length") or 8)
+        if len(password) < minimum:
             raise ValidationFailed(
-                f"Пароль должен быть не короче {self.settings.password_min_length} символов",
+                f"Пароль должен быть не короче {minimum} символов",
                 code="weak_password",
             )
         if role not in _ROLES:
@@ -192,6 +196,54 @@ class AdminService:
         user.failed_logins = 0
         await self.session.commit()
         return temporary
+
+    # ---- settings (stored in the DB, secrets encrypted) ---------------
+
+    async def settings_view(self) -> dict[str, Any]:
+        store = SettingsStore(self.session, self.settings)
+        values = await store.public_view()
+        groups = values.pop("_groups")
+        # Where each value comes from: the database (overrides .env) or .env.
+        overrides = await overridden_keys(self.session)
+        definitions = [
+            {
+                "key": d.key,
+                "group": d.group,
+                "label": d.label,
+                "type": d.type,
+                "choices": list(d.choices),
+                "secret": d.secret,
+                "hint": d.hint,
+                "overridden": d.key in overrides,
+                # never leak a default secret into the browser
+                "default": None if d.secret else d.default,
+            }
+            for d in SETTING_DEFS
+        ]
+        return {
+            # ``setting_values``/``setting_definitions``: the UI's snake→camel mapper
+            # must not rewrite setting keys like ``auth.password_min_length``.
+            "setting_values": values,
+            "setting_definitions": definitions,
+            "groups": groups,
+        }
+
+    async def update_settings(self, values: dict[str, Any]) -> dict[str, Any]:
+        minimum = values.get("auth.password_min_length")
+        if minimum is not None:
+            try:
+                number = int(minimum)
+            except (TypeError, ValueError):
+                raise ValidationFailed("Минимальная длина пароля — число", code="invalid_value") from None
+            if not 6 <= number <= 128:
+                raise ValidationFailed("Длина пароля должна быть от 6 до 128", code="invalid_value")
+            values["auth.password_min_length"] = number
+        await SettingsStore(self.session, self.settings).set_many(values)
+        return await self.settings_view()
+
+    async def reset_setting(self, key: str) -> dict[str, Any]:
+        await SettingsStore(self.session, self.settings).reset(key)
+        return await self.settings_view()
 
     async def _is_last_active_admin(self, user: User) -> bool:
         if user.role != "admin" or not user.is_active:

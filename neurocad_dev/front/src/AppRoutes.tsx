@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useAuth } from "./lib/auth";
 import { Card, Loading } from "./components/ui";
 import { AdminOverviewPage, AdminUsersPage } from "./pages/AdminPages";
+import { AdminSettingsPage } from "./pages/SettingsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/PasswordPages";
@@ -93,6 +94,14 @@ export function AppRoutes() {
           element={
             <RequireAuth admin>
               <AdminUsersPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="admin/settings"
+          element={
+            <RequireAuth admin>
+              <AdminSettingsPage />
             </RequireAuth>
           }
         />

@@ -15,6 +15,8 @@ from neurocad_dev.back.schemas import (
     AdminStatsOut,
     AdminUpdateUserIn,
     PageOut,
+    SettingsOut,
+    SettingsUpdateIn,
 )
 
 __all__ = ["build_router"]
@@ -74,5 +76,32 @@ def build_router(manager: AuthManager) -> APIRouter:
     @router.post("/users/{user_id}/reset-password", response_model=AdminResetPasswordOut)
     async def reset_password(user_id: int, admin: User = Depends(manager.current_admin()), session: AsyncSession = Depends(manager.get_session)) -> AdminResetPasswordOut:
         return AdminResetPasswordOut(temporary_password=await service(session).reset_password(user_id))
+
+    # ---- settings -----------------------------------------------------
+
+    @router.get("/settings", response_model=SettingsOut)
+    async def get_settings(
+        admin: User = Depends(manager.current_admin()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Everything the settings page needs; secrets come back as ``has_value``."""
+        return await service(session).settings_view()
+
+    @router.patch("/settings", response_model=SettingsOut)
+    async def update_settings(
+        payload: SettingsUpdateIn,
+        admin: User = Depends(manager.current_admin()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        return await service(session).update_settings(dict(payload.values))
+
+    @router.delete("/settings/{key}", response_model=SettingsOut)
+    async def reset_setting(
+        key: str,
+        admin: User = Depends(manager.current_admin()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Drop the stored value so ``.env`` applies again."""
+        return await service(session).reset_setting(key)
 
     return router

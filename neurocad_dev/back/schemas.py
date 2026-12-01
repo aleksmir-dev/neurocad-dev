@@ -6,11 +6,19 @@ Plain ``BaseModel`` with snake_case names — the UI converts keys once in
 
 from __future__ import annotations
 
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 Role = Literal["admin", "user"]
+
+
+class PublicProvider(BaseModel):
+    provider: str
+    title: str
+    kind: Literal["oauth", "miniapp"] = "oauth"
+    bot_username: str | None = None
 
 
 class PublicConfig(BaseModel):
@@ -22,6 +30,7 @@ class PublicConfig(BaseModel):
     captcha: str
     captcha_site_key: str | None = None
     smtp_configured: bool
+    social: list[PublicProvider] = Field(default_factory=list)
 
 
 class CaptchaChallengeOut(BaseModel):
@@ -120,6 +129,44 @@ class AdminStatsOut(BaseModel):
     verified: int
     admins: int
     new7d: int
+    social: int = 0
+
+
+class SocialProviderOut(BaseModel):
+    provider: str
+    title: str
+    kind: Literal["oauth", "miniapp"] = "oauth"
+    bot_username: str | None = None
+
+
+class MaxTokenIn(BaseModel):
+    init_data: str = Field(min_length=1, max_length=8192)
+    remember: bool = True
+
+
+class SettingValueOut(BaseModel):
+    value: Any = None
+    has_value: bool = False
+    is_default: bool = False
+
+
+class SettingsOut(BaseModel):
+    # Flat names on purpose: the SPA converts snake_case to camelCase for keys,
+    # which would corrupt setting keys such as ``auth.password_min_length``.
+    setting_values: dict[str, SettingValueOut]
+    setting_definitions: list[dict[str, Any]]
+    groups: dict[str, str]
+
+
+class SettingsUpdateIn(BaseModel):
+    values: dict[str, Any]
+
+
+class SocialIdentityOut(BaseModel):
+    provider: str
+    title: str
+    email: str | None = None
+    linked_at: datetime
 
 
 class PageOut(BaseModel):

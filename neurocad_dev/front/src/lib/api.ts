@@ -12,6 +12,12 @@ export interface Profile {
   timezone: string;
 }
 
+export interface Identity {
+  provider: string;
+  email: string | null;
+  linkedAt: string | null;
+}
+
 export interface User {
   id: number;
   email: string;
@@ -19,9 +25,20 @@ export interface User {
   role: Role;
   isActive: boolean;
   isVerified: boolean;
+  hasPassword: boolean;
+  identities: Identity[];
   createdAt: string | null;
   lastLoginAt: string | null;
   profile: Profile;
+}
+
+export type ProviderName = "yandex" | "vk" | "sber" | "mail" | "max";
+
+export interface SocialProvider {
+  provider: ProviderName;
+  title: string;
+  kind: "oauth" | "miniapp";
+  botUsername: string | null;
 }
 
 export interface PublicConfig {
@@ -33,6 +50,44 @@ export interface PublicConfig {
   captcha: CaptchaKind;
   captchaSiteKey: string | null;
   smtpConfigured: boolean;
+  social: SocialProvider[];
+}
+
+export type SettingType = "bool" | "str" | "int" | "choice";
+
+export interface SettingDefinition {
+  key: string;
+  group: string;
+  label: string;
+  type: SettingType;
+  choices: string[];
+  secret: boolean;
+  hint: string;
+  overridden: boolean;
+  default: string | number | boolean | null;
+}
+
+export interface SettingValue {
+  value: string | number | boolean | null;
+  hasValue: boolean;
+  isDefault: boolean;
+}
+
+export interface SettingsPayload {
+  // Flat names: `apiClient` maps snake_case to camelCase, which would mangle
+  // setting keys such as `auth.password_min_length`.
+  settingValues: Record<string, SettingValue>;
+  settingDefinitions: SettingDefinition[];
+  groups: Record<string, string>;
+}
+
+export interface AdminStats {
+  users: number;
+  active: number;
+  verified: number;
+  admins: number;
+  new7d: number;
+  social: number;
 }
 
 export interface CaptchaChallenge {
@@ -183,6 +238,13 @@ export const api = {
   // ---- captcha --------------------------------------------------------
   captcha: () => get<CaptchaChallenge>("/auth/captcha"),
 
+  // ---- social sign-in --------------------------------------------------
+  socialProviders: () => get<SocialProvider[]>("/auth/social/providers"),
+  socialStartUrl: (provider: string, nextPath = "/") =>
+    `/auth/social/${provider}/start?next_path=${encodeURIComponent(nextPath)}`,
+  maxToken: (initData: string, remember = true) =>
+    post<void>("/auth/social/max/token", { initData, remember }),
+
   // ---- profile --------------------------------------------------------
   profile: () => get<User>("/profile"),
   updateProfile: (body: {
@@ -194,12 +256,10 @@ export const api = {
   }) => patch<User>("/profile", body),
   updateAccount: (body: { email?: string; username?: string }) =>
     patch<User>("/profile/account", body),
+  unlinkIdentity: (provider: string) => del<void>(`/profile/identities/${provider}`),
 
   // ---- admin ----------------------------------------------------------
-  adminStats: () =>
-    get<{ users: number; active: number; verified: number; admins: number; new7d: number }>(
-      "/admin/stats",
-    ),
+  adminStats: () => get<AdminStats>("/admin/stats"),
   adminUsers: (q: { search?: string; role?: Role | ""; status?: string; limit?: number; offset?: number }) =>
     get<Page<User>>("/admin/users", q as Query),
   adminCreateUser: (body: { email: string; username: string; password: string; role: Role }) =>
@@ -211,4 +271,9 @@ export const api = {
   adminDeleteUser: (id: number) => del<{ ok: boolean }>(`/admin/users/${id}`),
   adminResetPassword: (id: number) =>
     post<{ temporaryPassword: string }>(`/admin/users/${id}/reset-password`),
+  adminSettings: () => get<SettingsPayload>("/admin/settings"),
+  adminSaveSettings: (values: Record<string, unknown>) =>
+    patch<SettingsPayload>("/admin/settings", { values }),
+  adminResetSetting: (key: string) =>
+    del<SettingsPayload>(`/admin/settings/${encodeURIComponent(key)}`),
 };

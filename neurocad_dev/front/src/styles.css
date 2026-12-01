@@ -776,3 +776,332 @@ table.table {
     flex: 1;
   }
 }
+
+/* ------------------------------------------------------- social sign-in */
+.social-login {
+  margin-top: 18px;
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.social-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 8px;
+}
+.social-btn {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  min-height: 38px;
+  font-size: 13px;
+  overflow: hidden;
+}
+.social-btn .social-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.social-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+.social-mark--yandex {
+  background: #fdeeee;
+  color: #c33;
+}
+.social-mark--vk {
+  background: #eaf1fb;
+  color: #2b6cb0;
+}
+.social-mark--sber {
+  background: #eaf6ee;
+  color: #1a7f45;
+}
+.social-mark--mail {
+  background: #eaf3fe;
+  color: #1f6fd0;
+}
+.social-mark--max {
+  background: #eef0fd;
+  color: #4b52d6;
+}
+.social-mark--password {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+.spinner-sm {
+  width: 12px;
+  height: 12px;
+  margin-left: auto;
+  border: 1.6px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.social-error {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--danger);
+}
+
+/* --------------------------------------------------- login methods card */
+.linked-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.linked-row:first-child {
+  padding-top: 0;
+}
+.linked-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.linked-text {
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.linked-text .faint {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.linked-row--add .linked-text > div:first-child {
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------ settings */
+.settings-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  align-items: start;
+}
+.settings-card .card-header {
+  align-items: flex-start;
+}
+.settings-hint {
+  margin: 0;
+  padding: 10px 16px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+.stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.link-btn:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+.field-hint.dirty {
+  color: var(--warn);
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.switch-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dirty-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+input.switch {
+  appearance: none;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  position: relative;
+  transition: background 0.15s ease;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+input.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 30, 45, 0.25);
+  transition: transform 0.15s ease;
+}
+input.switch:checked {
+  background: var(--accent);
+}
+input.switch:checked::after {
+  transform: translateX(14px);
+}
+input.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------- skeleton */
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--bg-subtle) 25%, var(--bg-hover) 37%, var(--bg-subtle) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.3s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+.skeleton-rows {
+  display: flex;
+  flex-direction: column;
+}
+.skeleton-row {
+  display: grid;
+  grid-template-columns: 34% repeat(4, 1fr);
+  gap: 14px;
+  padding: 14px 2px;
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+}
+.skeleton-row:last-child {
+  border-bottom: 0;
+}
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.stats-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+/* ----------------------------------------------------------- a11y/motion */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .spinner-sm {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+  .social-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .skeleton-row {
+    grid-template-columns: 60% 1fr;
+  }
+}
+
+/* In narrow mode (e.g. auth page in a MAX mini app) a 390px card still fits,
+   but the header must not steal the first screen. */
+@media (max-height: 640px) {
+  .auth-wrap {
+    align-items: flex-start;
+    padding-top: 16px;
+  }
+}
+
+.field-hint.origin {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+/* On phones the primary action sits in a fixed bar so it is always reachable. */
+@media (max-width: 760px) {
+  .page-head .row .btn {
+    width: 100%;
+  }
+}
+
+/* ------------------------------------------------- settings polish */
+.default-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  color: var(--text-faint);
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  vertical-align: 1px;
+}
+.card-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

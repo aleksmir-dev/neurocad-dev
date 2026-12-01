@@ -1,13 +1,16 @@
 # neurocad-dev
 
 Готовый каркас поверх [FastAPI](https://fastapi.tiangolo.com): `pip install
-neurocad-dev`, один `main.py` и `.env` — и у вас работает вход, регистрация с
-подтверждением по email, восстановление пароля, профили и админка с
-управлением пользователями.
+neurocad-dev`, один `main.py` и `.env` — и у вас работает вход (включая Яндекс,
+VK ID, Сбер ID, Mail.ru и MAX), регистрация с подтверждением по email,
+восстановление пароля, профили и админка с управлением пользователями и
+настройками.
 
 ```bash
-pip install neurocad-dev uvicorn
+pip install neurocad-dev
 ```
+
+`uvicorn` и `alembic` приходят вместе с пакетом — отдельно ставить не нужно.
 
 ## Быстрый старт
 
@@ -36,27 +39,28 @@ uvicorn main:app --reload
 ```
 
 Откройте <http://127.0.0.1:8000> — это админка. Войдите под суперадмином.
-При первом старте таблицы создаются автоматически, а суперадмин берётся из `.env`.
+Таблицы создаются при первом старте, суперадмин берётся из `.env`, а капча,
+SMTP, соцвход и лимиты настраиваются в разделе **Настройки** — без правки
+`.env` и перезапуска.
 
 ## Что уже есть
 
-**Аутентификация**
+**Вход и аккаунты**
 
 - вход по email **или** имени пользователя, «запомнить меня»;
+- **вход через Яндекс, VK ID, Сбер ID, Mail.ru и MAX**; провайдер, который не
+  включён, пользователю не показывается и недоступен (404);
 - регистрация с подтверждением email (письмо через SMTP);
 - восстановление пароля по ссылке (одноразовые токены со сроком действия);
 - смена пароля и выход — сессия отзывается на сервере сразу;
+- привязка/отвязка соцсетей в профиле; нельзя отвязать последний способ входа,
+  не задав пароль;
 - пароли: scrypt с солью; JWT в HttpOnly-cookie + серверные сессии;
 - лимит попыток входа; ответы не раскрывают, существует ли аккаунт.
 
-**Капча** — выбирается в `.env`:
-
-| `AUTH_CAPTCHA` | Что это |
-| --- | --- |
-| `math` (по умолчанию) | пример вида «7 × 4», одноразовый, без внешних сервисов |
-| `yandex` | Yandex SmartCaptcha (`YANDEX_CAPTCHA_SITE_KEY`, `YANDEX_CAPTCHA_SERVER_KEY`) |
-| `cloudflare` | Cloudflare Turnstile (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`) |
-| `none` | выключить |
+**Капча** — `math` (по умолчанию, свой одноразовый пример), `yandex`
+(SmartCaptcha), `cloudflare` (Turnstile) или `none`. Выбор и ключи — в админке
+(или `AUTH_CAPTCHA` и `YANDEX_CAPTCHA_*` / `TURNSTILE_*` в `.env`).
 
 **Админка** (`/admin`, роль `admin`)
 
@@ -65,9 +69,14 @@ uvicorn main:app --reload
   вручную, удалить, выдать временный пароль;
 - нельзя сменить роль себе, заблокировать себя, удалить или разжаловать
   последнего администратора;
-- статистика: всего / активных / подтверждённых / админов / новых за 7 дней.
+- статистика: всего / активных / подтверждённых / админов / новых за 7 дней /
+  соцвходов;
+- **настройки**: регистрация, подтверждение email, длина пароля, капча, сессии,
+  лимиты, SMTP, `BASE_URL` и каждый соцпровайдер — с переключателем и списком
+  разрешённых email/доменов (например, только `@company.ru`).
 
-**Профиль** — отображаемое имя, телефон, «о себе», email и username, смена пароля.
+**Профиль** — отображаемое имя, телефон, «о себе», email и username, смена
+пароля и способы входа (привязать/отвязать соцсеть).
 
 **Базы данных** — одна переменная `DATABASE_URL`:
 
@@ -77,13 +86,30 @@ uvicorn main:app --reload
 | `sqlite+aiosqlite:///./app.db` | SQLite (WAL, busy_timeout, внешние ключи) |
 | `mysql+asyncmy://…` | MySQL / MariaDB |
 
-Схема создаётся при старте. Для миграций используйте Alembic — модели лежат в
-`neurocad_dev.back.auth.models`, общий `Base` — `neurocad_dev.db.base`.
+Схема создаётся при старте; миграции — см. раздел «Миграции».
 
-**Интерфейс** — React + TypeScript, собирается в пакет (`neurocad_dev/front/dist`)
-и раздаётся самим FastAPI: светлая серо-голубая тема, тонкие линии, мелкие
-иконки, адаптив (на телефоне меню превращается в строку иконок, таблица
-пользователей — в карточки).
+**Интерфейс** — React + TypeScript, входит в wheel и раздаётся самим FastAPI:
+светлая серо-голубая тема, тонкие линии, мелкие иконки, скелетоны вместо
+крутилок, заметный фокус с клавиатуры, адаптив (на телефоне меню — строка
+иконок, таблица — карточки, кнопка «Сохранить» — на всю ширину).
+
+## Соцвход: как подключить
+
+1. Создайте приложение у провайдера, Redirect URL:
+   `<BASE_URL>/auth/social/<provider>/callback` (`yandex`, `vk`, `sber`, `mail`,
+   `max`).
+2. Админка → **Настройки** → карточка провайдера: включите «Включить вход»,
+   вставьте Client ID и Client Secret (для MAX — токен бота и `@username`).
+3. Кнопки появятся на входе и регистрации, в профиле — «Привязать».
+
+Нюансы: Яндекс — `login:email login:info`; VK ID — PKCE (S256) и `device_id`;
+Сбер ID — OIDC с проверкой `nonce`; Mail.ru — `oauth.mail.ru/userinfo`;
+MAX — своего OAuth нет, вход идёт в мини-приложении MAX, подпись `initData`
+(HMAC-SHA256 с токеном бота) проверяется на сервере.
+
+Если email уже занят, соцаккаунт привязывается к существующему пользователю
+(провайдер подтвердил адрес), иначе создаётся аккаунт без пароля — его можно
+задать через «Забыли пароль?».
 
 ## Ваши модули рядом со встроенными
 
@@ -129,7 +155,11 @@ async def whoami(user: User = Depends(app.state.auth.current_user())) -> dict[st
     return {"email": user.email}
 ```
 
-## Настройки (`.env`)
+## Настройки: админка и `.env`
+
+Сохранённое в админке лежит в `nc_settings` и важнее `.env`; секреты
+шифруются ключом, выведенным из `SECRET_KEY`, и наружу не отдаются (только
+«задано / не задано»). «Сбросить» у поля возвращает значение из `.env`.
 
 | Переменная | По умолчанию | Назначение |
 | --- | --- | --- |
@@ -149,7 +179,30 @@ async def whoami(user: User = Depends(app.state.auth.current_user())) -> dict[st
 | `SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` | — | почта |
 | `SMTP_FROM_EMAIL` / `_FROM_NAME` | | адрес отправителя |
 | `SMTP_TLS` | `true` | STARTTLS (для 465 SSL выбирается автоматически) |
-| `BASE_URL` | — | префикс ссылок в письмах, напр. `https://mysite.ru` |
+| `BASE_URL` | — | публичный адрес сайта, напр. `https://mysite.ru` |
+| `YANDEX_LOGIN_ENABLED` + `YANDEX_CLIENT_ID` / `_SECRET` | `false` | Яндекс |
+| `VK_LOGIN_ENABLED` + `VK_CLIENT_ID` / `_SECRET` | `false` | VK ID |
+| `SBER_LOGIN_ENABLED` + `SBER_CLIENT_ID` / `_SECRET` | `false` | Сбер ID |
+| `MAIL_LOGIN_ENABLED` + `MAIL_CLIENT_ID` / `_SECRET` | `false` | Mail.ru |
+| `MAX_LOGIN_ENABLED` + `MAX_CLIENT_ID` / `_SECRET` | `false` | MAX (токен бота) |
+
+Полный шаблон — [`.env.example`](.env.example).
+
+## Миграции
+
+```bash
+neurocad-dev migrate                     # alembic upgrade head
+neurocad-dev revision -m "add invoices"  # автогенерация в alembic/versions/<год>/<месяц>/<день>/
+neurocad-dev downgrade -1
+neurocad-dev check                       # база и текущая ревизия
+```
+
+При первой команде в проекте создаются `alembic.ini` и `alembic/env.py`.
+Миграции работают синхронным драйвером: для PostgreSQL/MySQL поставьте
+`pip install "neurocad-dev[db]"` (`psycopg2-binary` / `pymysql`). Ревизии
+проекта лежат в его `alembic/versions/…` и продолжают историю библиотеки
+(таблица `nc_alembic_version`). `create_app(migrate=True)` отдаёт схему
+Alembic и только предупреждает, если база отстаёт от `head`.
 
 Без SMTP регистрация продолжится без письма-подтверждения, а интерфейс честно
 об этом сообщит.
@@ -173,13 +226,17 @@ async def whoami(user: User = Depends(app.state.auth.current_user())) -> dict[st
 ```
 neurocad_dev/
 ├── back/               create_app, AuthManager, сервисы и роутеры
-│   ├── auth/           User/Profile/Session/ActionToken, сервис, /auth/*
-│   ├── admin/          /admin/* — пользователи и статистика
-│   ├── profile/        /profile
+│   ├── auth/           User/Profile/Session/Identity, сервис, /auth/*
+│   ├── social/         Яндекс, VK ID, Сбер ID, Mail.ru, MAX + настройки в БД
+│   ├── admin/          /admin/* — пользователи, статистика, настройки
+│   ├── profile/        /profile, привязка и отвязка соцсетей
 │   ├── captcha/        math / yandex / cloudflare
 │   ├── mail/           SMTP и письма (вёрстка в коде)
 │   └── security/       scrypt, JWT
 ├── front/              React + TS исходники и собранный dist/ (входит в wheel)
+├── alembic/            ревизия встроенной схемы
+├── cli.py              neurocad-dev migrate / revision / downgrade / check
+├── migrations.py       Alembic без ручной настройки проекта
 ├── core/               App, Module, discovery, errors, BearerAuth
 ├── db/                 Database: sqlite / postgresql / mysql
 └── utils/              settings, cors, lifespan, logging, crypto
@@ -188,9 +245,10 @@ neurocad_dev/
 ### Разработка пакета
 
 ```bash
-python -m venv .venv-dev && .venv-dev/bin/pip install -e ".[dev]"
+python -m venv .venv-dev && .venv-dev/bin/pip install -e ".[dev,db]"
 ./scripts/build_frontend.sh              # собрать UI в neurocad_dev/front/dist
 .venv-dev/bin/python scripts/smoke_auth.py
+.venv-dev/bin/python scripts/smoke_social.py
 .venv-dev/bin/python scripts/smoke_test.py
 .venv-dev/bin/python scripts/smoke_http.py
 python -m build                          # wheel включает front/dist и py.typed
@@ -205,10 +263,15 @@ twine check dist/*
   токен привязан к серверной сессии (`sid`);
 - выход, смена и сброс пароля отзывают сессии (при смене — все, кроме текущей);
 - токены писем хранятся как SHA-256, живут 60 мин (сброс) / 24 ч (подтверждение);
+- соцвход: одноразовый `state` в БД (10 минут), PKCE для VK ID, `nonce` в
+  `id_token`, подпись MAX `initData`, белый список email/доменов;
+- секреты в БД шифруются и не возвращаются через API; возврат после входа —
+  только на внутренние пути;
 - лимиты на вход и письма; никакой склейки SQL — только SQLAlchemy.
 
-Для продакшена: HTTPS + `AUTH_COOKIE_SECURE=true`, обратный прокси с
-`X-Forwarded-For`, регулярный бэкап базы.
+Для продакшена: HTTPS + `AUTH_COOKIE_SECURE=true` (и `https://` в `BASE_URL`),
+обратный прокси с `X-Forwarded-For`, регулярный бэкап базы и `neurocad-dev
+migrate` в деплое.
 
 ## Пример на примитивах
 
@@ -227,7 +290,7 @@ publisher'ов на TestPyPI/PyPI (`aleksmir-dev/neurocad-dev`, workflow
 `release.yml`, environments `testpypi` / `pypi`) и запустить тег:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag v0.3.0 && git push origin v0.3.0
 ```
 
 ## Версионирование
