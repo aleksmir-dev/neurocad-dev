@@ -65,6 +65,8 @@ class AuthManager:
         self.database = database or Database(self.settings.database_url or None)
         #: module roots to keep in ``nc_modules`` — ``{path: dotted package}``
         self.module_roots: dict[Path, str] = {}
+        #: extra UI bundles, mounted at ``/ui/<name>.js`` and loaded by the SPA
+        self.ui_entries: dict[str, Path] = {}
         self.captcha = CaptchaService(self.settings)
         self.mailer = Mailer(self.settings)
         self.limiter = RateLimiter()

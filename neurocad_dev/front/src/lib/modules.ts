@@ -1,47 +1,156 @@
 // neurocad_dev/front/src/lib/modules.ts
 
+// Module screens — a module plugs itself in, nothing else is edited.
 //
-// The library never imports module code: a module (its own package or plugin)
-// calls `installModule` once, before the app is rendered, and names the routes
-// it owns. Routes are matched by the current pathname, so a module can give
-// every instance its own screen:
+// Two ways a module can bring a screen, both without touching this file or any
+// other registry:
 //
-//   installModule({
-//     name: "backups",
-//     pages: {
-//       "/core/backups/:navId": BackupsPage,      // instance screen
-//       "/core/backups": BackupsIntro,            // optional landing page
-//     },
-//   });
+// 1. Inside the module folder (projects built with the library):
 //
-// `BackupsPage` receives `{ params }` from react-router-dom; `params.navId`
-// is the card the visitor clicked — the exact key the module uses for its data.
+//        app/core/subscribe/
+//        ├── module.py                 # router
+//        └── front/entry.tsx           # export default function Page({ navId })
+//
+//    Vite ships a build-time glob, so copying the folder is enough: the entry
+//    is picked up automatically (see `import.meta.glob` at the bottom).
+//
+// 2. As a separate project (own npm build): the module ships a JS bundle that
+//    calls `installModule(...)`. The library serves it at /ui/<name>.js and the
+//    SPA imports every listed bundle at start-up (/auth/config → `uiEntries`).
+//
+// Either way the component receives `navId` — the id of the card the visitor
+// opened, which is the key the module keeps its data under.
+import { createElement } from "react";
 import type { ComponentType } from "react";
+
+export interface ModuleEntryProps {
+  /** id of the nav card that was opened — the key of the module's data */
+  navId: number;
+  /** raw params from the route, for anything extra */
+  params: Readonly<Record<string, string | undefined>>;
+}
 
 export interface ModuleUi {
   name: string;
   title?: string;
-  pages: Record<string, ComponentType<PageProps>>;
+  /** ``"/core/subscribe/:navId": Page`` — the route the module owns */
+  pages: Record<string, ComponentType<ModuleEntryProps>>;
 }
 
-type PageProps = { params: Readonly<Record<string, string | undefined>> };
+export interface ModuleRegistry {
+  install(module: ModuleUi): void;
+  pages(): Record<string, ComponentType<ModuleEntryProps>>;
+}
 
-const registry = new Map<string, ComponentType<PageProps>>();
+/** What a module screen's entry file returns: name + the routes it owns. */
+export function defineModule(module: ModuleUi): ModuleUi {
+  installModule(module);
+  return module;
+}
 
-export function installModule(module: ModuleUi): void {
-  for (const [path, page] of Object.entries(module.pages)) {
-    if (!path.startsWith("/")) {
-      throw new Error(`module ${module.name}: page route must start with "/" (got "${path}")`);
-    }
-    registry.set(path, page);
+export interface ModuleMatch {
+  page: ComponentType<ModuleEntryProps>;
+  params: Record<string, string>;
+}
+
+declare global {
+  interface Window {
+    /** shared by the SPA and every plugin bundle: one registry, any number of scripts */
+    __neurocad_modules__?: ModuleRegistry;
+    /** what a plugin bundle calls; set by the SPA in main.tsx */
+    neurocadInstallModule?: (module: ModuleUi) => void;
   }
 }
 
-/** Registered routes — consumed by the module host and by routing checks. */
-export function modulePages(): Map<string, ComponentType<PageProps>> {
-  return registry;
+function createRegistry(): ModuleRegistry {
+  const pages = new Map<string, ComponentType<ModuleEntryProps>>();
+  return {
+    install(module) {
+      for (const [path, page] of Object.entries(module.pages)) {
+        if (!path.startsWith("/")) {
+          throw new Error(`module ${module.name}: page route must start with "/" (got "${path}")`);
+        }
+        pages.set(path, page);
+      }
+    },
+    pages: () => Object.fromEntries(pages),
+  };
+}
+
+/** The registry lives on `window`: plugin bundles and the SPA share one object. */
+export function registry(): ModuleRegistry {
+  if (!window.__neurocad_modules__) {
+    window.__neurocad_modules__ = createRegistry();
+  }
+  return window.__neurocad_modules__;
+}
+
+/** What a module's entry file or plugin bundle calls. */
+export function installModule(module: ModuleUi): void {
+  registry().install(module);
+}
+
+/** Match a location against the registered routes (static segments and ``:param``). */
+export function matchModulePage(pathname: string): ModuleMatch | null {
+  for (const [pattern, page] of Object.entries(registry().pages())) {
+    const params = matchPath(pattern, pathname);
+    if (params) return { page, params };
+  }
+  return null;
+}
+
+function matchPath(pattern: string, pathname: string): Record<string, string> | null {
+  const want = pattern.split("/").filter(Boolean);
+  const got = pathname.split("/").filter(Boolean);
+  if (want.length !== got.length) return null;
+  const params: Record<string, string> = {};
+  for (let i = 0; i < want.length; i += 1) {
+    const segment = want[i];
+    if (segment.startsWith(":")) {
+      params[segment.slice(1)] = decodeURIComponent(got[i]);
+    } else if (segment !== got[i]) {
+      return null;
+    }
+  }
+  return params;
+}
+
+/** Renders a module screen with the card id it was opened for. */
+export function renderEntry(match: ModuleMatch) {
+  return createElement(match.page, { navId: Number(match.params.navId), params: match.params });
+}
+
+/** Registered routes, for tests and debugging. */
+export function modulePaths(): string[] {
+  return Object.keys(registry().pages());
 }
 
 export function resetModules(): void {
-  registry.clear();
+  window.__neurocad_modules__ = createRegistry();
+}
+
+// ---------------------------------------------------------------------------
+// Screens stored inside a module folder: <root>/core/<module>/front/entry.tsx
+//
+// Vite resolves this glob at build time: copying a module folder into the
+// project and rebuilding is enough — there is no list to maintain. The entry
+// itself calls installModule(...) with the routes it owns (its default export
+// is offered as `Page`). The SPA publishes installModule on window before the
+// app renders (see main.tsx).
+// ---------------------------------------------------------------------------
+// ~/ is the project root (the project's vite.config aliases it): modules
+// live there in app/core/<module>/front/entry.tsx, outside this package.
+const bundled = import.meta.glob('~/app/core/*/front/entry.{tsx,ts,jsx,js}', { eager: true });
+
+/** Screen files found at build time — handy for diagnostics and tests. */
+export const bundledEntries: string[] = Object.keys(bundled);
+
+// Visible in the browser console and in tests: which screens were compiled in.
+(globalThis as { __neurocadScreens?: string[] }).__neurocadScreens = bundledEntries;
+
+/** The module a screen file belongs to: ``.../core/<name>/front/entry.tsx``. */
+export function folderModule(path: string): string | null {
+  const parts = path.split("/");
+  const core = parts.lastIndexOf("core");
+  return core >= 0 && parts.length > core + 2 ? parts[core + 1] : null;
 }

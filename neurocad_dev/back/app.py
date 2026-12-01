@@ -53,7 +53,7 @@ def create_app(
     *,
     settings: AuthSettings | None = None,
     auto_discover: str | None = None,
-    frontend: bool = True,
+    frontend: bool | str = True,
     migrate: bool = False,
     cors_origins: list[str] | None = None,
     debug: bool | None = None,
@@ -133,9 +133,11 @@ def create_app(
         logger.info("modules registered: %s", ", ".join(app.modules))
 
     if frontend:
-        from neurocad_dev.front.server import mount_frontend
+        from neurocad_dev.front.server import mount_frontend, mount_ui_entries
 
-        if not mount_frontend(app):
+        mount_ui_entries(app, manager.ui_entries)
+        directory = frontend if isinstance(frontend, str) else None
+        if not mount_frontend(app, directory=directory):
             logger.warning(
                 "Frontend bundle not found — run `npm ci && npm run build` in %s",
                 Path(__file__).resolve().parent.parent / "front",

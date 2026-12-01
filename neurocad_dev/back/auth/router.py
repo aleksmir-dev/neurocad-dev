@@ -76,6 +76,9 @@ def build_router(manager: AuthManager) -> APIRouter:
             smtp_configured=smtp.configured,
             social=social,
             modules=modules,
+            ui_entries=[
+                {"name": name, "url": f"/ui/{name}.js"} for name in sorted(manager.ui_entries)
+            ],
         )
 
     @router.get("/captcha", response_model=CaptchaChallengeOut)

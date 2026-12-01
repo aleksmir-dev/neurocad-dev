@@ -158,17 +158,59 @@ nc_roles / nc_role_modules   роли и их права read/write на мод�
   чтения/записи по каждому модулю, создание и удаление ролей; любую роль можно
   выдать пользователю в разделе «Пользователи».
 
-Экраны своего модуля он подключает сам — библиотека передаёт ему `nav_id`.
+### Экран модуля
 
-Сейчас точка расширения живёт в исходниках интерфейса библиотеки
-(`neurocad_dev/front/src/lib/modules.ts`): модуль-проект собирает SPA вместе с
-этим реестром и вызывает `installModule({ name, pages })`, где ключ — маршрут
-`/core/<module>/:navId`, а компонент получает `params.navId`. Отдельный npm-пакет
-для реестра в 0.4.0 не публикуется — это следующая ступень.
+Положите экран рядом с кодом модуля — он попадёт в сборку сам, перечислять
+ничего не нужно:
 
-Пока экран не зарегистрирован, `/core/<module>/<nav_id>` показывает честную
-заглушку «интерфейс модуля не подключён». `backups` — отдельный проект на этой
-библиотеке, в сам пакет он не входит.
+```
+app/core/subscribe/
+├── module.py                     # router
+└── front/entry.tsx               # экран
+```
+
+```tsx
+// app/core/subscribe/front/entry.tsx
+import { Button, Card, CardBody, call, defineModule, useAsync } from "@neurocad/module-entry";
+
+function SubscribeScreen({ navId }: { navId: number }) {
+  const { data } = useAsync(() => call("GET", `/subscribe/${navId}/lists`), [navId]);
+  return (
+    <Card>
+      <CardBody>
+        <div>Карточка #{navId}</div>
+        <Button variant="primary">Отправить</Button>
+      </CardBody>
+    </Card>
+  );
+}
+
+export default defineModule({
+  name: "subscribe",
+  pages: { "/core/subscribe/:navId": SubscribeScreen },
+});
+```
+
+Чтобы проект собирал такой фронт (один раз):
+
+```bash
+neurocad-dev frontend          # создаёт front/ с конфигом под установленную библиотеку
+cd front && npm install && npm run build
+```
+
+```python
+# main.py
+app = create_app(auto_discover="app.core", frontend="ui_dist")
+```
+
+`front/src/main.tsx` — три строки: `startApp()` из `@neurocad/app`. Исходники
+библиотеки при этом не копируются, только импортируются.
+
+### Модуль отдельным проектом
+
+Если у модуля свой репозиторий и свой `vite build`, бандл вызывает
+`installModule({ name, pages })` и раздаётся библиотекой по `/ui/<name>.js`:
+SPA читает список из `/auth/config` и подгружает его при старте.
 
 ## Ваши модули рядом со встроенными
 

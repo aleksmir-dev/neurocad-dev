@@ -21,7 +21,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-__all__ = ["frontend_dir", "mount_frontend", "SPA_INDEX"]
+__all__ = ["frontend_dir", "mount_frontend", "mount_ui_entries", "SPA_INDEX"]
 
 SPA_INDEX = "index.html"
 #: API prefixes that must never fall through to the SPA.
@@ -39,13 +39,35 @@ npm run build</pre>
 </body></html>"""
 
 
-def frontend_dir() -> Path:
+def frontend_dir(override: str | Path | None = None) -> Path:
+    """Where the SPA lives: the project's own build, or the one shipped in the wheel."""
+    if override:
+        return Path(override).resolve()
     return Path(__file__).resolve().parent / "dist"
 
 
-def mount_frontend(app: FastAPI) -> bool:
-    """Mount static assets + SPA fallback. Returns False when not built."""
-    dist = frontend_dir()
+def mount_ui_entries(app: FastAPI, entries: dict[str, Path]) -> None:
+    """Serve plugin UI bundles at ``/ui/<name>.js`` and let the SPA load them.
+
+    A module shipped as its own project brings a compiled screen; the library
+    only has to hand the file to the browser. The SPA imports every entry from
+    ``/auth/config`` at start-up, and the bundle calls ``installModule``.
+    """
+    if not entries:
+        return
+    for name, path in entries.items():
+        @app.get(f"/ui/{name}.js", include_in_schema=False)
+        async def _bundle(_path: Path = path) -> FileResponse:  # noqa: B008 - default binds the file
+            return FileResponse(_path, media_type="text/javascript")
+
+
+def mount_frontend(app: FastAPI, *, directory: str | Path | None = None) -> bool:
+    """Mount static assets + SPA fallback. Returns False when not built.
+
+    directory points at a project's own build (create_app(frontend="ui_dist"))
+    — the library then serves that SPA instead of the one inside the wheel.
+    """
+    dist = frontend_dir(directory)
     index = dist / SPA_INDEX
     if not index.is_file():
         @app.get("/", include_in_schema=False)

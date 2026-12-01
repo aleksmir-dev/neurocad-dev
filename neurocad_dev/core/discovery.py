@@ -55,6 +55,9 @@ __all__ = [
 
 #: File that holds the code of a module without ``__init__.py``.
 MODULE_ENTRY = "module.py"
+#: Optional folder with the module's screen: ``<module>/front/entry.tsx``.
+FRONT_DIR = "front"
+FRONT_ENTRY = "entry.tsx"
 _SKIP_PREFIXES = ("_", ".")
 
 
@@ -97,6 +100,25 @@ def iter_module_names(package: str) -> Iterator[tuple[str, str]]:
         if not has_code(entry, entry.name):
             continue  # a folder of helpers, not a module — nothing to register
         yield entry.name, f"{package}.{entry.name}"
+
+
+def front_entries(package: str) -> dict[str, Path]:
+    """``{module: entry file}`` for modules that ship a screen.
+
+    A module may carry its own UI: ``<module>/front/entry.tsx`` next to its
+    router. Copy the folder and the screen is picked up — no registry file has
+    to be edited anywhere. The entry file is bundled by Vite through a glob
+    (see ``neurocad_dev/front/src/lib/modules.ts``).
+    """
+    root = import_module(package)
+    entries: dict[str, Path] = {}
+    for entry in sorted(Path(root.__path__[0]).iterdir(), key=lambda p: p.name):
+        if not entry.is_dir() or entry.name.startswith(_SKIP_PREFIXES):
+            continue
+        candidate = entry / FRONT_DIR / FRONT_ENTRY
+        if candidate.is_file():
+            entries[entry.name] = candidate
+    return entries
 
 
 def load_module(package: str, name: str) -> Module:

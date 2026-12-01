@@ -10,6 +10,29 @@
 
 Пока пусто.
 
+## [0.7.0] — 2026-12-01
+
+### Добавлено
+
+- **Экран модуля рядом с его кодом**: положите `app/core/subscribe/front/entry.tsx`
+  — он попадёт в сборку сразу, без правки реестров. Экран объявляет свои
+  маршруты через `defineModule({ name, pages })` и получает `navId`.
+- **Свой фронт в проекте**: `neurocad-dev frontend` создаёт `front/` (Vite +
+  конфиг с путями к библиотеке), `create_app(frontend="ui_dist")` раздаёт
+  сборку проекта вместо встроенной. Никаких копий исходников библиотеки.
+- **`@neurocad/module-entry`** — единственный импорт, который нужен экрану:
+  UI-кит библиотеки, `defineModule`, `call()` (API того же origin), `useAsync`.
+- **Плагины из отдельных проектов**: бандл модуля, вызывающий `installModule`,
+  раздаётся по `/ui/<name>.js` и подгружается SPA при старте (список —
+  `ui_entries` в `/auth/config`). Падение плагина не роняет приложение.
+- Реестр экранов живёт на `window` и общий для SPA и плагинов; матчинг
+  маршрутов с `:param` без ручной регистрации.
+
+### Изменено
+
+- Экран `/core/<module>/<nav_id>` больше не заглушка, если экран есть:
+  рендерится компонент модуля; заглушка осталась только для модулей без UI.
+
 ## [0.6.3] — 2026-12-01
 
 ### Изменено
@@ -295,7 +318,8 @@
 - Генератор проектов с Alembic-ревизиями в папках `year/month/day`
   (удалён в 0.1.1).
 
-[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.0...v0.6.1

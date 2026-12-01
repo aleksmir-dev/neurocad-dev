@@ -248,6 +248,15 @@ async function request<T>(
   return payload as T;
 }
 
+/**
+ * Escape hatch for module screens: the project's endpoints, same origin,
+ * same credentials and the same error shape as the built-in API.
+ *
+ *     const campaigns = await call<Campaign[]>("GET", `/subscribe/${navId}/campaigns`);
+ */
+export const call = <T>(method: string, path: string, opts: { query?: Query; body?: unknown } = {}) =>
+  request<T>(method, path, opts);
+
 const get = <T>(path: string, query?: Query) => request<T>("GET", path, { query });
 const post = <T>(path: string, body?: unknown) => request<T>("POST", path, { body });
 const patch = <T>(path: string, body?: unknown) => request<T>("PATCH", path, { body });

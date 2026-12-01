@@ -1,27 +1,24 @@
 // neurocad_dev/front/src/pages/ModuleHostPage.tsx
 
-// with the library, e.g.
+// The screen of whatever module was opened at /core/<module>/<navId>.
 //
-//   installModule({
-//     name: "backups",
-//     pages: { "/core/backups/:navId": BackupsPage },
-//   });
-//
-// The library itself ships no modules, so by default this screen explains how
-// to plug one in instead of showing an empty frame.
-import { NavLink, useParams } from "react-router-dom";
+// A module plugs its screen in by itself (see lib/modules.ts): either an
+// `front/entry.tsx` inside its folder, or a bundle served at /ui/<name>.js.
+// Nothing here knows module names — this page only asks the registry whether
+// the current path belongs to someone.
+import { NavLink, useLocation, useParams } from "react-router-dom";
 
-import { modulePages } from "@/lib/modules";
+import { matchModulePage, renderEntry } from "@/lib/modules";
 import { Alert, Card, CardBody, CardHeader } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 
 export function ModuleHostPage() {
   const { user, loading } = useAuth();
   const params = useParams();
-  const pathname = window.location.pathname;
-  const Page = modulePages().get(pathname);
+  const location = useLocation();
+  const match = matchModulePage(location.pathname);
 
-  if (Page) return <Page params={params} />;
+  if (match) return renderEntry(match);
 
   const module = params.module;
   const navId = params.navId;
@@ -29,14 +26,14 @@ export function ModuleHostPage() {
     <div className="page">
       <h1 className="page-title">{module ? `Модуль «${module}»` : "Модуль"}</h1>
       <Card>
-        <CardHeader title="Интерфейс не установлен" />
+        <CardHeader title="Экран модуля не подключён" />
         <CardBody className="stack-sm">
           <Alert kind="warn">
-            Экземпляр карточки №{navId ?? "—"} есть, но фронтенд модуля не зарегистрирован в этой сборке.
+            Карточка №{navId ?? "—"} открыта, но интерфейс модуля «{module}» не найден в сборке.
           </Alert>
           <p className="muted" style={{ margin: 0 }}>
-            Модуль подключает страницу сам — библиотека только передаёт ему <code>nav_id</code>.
-            См. <code>installModule</code> в документации библиотеки.
+            Положите экран рядом с кодом модуля — <code>app/core/{module}/front/entry.tsx</code> — и
+            пересоберите интерфейс. Реестров править не нужно: экран регистрирует себя сам.
           </p>
           <p style={{ margin: 0 }}>
             <NavLink to="/">← вернуться в каталог</NavLink>

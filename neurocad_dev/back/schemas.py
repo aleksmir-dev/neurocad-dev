@@ -37,6 +37,9 @@ class PublicConfig(BaseModel):
     social: list[PublicProvider] = Field(default_factory=list)
     #: modules the current viewer may put on a card (superadmin: all present ones)
     modules: list[dict[str, str]] = Field(default_factory=list)
+    #: scripts to load for *other* module roots (plugins installed separately):
+    #: ``{"core": "/plugin/ui.js"}`` — the UI registers those modules at start
+    ui_entries: list[dict[str, str]] = Field(default_factory=list)
 
 
 class CaptchaChallengeOut(BaseModel):

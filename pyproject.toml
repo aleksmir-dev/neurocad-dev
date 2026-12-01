@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neurocad-dev"
-version = "0.6.3"
+version = "0.7.0"
 description = "Thin FastAPI scaffold for building modular applications"
 readme = "README.md"
 license = "MIT"
