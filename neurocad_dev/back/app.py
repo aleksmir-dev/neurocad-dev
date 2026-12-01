@@ -13,6 +13,8 @@ Included out of the box:
 
 * ``/auth/*``     login, registration, e-mail confirmation, password reset
 * ``/auth/social`` sign-in via Yandex, VK ID, Sber ID, Mail.ru, MAX
+* ``/nav``        cards (module instances) — personal and shared spaces
+* ``/core/*``     module catalogue and role rights (superadmin)
 * ``/profile``    the signed-in user's data
 * ``/admin/*``    users, statistics and settings (admin role)
 * ``/``           React SPA from ``neurocad_dev/front/dist``
@@ -33,6 +35,7 @@ from neurocad_dev.back.admin.router import build_router as build_admin_router
 from neurocad_dev.back.auth.router import build_router as build_auth_router
 from neurocad_dev.back.errors import register_handlers
 from neurocad_dev.back.manager import AuthManager
+from neurocad_dev.back.nav.router import build_router as build_nav_router
 from neurocad_dev.back.profile.router import build_router as build_profile_router
 from neurocad_dev.back.social.router import build_router as build_social_router
 from neurocad_dev.back.settings import AuthSettings
@@ -111,14 +114,20 @@ def create_app(
 
     app.include_router(build_auth_router(manager))
     app.include_router(build_social_router(manager))
+    app.include_router(build_nav_router(manager))
     app.include_router(build_profile_router(manager))
     app.include_router(build_admin_router(manager))
 
     if auto_discover:
+        from importlib import import_module
+        from pathlib import Path
+
         from neurocad_dev.core.discovery import discover_modules
 
         for module in discover_modules(auto_discover):
             app.include_module(module)
+        package = import_module(auto_discover)
+        manager.module_roots[Path(package.__path__[0])] = auto_discover
         logger.info("modules registered: %s", ", ".join(app.modules))
 
     if frontend:

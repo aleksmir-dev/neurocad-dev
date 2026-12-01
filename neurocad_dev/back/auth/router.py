@@ -12,6 +12,7 @@ from neurocad_dev.back.auth.service import AuthService
 from neurocad_dev.back.auth.utils import client_ip, session_id_from_token
 from neurocad_dev.back.captcha.service import captcha_public_config
 from neurocad_dev.back.manager import AuthManager
+from neurocad_dev.back.nav.service import Viewer
 from neurocad_dev.back.schemas import (
     CaptchaChallengeOut,
     ChangePasswordIn,
@@ -47,7 +48,10 @@ def build_router(manager: AuthManager) -> APIRouter:
     # ---- config / captcha -------------------------------------------
 
     @router.get("/config", response_model=PublicConfig)
-    async def config(session: AsyncSession = Depends(manager.get_session)) -> PublicConfig:
+    async def config(
+        request: Request,
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> PublicConfig:
         """What the login/register pages may show.
 
         Values come from the database when an administrator saved them there,
@@ -57,6 +61,8 @@ def build_router(manager: AuthManager) -> APIRouter:
         cap = await captcha_public_config(store)
         smtp = await store.smtp()
         social = [PublicProvider(**p.public_config()) for p in await store.enabled_providers()]
+        viewer = Viewer(await manager.resolve_user(session, request))
+        modules = await manager.nav_service(session).available_modules(viewer)
         return PublicConfig(
             app_title=settings.app_title,
             env=settings.env,
@@ -67,6 +73,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             captcha_site_key=cap["site_key"],
             smtp_configured=smtp.configured,
             social=social,
+            modules=modules,
         )
 
     @router.get("/captcha", response_model=CaptchaChallengeOut)

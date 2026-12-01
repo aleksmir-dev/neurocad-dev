@@ -16,6 +16,7 @@ import logging
 import os
 import secrets
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 from alembic.config import Config
@@ -28,9 +29,12 @@ from neurocad_dev.back.auth.service import AuthService
 from neurocad_dev.back.captcha.service import CaptchaService
 from neurocad_dev.back.errors import ForbiddenAction, NotAuthenticated
 from neurocad_dev.back.mail.mailer import Mailer
+from neurocad_dev.back.nav.catalog import ModuleCatalog
+from neurocad_dev.back.nav.roles import RoleService
+from neurocad_dev.back.nav.service import NavService, Viewer
 from neurocad_dev.back.ratelimit import RateLimiter
 from neurocad_dev.back.settings import AuthSettings
-from neurocad_dev.db.base import Base
+from neurocad_dev.db.base import Base, load_models
 from neurocad_dev.db.database import Database
 
 __all__ = ["AuthManager"]
@@ -57,6 +61,8 @@ class AuthManager:
                 "survive a restart. Add SECRET_KEY=... to .env"
             )
         self.database = database or Database(self.settings.database_url or None)
+        #: module roots to keep in ``nc_modules`` — ``{path: dotted package}``
+        self.module_roots: dict[Path, str] = {}
         self.captcha = CaptchaService(self.settings)
         self.mailer = Mailer(self.settings)
         self.limiter = RateLimiter()
@@ -70,6 +76,12 @@ class AuthManager:
 
     def admin_service(self, session: AsyncSession) -> AdminService:
         return AdminService(self.settings, session)
+
+    def nav_service(self, session: AsyncSession) -> NavService:
+        return NavService(session)
+
+    def role_service(self, session: AsyncSession) -> RoleService:
+        return RoleService(session)
 
     # ---- token <-> user ---------------------------------------------
 
@@ -123,6 +135,16 @@ class AuthManager:
 
         return dependency
 
+    def viewer(self) -> Any:
+        """Dependency: the signed-in user, or a guest (role ``guest``)."""
+        get_session = self.get_session
+
+        async def dependency(request: Request, session: AsyncSession = Depends(get_session)) -> Viewer:
+            user = await self.resolve_user(session, request)
+            return Viewer(user)
+
+        return dependency
+
     # ---- cookies -----------------------------------------------------
 
     def set_session_cookie(self, response: Response, token: str, max_age: int) -> None:
@@ -146,11 +168,22 @@ class AuthManager:
         if self.migrate:
             await self.check_migrations()
         elif self.database.auto_create:
+            load_models()
             await self.database.create_all(Base.metadata)
         async with self.database.session() as session:
             created = await self.auth_service(session).ensure_superadmin()
+            await RoleService(session).ensure_system_roles()
         if created is not None:
             logger.info("Superadmin %s created", created.email)
+        for root, package in self.module_roots.items():
+            await self.sync_modules(root, package)
+
+    async def sync_modules(self, root: Path | str, package: str) -> list[str]:
+        """Register every module folder in ``nc_modules`` (idempotent)."""
+        async with self.database.session() as session:
+            names = await ModuleCatalog(session).sync(Path(root), package)
+        logger.info("modules in %s: %s", root, ", ".join(names) or "none")
+        return names
 
     async def check_migrations(self) -> None:
         """Warn when the database lags behind ``head`` (never touches the schema)."""

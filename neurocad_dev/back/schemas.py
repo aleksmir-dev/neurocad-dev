@@ -31,6 +31,8 @@ class PublicConfig(BaseModel):
     captcha_site_key: str | None = None
     smtp_configured: bool
     social: list[PublicProvider] = Field(default_factory=list)
+    #: modules the current viewer may put on a card (superadmin: all present ones)
+    modules: list[dict[str, str]] = Field(default_factory=list)
 
 
 class CaptchaChallengeOut(BaseModel):
@@ -174,3 +176,78 @@ class PageOut(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+# ---- navigation -------------------------------------------------------
+
+
+class NavNodeOut(BaseModel):
+    id: int
+    user_id: int
+    parent_id: int | None = None
+    module: str | None = None
+    card_type: Literal["module", "link"]
+    name: str
+    description: str | None = None
+    icon: str | None = None
+    sort_order: int
+    is_shared: bool
+    shared_root_id: int | None = None
+    config: dict[str, Any] = Field(default_factory=dict)
+    can_edit: bool = False
+    is_owner: bool = False
+    children: list[dict[str, Any]] | None = None
+
+
+class NavTreeOut(BaseModel):
+    space: Literal["personal", "shared"]
+    #: switches the UI may show — empty for a guest
+    spaces: list[str]
+    is_guest: bool
+    items: list[NavNodeOut]
+
+
+class NavCreateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    module: str | None = Field(default=None, max_length=128)
+    parent_id: int | None = None
+    card_type: Literal["module", "link"] = "module"
+    description: str | None = Field(default=None, max_length=2000)
+    icon: str | None = Field(default=None, max_length=64)
+    config: dict[str, Any] | None = None
+    sort_order: int | None = None
+
+
+class NavUpdateIn(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    description: str | None = Field(default=None, max_length=2000)
+    icon: str | None = Field(default=None, max_length=64)
+    config: dict[str, Any] | None = None
+    sort_order: int | None = None
+    parent_id: int | None = None
+
+
+class NavShareIn(BaseModel):
+    shared: bool
+
+
+class ModuleOut(BaseModel):
+    name: str
+    title: str
+    version: str
+    description: str | None = None
+    is_present: bool
+
+
+class RoleRightIn(BaseModel):
+    module: str = Field(min_length=1, max_length=128)
+    can_read: bool = True
+    can_write: bool = False
+
+
+class RoleOut(BaseModel):
+    id: int
+    code: str
+    title: str
+    is_system: bool
+    rights: list[dict[str, Any]] = Field(default_factory=list)

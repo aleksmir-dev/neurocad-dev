@@ -37,6 +37,9 @@ jobs:
       - name: Social (Yandex/VK/Sber/Mail/MAX) + settings end-to-end
         run: python scripts/smoke_social.py
 
+      - name: Nav catalogue, shared space and roles end-to-end
+        run: python scripts/smoke_nav.py
+
       - name: Editable install check (pip install -e, as consumers do)
         run: |
           python -m venv /tmp/editable-venv
@@ -56,6 +59,7 @@ jobs:
           unzip -l dist/*.whl | grep py.typed
           unzip -l dist/*.whl | grep -q "front/dist/index.html"
           unzip -l dist/*.whl | grep -q "alembic/versions/2026"
+          unzip -l dist/*.whl | grep -q "back/nav/service.py"
           python -c "from neurocad_dev.cli import main; from neurocad_dev.migrations import run_migrations"
           pip install dist/*.whl && neurocad-dev --version
           python -m venv /tmp/wheel-venv

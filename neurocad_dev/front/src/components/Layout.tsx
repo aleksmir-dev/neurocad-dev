@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
 import { Avatar, Badge } from "./ui";
-import { IconLogout, IconSettings, IconShield, IconSliders, IconUser, IconUsers } from "./icons";
+import { IconGrid, IconLogout, IconSettings, IconShield, IconSliders, IconUsers } from "./icons";
 
 function BrandMark() {
   return (
@@ -34,8 +34,8 @@ export function Layout({ children }: PropsWithChildren) {
 
         <nav className="nav" aria-label="Основная навигация">
           <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            <IconUser size={15} />
-            <span className="nav-label">Главная</span>
+            <IconGrid size={15} />
+            <span className="nav-label">Каталог</span>
           </NavLink>
           <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
             <IconSettings size={15} />

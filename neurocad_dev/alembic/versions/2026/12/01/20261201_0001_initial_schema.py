@@ -12,14 +12,19 @@ from collections.abc import Sequence
 
 from alembic import op
 
-import neurocad_dev.back.auth.models  # noqa: F401  (registers the tables)
 from neurocad_dev.db.base import Base
+
+# NOTE: do NOT call load_models() here. Alembic imports every revision while
+# running, so it would register the *current* models in this old revision and
+# create tables that later revisions own.
 
 revision: str = "20261201_0001"
 down_revision: str | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
+# Only the tables this revision owned when it was written: tables added later
+# belong to their own revisions and must not be dropped by this one.
 _TABLES = (
     "nc_captcha",
     "nc_oauth_states",
@@ -33,7 +38,10 @@ _TABLES = (
 
 
 def upgrade() -> None:
-    Base.metadata.create_all(bind=op.get_bind())
+    from neurocad_dev.back.auth import models  # noqa: F401  (registers the original tables)
+
+    own = [Base.metadata.tables[name] for name in _TABLES]
+    Base.metadata.create_all(bind=op.get_bind(), tables=own)
 
 
 def downgrade() -> None:

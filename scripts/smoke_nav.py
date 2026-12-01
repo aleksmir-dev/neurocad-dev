@@ -1,0 +1,241 @@
+"""Smoke test: nav tree, spaces, sharing, roles and the guest.
+
+Runs a real server on a temporary SQLite database with an auto-discovered
+module package (``demo``), so the catalogue, rights and cards are exercised
+end to end over HTTP.
+
+Covers
+* module catalogue is synced from /core/ and shown to superadmins only;
+* a user's own tree: create, rename, duplicate names, cycles, soft delete;
+* restoring a deleted card;
+* a superadmin shares a subtree -> a guest sees it, cannot edit it;
+* role rights decide what a guest may see (no right = no card);
+* a module instance receives its own ``nav_id`` and config.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+import tempfile
+import textwrap
+import threading
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+
+import httpx  # noqa: E402
+import uvicorn  # noqa: E402
+
+from neurocad_dev.back import create_app  # noqa: E402
+
+APP_PORT = 8793
+
+
+def check(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(f"FAIL: {message}")
+    print(f"  ok  {message}")
+
+
+def build_project(workdir: str) -> None:
+    core = os.path.join(workdir, "app", "core")
+    os.makedirs(os.path.join(core, "demo"), exist_ok=True)
+    os.makedirs(os.path.join(core, "lab"), exist_ok=True)
+    with open(os.path.join(workdir, "app", "__init__.py"), "w", encoding="utf-8") as fh:
+        fh.write("")
+    with open(os.path.join(core, "__init__.py"), "w", encoding="utf-8") as fh:
+        fh.write("")
+    with open(os.path.join(core, "demo", "__init__.py"), "w", encoding="utf-8") as fh:
+        fh.write(textwrap.dedent('''
+            """A demo module: proves that an instance gets its own nav_id."""
+            from fastapi import APIRouter, Depends, Request
+
+            TITLE = "Демо-модуль"
+            VERSION = "1.0.0"
+
+            router = APIRouter(prefix="/demo")
+
+
+            @router.get("/instances/{nav_id}")
+            async def instance(nav_id: int) -> dict[str, int]:
+                return {"nav_id": nav_id}
+        '''))
+    with open(os.path.join(core, "lab", "__init__.py"), "w", encoding="utf-8") as fh:
+        fh.write(textwrap.dedent('''
+            """A second module, for the rights test."""
+            from fastapi import APIRouter
+
+            router = APIRouter(prefix="/lab")
+
+
+            @router.get("/ping")
+            async def ping() -> dict[str, str]:
+                return {"ok": "yes"}
+        '''))
+
+
+async def main() -> None:
+    workdir = tempfile.mkdtemp(prefix="nc-nav-")
+    os.chdir(workdir)
+    build_project(workdir)
+    sys.path.insert(0, workdir)
+    with open(".env", "w", encoding="utf-8") as env:
+        env.write(
+            "SECRET_KEY=nav-test-secret-0123456789\n"
+            f"DATABASE_URL=sqlite+aiosqlite:///{workdir}/app.db\n"
+            "AUTH_CAPTCHA=none\n"
+            "AUTH_LOGIN_RATE_LIMIT=1000\n"
+            "SUPERADMIN_EMAIL=root@example.com\n"
+            "SUPERADMIN_USERNAME=root\n"
+            "SUPERADMIN_PASSWORD=root-password-123\n"
+        )
+
+    app = create_app(auto_discover="app.core")
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=APP_PORT, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    base = f"http://127.0.0.1:{APP_PORT}"
+    for _ in range(100):
+        try:
+            async with httpx.AsyncClient() as probe:
+                await probe.get(base + "/auth/config")
+            break
+        except httpx.HTTPError:
+            await asyncio.sleep(0.1)
+
+    async with httpx.AsyncClient(base_url=base, timeout=10) as root, httpx.AsyncClient(
+        base_url=base, timeout=10
+    ) as guest, httpx.AsyncClient(base_url=base, timeout=10) as user:
+        print("1. module catalogue is synced and admin-only")
+        check((await guest.get("/core/modules")).status_code == 401, "guest cannot read the catalogue")
+        await root.post("/auth/login", json={"identifier": "root@example.com", "password": "root-password-123"})
+        modules = {m["name"]: m for m in (await root.get("/core/modules")).json()}
+        check(set(modules) == {"demo", "lab"}, f"catalogue: {sorted(modules)}")
+        check(modules["demo"]["title"] == "Демо-модуль" and modules["demo"]["version"] == "1.0.0",
+              "title/version come from the package")
+        check(modules["demo"]["is_present"] is True, "module marked present")
+
+        print("2. the superadmin's own tree")
+        created = await root.post("/nav", json={"name": "Главное", "card_type": "link"})
+        check(created.status_code == 201, "create a root card")
+        root_id = created.json()["id"]
+        demo = await root.post("/nav", json={"name": "Бэкапы", "module": "demo", "parent_id": root_id,
+                                             "config": {"dir": "/srv"}})
+        check(demo.status_code == 201, "create a module instance under it")
+        demo_id = demo.json()["id"]
+        check(demo.json()["config"] == {"dir": "/srv"}, "instance config is stored on the nav node")
+        check((await root.get(f"/demo/instances/{demo_id}")).json()["nav_id"] == demo_id,
+              "the module receives its own nav_id")
+
+        duplicate = await root.post("/nav", json={"name": "Бэкапы", "module": "demo", "parent_id": root_id})
+        check(duplicate.status_code == 409, "same name in the same folder is refused")
+        cycle = await root.patch(f"/nav/{root_id}", json={"parent_id": demo_id})
+        check(cycle.status_code == 422, "moving a node into its own descendant is refused")
+        same_root = await root.post("/nav", json={"name": "Главное", "card_type": "link"})
+        check(same_root.status_code == 409, "duplicate root names are refused too")
+
+        tree = (await root.get("/nav/tree", params={"space": "personal"})).json()
+        check([i["name"] for i in tree["items"]] == ["Главное"], "personal tree has the root card")
+        kids = [c["name"] for c in tree["items"][0]["children"]]
+        check(kids == ["Бэкапы"], f"children come with the card ({kids})")
+        check(tree["spaces"] == ["personal", "shared"], "a user may switch spaces")
+        node = (await root.get(f"/nav/{root_id}")).json()
+        check([c["name"] for c in node["children"]] == ["Бэкапы"], "children are returned with the card")
+
+        print("3. soft delete and restore")
+        deleted = await root.delete(f"/nav/{demo_id}")
+        check(deleted.status_code == 200, "delete a card")
+        check((await root.get(f"/nav/{demo_id}")).status_code == 404, "deleted card disappears")
+        restored = await root.post(f"/nav/{demo_id}/restore")
+        check(restored.status_code == 200 and restored.json()["parent_id"] == root_id,
+              "restore brings it back where it was")
+        check((await root.get(f"/nav/{demo_id}")).status_code == 200, "and it is visible again")
+
+        print("4. a guest sees only the shared space")
+        await root.post(f"/nav/{root_id}/share", json={"shared": True})
+        tree = (await guest.get("/nav/tree", params={"space": "shared"})).json()
+        check(tree["is_guest"] is True, "guest is flagged")
+        check(tree["spaces"] == ["shared"], "guest gets no space switch")
+        names = [i["name"] for i in tree["items"]]
+        # the root is a plain link (no module) — always visible; its module child
+        # "Бэкапы" needs a read right on "demo", which the guest role lacks yet
+        check(names == ["Главное"], f"the shared root is visible, its module child is not ({names})")
+        check(all(i["can_edit"] is False for i in tree["items"]), "guest may not edit shared cards")
+        asked_personal = (await guest.get("/nav/tree", params={"space": "personal"})).json()
+        check(asked_personal["space"] == "shared", "asking for personal space falls back to shared")
+        check(asked_personal["items"] == [], "the guest's personal space is always empty")
+        check((await guest.post("/nav", json={"name": "X"})).status_code == 403, "guest cannot create cards")
+        check((await guest.patch(f"/nav/{root_id}", json={"name": "Взлом"})).status_code == 403,
+              "guest cannot rename a shared card")
+        check((await guest.delete(f"/nav/{root_id}")).status_code == 403, "guest cannot delete")
+        check((await guest.get(f"/nav/{root_id}")).status_code == 200, "guest may open the card")
+        check((await guest.get(f"/nav/{root_id}")).json()["can_edit"] is False, "…read-only inside")
+
+        print("5. rights decide visibility (no right = no card)")
+        roles = {r["code"]: r for r in (await root.get("/core/roles")).json()}
+        check({"admin", "user", "guest"} <= set(roles), "system roles exist")
+        guest_role = roles["guest"]["id"]
+        hidden = await root.patch(f"/nav/{demo_id}", json={"name": "Бэкапы"})  # owner keeps editing
+        check(hidden.status_code == 200, "owner still edits the shared card")
+        tree = (await guest.get("/nav/tree", params={"space": "shared"})).json()
+        check([i["name"] for i in tree["items"]] == ["Главное"],
+              "a module without rights is hidden from the guest (still hidden)")
+        right = await root.put(
+            f"/core/roles/{guest_role}/rights", json={"module": "demo", "can_read": True, "can_write": False}
+        )
+        check(right.status_code == 200, "grant read on demo to the guest role")
+        tree = (await guest.get("/nav/tree", params={"space": "shared"})).json()
+        guest_kids = [c["name"] for c in tree["items"][0]["children"]]
+        check(guest_kids == ["Бэкапы"], "with the right, the guest sees the child in the tree too")
+        node = (await guest.get(f"/nav/{root_id}")).json()
+        check([c["name"] for c in node["children"]] == ["Бэкапы"],
+              "with the right, the guest sees the module card inside the shared root")
+        subtree = await guest.get(f"/nav/{demo_id}")
+        check(subtree.status_code == 200 and subtree.json()["can_edit"] is False,
+              "the guest may open the module card, read-only")
+        await root.delete(f"/core/roles/{guest_role}/rights/demo")
+        tree = (await guest.get("/nav/tree", params={"space": "shared"})).json()
+        check([i["name"] for i in tree["items"]] == ["Главное"], "removing the right hides it again")
+        await root.put(f"/core/roles/{guest_role}/rights",
+                       json={"module": "lab", "can_read": True, "can_write": True})
+        listed = {r["code"]: r for r in (await root.get("/core/roles")).json()}
+        check(
+            [r["module"] for r in listed["guest"]["rights"]] == ["lab"],
+            "roles endpoint lists the granted right",
+        )
+
+        print("6. an ordinary user has their own tree and does not see root's")
+        await root.post("/admin/users", json={"email": "bob@example.com", "username": "bob",
+                                             "password": "bob-password-123", "role": "user"})
+        await user.post("/auth/login", json={"identifier": "bob@example.com", "password": "bob-password-123"})
+        own = (await user.get("/nav/tree", params={"space": "personal"})).json()["items"]
+        check(own == [], "bob's personal space is empty")
+        shared = (await user.get("/nav/tree", params={"space": "shared"})).json()["items"]
+        check([i["name"] for i in shared] == ["Главное"], "bob sees the shared root he may read")
+        created = await user.post("/nav", json={"name": "Мой дневник", "card_type": "link"})
+        check(created.status_code == 201, "bob creates a card of his own")
+        foreign = await root.get(f"/nav/{created.json()['id']}")
+        check(foreign.status_code == 404, "root cannot even open bob's private card")
+        forbidden = await user.post(f"/nav/{root_id}/share", json={"shared": True})
+        check(forbidden.status_code == 403, "bob cannot share cards he does not own")
+        unshare = await root.post(f"/nav/{root_id}/share", json={"shared": False})
+        check(unshare.status_code == 200, "root unshares the subtree")
+        shared = (await user.get("/nav/tree", params={"space": "shared"})).json()["items"]
+        check(shared == [], "shared space is empty after unsharing")
+
+    server.should_exit = True
+    await asyncio.sleep(0.3)
+    print("smoke_nav: OK")
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        import traceback
+
+        traceback.print_exc()
+        raise SystemExit(f"smoke_nav: FAILED ({exc})") from exc

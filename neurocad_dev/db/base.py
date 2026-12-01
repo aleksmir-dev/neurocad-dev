@@ -27,6 +27,16 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+def load_models() -> None:
+    """Import every built-in model module so ``Base.metadata`` is complete.
+
+    SQLAlchemy only knows a table once its module is imported; a migration or a
+    ``create_all`` that forgets a module silently misses its tables.
+    """
+    import neurocad_dev.back.auth.models  # noqa: F401
+    import neurocad_dev.back.nav.models  # noqa: F401
+
+
 class TimestampMixin:
     """Adds ``created_at`` / ``updated_at`` columns."""
 

@@ -1105,3 +1105,211 @@ input.switch:focus-visible {
   align-items: center;
   gap: 8px;
 }
+
+/* ------------------------------------------------------- nav catalogue */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-bottom: 16px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.segmented-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.segmented-item:hover {
+  color: var(--text);
+}
+.segmented-item.active {
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.nav-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.nav-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  transition: border-color 0.15s ease;
+}
+.nav-card:hover {
+  border-color: var(--line-strong);
+}
+.nav-card--readonly {
+  background: var(--bg);
+}
+.nav-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.nav-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.nav-card-icon--link {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+.nav-card-title {
+  min-width: 0;
+  flex: 1;
+}
+.nav-card-name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-card-meta {
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-card-desc {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.nav-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+.nav-create {
+  margin-bottom: 16px;
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .nav-grid {
+    grid-template-columns: 1fr;
+  }
+  .segmented {
+    display: flex;
+    width: 100%;
+  }
+  .segmented-item {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* page header actions stay together on the right, whatever the screen size */
+/* Page header: title on the left, actions pushed to the right. Pages used this
+   class before it existed — hence the "floating" buttons. */
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.page-head .page-title {
+  margin: 0;
+}
+.page-sub {
+  margin: 4px 0 0;
+}
+.page-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.nav-card--opens {
+  cursor: pointer;
+}
+.nav-card--opens:hover {
+  border-color: var(--accent);
+}
+.nav-card--opens:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .page-head {
+    align-items: flex-start;
+  }
+  .page-head-actions {
+    margin-left: auto;
+  }
+}
+
+/* children of a card, right where they belong */
+.nav-children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.nav-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.nav-child:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.nav-child:disabled {
+  color: var(--text-muted);
+  cursor: default;
+}
+.nav-child-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-child-meta {
+  font-size: 11px;
+}

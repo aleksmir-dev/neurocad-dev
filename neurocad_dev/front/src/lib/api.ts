@@ -51,6 +51,7 @@ export interface PublicConfig {
   captchaSiteKey: string | null;
   smtpConfigured: boolean;
   social: SocialProvider[];
+  modules: { name: string; title: string }[];
 }
 
 export type SettingType = "bool" | "str" | "int" | "choice";
@@ -79,6 +80,56 @@ export interface SettingsPayload {
   settingValues: Record<string, SettingValue>;
   settingDefinitions: SettingDefinition[];
   groups: Record<string, string>;
+}
+
+export type NavSpace = "personal" | "shared";
+export type NavCardType = "module" | "link";
+
+export interface NavNode {
+  id: number;
+  userId: number;
+  parentId: number | null;
+  module: string | null;
+  cardType: NavCardType;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  sortOrder: number;
+  isShared: boolean;
+  sharedRootId: number | null;
+  config: Record<string, unknown>;
+  canEdit: boolean;
+  isOwner: boolean;
+  children?: NavNode[];
+}
+
+export interface NavTree {
+  space: NavSpace;
+  spaces: NavSpace[];
+  isGuest: boolean;
+  items: NavNode[];
+}
+
+export interface ModuleInfo {
+  name: string;
+  title: string;
+  version: string;
+  description: string | null;
+  isPresent: boolean;
+}
+
+export interface RoleRight {
+  module: string;
+  canRead: boolean;
+  canWrite: boolean;
+}
+
+export interface RoleInfo {
+  id: number;
+  code: string;
+  title: string;
+  isSystem: boolean;
+  rights: RoleRight[];
 }
 
 export interface AdminStats {
@@ -193,6 +244,7 @@ async function request<T>(
 const get = <T>(path: string, query?: Query) => request<T>("GET", path, { query });
 const post = <T>(path: string, body?: unknown) => request<T>("POST", path, { body });
 const patch = <T>(path: string, body?: unknown) => request<T>("PATCH", path, { body });
+const put = <T>(path: string, body?: unknown) => request<T>("PUT", path, { body });
 const del = <T>(path: string) => request<T>("DELETE", path);
 
 export interface Credentials {
@@ -272,6 +324,38 @@ export const api = {
   adminResetPassword: (id: number) =>
     post<{ temporaryPassword: string }>(`/admin/users/${id}/reset-password`),
   adminSettings: () => get<SettingsPayload>("/admin/settings"),
+
+  // ---- navigation ------------------------------------------------------
+  navTree: (space: NavSpace) => get<NavTree>("/nav/tree", { space }),
+  navNode: (id: number) => get<NavNode>(`/nav/${id}`),
+  navCreate: (body: {
+    name: string;
+    module?: string | null;
+    parentId?: number | null;
+    cardType?: NavCardType;
+    description?: string | null;
+    icon?: string | null;
+    config?: Record<string, unknown>;
+  }) => post<NavNode>("/nav", body),
+  navUpdate: (id: number, body: Partial<{
+    name: string;
+    description: string | null;
+    icon: string | null;
+    config: Record<string, unknown>;
+    sortOrder: number;
+    parentId: number | null;
+  }>) => patch<NavNode>(`/nav/${id}`, body),
+  navDelete: (id: number) => del<{ ok: boolean }>(`/nav/${id}`),
+  navRestore: (id: number) => post<NavNode>(`/nav/${id}/restore`),
+  navShare: (id: number, shared: boolean) => post<NavNode>(`/nav/${id}/share`, { shared }),
+
+  // ---- module catalogue and roles (superadmin) -------------------------
+  coreModules: () => get<ModuleInfo[]>("/core/modules"),
+  coreRoles: () => get<RoleInfo[]>("/core/roles"),
+  coreSetRight: (roleId: number, body: { module: string; canRead: boolean; canWrite: boolean }) =>
+    put<RoleInfo[]>(`/core/roles/${roleId}/rights`, body),
+  coreRemoveRight: (roleId: number, module: string) =>
+    del<RoleInfo[]>(`/core/roles/${roleId}/rights/${encodeURIComponent(module)}`),
   adminSaveSettings: (values: Record<string, unknown>) =>
     patch<SettingsPayload>("/admin/settings", { values }),
   adminResetSetting: (key: string) =>
