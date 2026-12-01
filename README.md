@@ -127,6 +127,52 @@ app/core/subscribe/
 `__init__.py`, он тоже подхватывается. Папки без кода модуля (`utils/` с
 хелперами) просто не регистрируются — забытый файл не роняет старт.
 
+## Свои способы входа
+
+Метод входа — это класс, который модуль регистрирует при импорте. Библиотека
+находит его так же, как описание соцсети, и рисует на странице входа сам:
+
+```python
+# app/core/intranet/module.py
+from fastapi import APIRouter
+
+from neurocad_dev.back.auth.providers import AuthIdentity, AuthProvider, register_provider
+
+router = APIRouter(prefix="/intranet")
+
+
+class IntranetLogin(AuthProvider):
+    name = "intranet"                      # адрес: /auth/providers/intranet/login
+    title = "Корпоративный вход"
+    description = "Логин и пароль домена"
+    kind = "password"                      # форма; "oauth" — кнопка на внешнюю страницу
+    fields = [
+        {"name": "login", "label": "Доменный логин"},
+        {"name": "password", "label": "Пароль", "type": "password"},
+    ]
+
+    async def authenticate(self, context, payload):
+        ok = await check_domain(payload["login"], payload["password"])
+        if not ok:
+            return None                    # 401 на странице входа
+        return AuthIdentity(
+            subject=payload["login"],      # стабильный id в этом методе
+            email=f"{payload['login']}@corp.ru",  # по e-mail найдётся готовый аккаунт
+            display_name=payload["login"],
+        )
+
+
+register_provider(IntranetLogin())
+```
+
+Что делает библиотека за вас: сессию и cookie, привязку к пользователю
+(`nc_identities`), роль, проверку блокировки, ограничение частоты попыток,
+отображение метода на странице входа и отказ, когда `enabled()` вернул `False`
+(например, не заданы настройки LDAP).
+
+Только `authenticate` знает, *как* проверить личность: LDAP, SMS-код, QR,
+подпись военного пропуска — библиотеке это не интересно.
+
 ## Навигатор: модули и карточки
 
 Модуль — это **код** (папка в `/core/` модулей проекта). Карточка `nav` — его

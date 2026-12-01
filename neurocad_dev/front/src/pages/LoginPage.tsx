@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
 import { Alert, Button, Field, PasswordField } from "@/components/ui";
+import { AuthMethods } from "@/components/AuthMethods";
 import { SocialButtons } from "@/components/SocialButtons";
 import { errorText } from "@/lib/hooks";
 
@@ -110,6 +111,13 @@ export function LoginPage() {
             Войти
           </Button>
         </form>
+
+        <AuthMethods
+          methods={config?.providers ?? []}
+          remember={remember}
+          onError={(message) => setError(message)}
+          onSignedIn={() => navigate(location.state?.from ?? "/", { replace: true })}
+        />
 
         <SocialButtons next={location.state?.from ?? "/"} />
 

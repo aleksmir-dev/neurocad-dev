@@ -25,6 +25,30 @@ class PublicProvider(BaseModel):
     bot_username: str | None = None
 
 
+class ProviderField(BaseModel):
+    name: str
+    label: str = ""
+    type: str = "text"
+
+
+class AuthMethodOut(BaseModel):
+    """A custom auth method as the login page sees it (never secrets)."""
+
+    name: str
+    title: str
+    description: str = ""
+    kind: Literal["password", "oauth"] = "password"
+    fields: list[ProviderField] = Field(default_factory=list)
+    start_url: str | None = None
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
+class ProviderLoginIn(BaseModel):
+    #: whatever the provider's fields produced (login/password, ticket, code…)
+    payload: dict[str, Any] = Field(default_factory=dict)
+    remember: bool = True
+
+
 class PublicConfig(BaseModel):
     app_title: str
     env: str
@@ -40,6 +64,8 @@ class PublicConfig(BaseModel):
     #: scripts to load for *other* module roots (plugins installed separately):
     #: ``{"core": "/plugin/ui.js"}`` — the UI registers those modules at start
     ui_entries: list[dict[str, str]] = Field(default_factory=list)
+    #: custom auth methods registered by project modules, in priority order
+    providers: list[AuthMethodOut] = Field(default_factory=list)
 
 
 class CaptchaChallengeOut(BaseModel):

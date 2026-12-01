@@ -10,9 +10,11 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.auth.models import User
+from neurocad_dev.back.auth.providers import get_registry
 from neurocad_dev.back.auth.service import AuthService
 from neurocad_dev.back.auth.utils import client_ip, session_id_from_token
 from neurocad_dev.back.captcha.service import captcha_public_config
+from neurocad_dev.back.errors import NotFound
 from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.service import Viewer
 from neurocad_dev.back.schemas import (
@@ -21,8 +23,10 @@ from neurocad_dev.back.schemas import (
     EmailOnlyIn,
     ForgotPasswordIn,
     LoginIn,
+    ProviderLoginIn,
     PublicConfig,
     PublicProvider,
+    AuthMethodOut,
     RegisterIn,
     RegisterOut,
     ResetPasswordIn,
@@ -79,6 +83,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             ui_entries=[
                 {"name": name, "url": f"/ui/{name}.js"} for name in sorted(manager.ui_entries)
             ],
+            providers=[AuthMethodOut(**p.describe()) for p in get_registry().enabled()],
         )
 
     @router.get("/captcha", response_model=CaptchaChallengeOut)
@@ -92,6 +97,28 @@ def build_router(manager: AuthManager) -> APIRouter:
         info = await svc(session).login(
             payload.identifier,
             payload.password,
+            remember=payload.remember,
+            user_agent=request.headers.get("user-agent"),
+            ip=client_ip(request),
+        )
+        manager.set_session_cookie(response, info.token, info.max_age)
+        return user_public(info.user)
+
+    @router.post("/providers/{name}/login")
+    async def provider_login(
+        name: str,
+        payload: ProviderLoginIn,
+        request: Request,
+        response: Response,
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Sign in through a custom method registered by a project module."""
+        provider = get_registry().get(name)
+        if provider is None or not provider.enabled():
+            raise NotFound("Этот способ входа не подключён", code="provider_not_found")
+        info = await svc(session).login_with_provider(
+            provider,
+            payload.payload,
             remember=payload.remember,
             user_agent=request.headers.get("user-agent"),
             ip=client_ip(request),

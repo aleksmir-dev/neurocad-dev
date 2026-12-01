@@ -14,7 +14,8 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from neurocad_dev.back.auth.models import ActionToken, Profile, User, UserSession
+from neurocad_dev.back.auth.models import ActionToken, Identity, Profile, User, UserSession
+from neurocad_dev.back.auth.providers import AuthIdentity, AuthProvider, AuthRequest
 from neurocad_dev.back.ratelimit import RateLimiter
 from neurocad_dev.back.auth.utils import (
     EMAIL_RE,
@@ -231,6 +232,114 @@ class AuthService:
             count += 1
         await self.session.commit()
         return count
+
+    # ------------------------------------------------------------------
+    # custom providers (registered by project modules)
+    # ------------------------------------------------------------------
+
+    async def login_with_provider(
+        self,
+        provider: AuthProvider,
+        payload: dict[str, Any],
+        *,
+        remember: bool = True,
+        user_agent: str | None = None,
+        ip: str | None = None,
+    ) -> SessionInfo:
+        """Sign in through a provider from :mod:`neurocad_dev.back.auth.providers`.
+
+        The provider only proves *who* the user is; the session, the account
+        link and the usual checks (blocked, not verified) stay here, so a custom
+        method behaves exactly like password login.
+        """
+        self.limiter.check(f"login:{ip}", self.settings.login_rate_limit, self.settings.login_rate_window)
+        self.limiter.check(
+            f"provider:{provider.name}:{((payload.get('login') or payload.get('identifier') or ''))!s}".lower(),
+            self.settings.login_rate_limit,
+            self.settings.login_rate_window,
+        )
+        identity = await provider.authenticate(
+            AuthRequest(ip=ip, user_agent=user_agent), payload
+        )
+        if identity is None:
+            raise InvalidCredentials(f"Не удалось войти через «{provider.title or provider.name}»")
+        if not identity.subject:
+            raise ValidationFailed("Провайдер не вернул идентификатор пользователя", code="provider_missing_id")
+
+        user = await self._user_for_identity(provider.name, identity)
+        if not user.is_active:
+            raise ForbiddenAction("Аккаунт заблокирован. Обратитесь к администратору.")
+        if (await self.policy())["verification_required"] and not user.is_verified:
+            raise ForbiddenAction(
+                "Подтвердите адрес электронной почты — письмо уже отправлено.",
+                code="email_not_verified",
+            )
+        user.failed_logins = 0
+        user.last_login_at = utcnow()
+        info = await self.start_session(
+            user, remember=remember, user_agent=user_agent, ip=ip, provider=provider.name
+        )
+        await self.session.commit()
+        # the caller serialises the user after commit: load what it reads
+        await self.session.refresh(user, attribute_names=["profile", "identities"])
+        return info
+
+    async def _user_for_identity(self, provider: str, identity: AuthIdentity) -> User:
+        """Find or create the account behind a provider identity.
+
+        A known ``(provider, subject)`` wins; otherwise an account with the same
+        e-mail (the provider vouched for it) is reused; otherwise a new account
+        is created — passwordless when the provider did not give one.
+        """
+        link = await self._identity_row(provider, identity.subject)
+        if link is not None:
+            user = await self.users.by_id(link.user_id)
+            if user is not None:
+                link.last_login_at = utcnow()
+                if identity.email:
+                    link.email = identity.email
+                return user
+
+        user: User | None = None
+        if identity.email:
+            user = await self.users.by_email(identity.email)
+        if user is None:
+            base = identity.display_name or identity.email or identity.subject
+            user = User(
+                email=identity.email or f"{identity.subject}@{provider}.local",
+                username=await self._free_username(base),
+                password_hash=None,
+                is_active=True,
+                # the provider has already verified the identity
+                is_verified=identity.email is not None,
+            )
+            user.profile = Profile(display_name=(identity.display_name or "")[:120] or None)
+            self.session.add(user)
+            await self.session.flush()
+
+        await self._identity_row(provider, identity.subject, user_id=user.id, email=identity.email)
+        return user
+
+    async def _identity_row(
+        self, provider: str, subject: str, **values: Any
+    ) -> Identity | None:
+        """The link between an external identity and our user (created on demand)."""
+        stmt = select(Identity).where(Identity.provider == provider, Identity.subject == subject)
+        row = (await self.session.execute(stmt)).scalar_one_or_none()
+        if row is None and values.get("user_id"):
+            row = Identity(provider=provider, subject=subject, user_id=values["user_id"])
+            self.session.add(row)
+        if row is not None and values.get("email") is not None:
+            row.email = values["email"]
+        return row
+
+    async def _free_username(self, base: str) -> str:
+        stem = "".join(ch for ch in base.lower() if ch.isalnum() or ch in "_-")[:24] or "user"
+        candidate, n = stem, 1
+        while await self.users.by_username(candidate) is not None:
+            n += 1
+            candidate = f"{stem}{n}"
+        return candidate[:32]
 
     # ------------------------------------------------------------------
     # registration + verification

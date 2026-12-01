@@ -10,6 +10,50 @@
 
 Пока пусто.
 
+## [0.8.0] — 2026-12-01
+
+### Добавлено
+
+- **Свои способы входа.** Модуль регистрирует провайдера при импорте — и он
+  появляется на странице входа рядом с логином/паролем и соцсетями:
+
+  ```python
+  from neurocad_dev.back.auth.providers import AuthIdentity, AuthProvider, register_provider
+
+  class Intranet(AuthProvider):
+      name = "intranet"
+      title = "Корпоративный вход"
+      kind = "password"
+      fields = [
+          {"name": "login", "label": "Доменный логин"},
+          {"name": "password", "label": "Пароль", "type": "password"},
+      ]
+
+      async def authenticate(self, context, payload):
+          ...  # LDAP/SMS/что угодно
+          return AuthIdentity(subject="petrov", email="petrov@corp.ru", display_name="Пётр")
+
+  register_provider(Intranet())
+  ```
+
+- Провайдер описывает себя сам: `title`, `description`, `fields`, `start_url`,
+  `kind` (`password` — форма, `oauth` — кнопка на внешнюю страницу),
+  `enabled()` — скрыть, если не настроен, `priority` — порядок.
+- `POST /auth/providers/{name}/login` — общий вход для любого метода;
+  `enabled()` вызывается и при входе, поэтому выключенный способ недоступен.
+- В `/auth/config` добавлено поле `providers`; UI рисует методы автоматически.
+- Сессия, cookie, привязка к аккаунту (`nc_identities`), роль и проверка
+  `is_active`/верификации — общие, так что кастомный вход ведёт себя как
+  парольный: тот же e-mail → тот же аккаунт, новый → создаётся.
+
+### Исправлено
+
+- **Белый экран на странице входа в 0.7.0**: в сборку библиотеки попадал
+  `import.meta.glob` (имеет смысл только в проекте со своим фронтом). В бандле
+  колеса он заменяется пустым объектом.
+- `NotFound` не был импортирован в роутере авторизации — неизвестный провайдер
+  отдавал 500 вместо 404.
+
 ## [0.7.0] — 2026-12-01
 
 ### Добавлено
@@ -318,7 +362,8 @@
 - Генератор проектов с Alembic-ревизиями в папках `year/month/day`
   (удалён в 0.1.1).
 
-[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.1...v0.6.2

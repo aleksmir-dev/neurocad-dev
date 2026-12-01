@@ -14,10 +14,24 @@ const FRONT_DIR = dirname(fileURLToPath(import.meta.url));
 // whatever is there.
 const SEARCH_ROOT = resolve(FRONT_DIR, "..");
 
+// The module-screen glob only makes sense in a project that composes its own
+// frontend (its vite config supplies ~/app/core and the project root). The
+// SPA shipped inside the wheel has no such root, so the glob is replaced with
+// an empty object instead of being left for the browser to choke on.
+function stripModuleGlob() {
+  return {
+    name: "neurocad-strip-module-glob",
+    transform(code: string, id: string) {
+      if (!id.includes("lib/modules")) return null;
+      return code.replace(/import\.meta\.glob\([^)]*\)[^;]*;?/g, "{}");
+    },
+  };
+}
+
 // The UI is served by the FastAPI app at /auth, /users, /admin, /profile —
 // same origin, so no CORS and no API base URL are needed in the bundle.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), stripModuleGlob()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

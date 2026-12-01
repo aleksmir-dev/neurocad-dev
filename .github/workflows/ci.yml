@@ -44,6 +44,7 @@ jobs:
 
       - name: Nav catalogue, shared space and roles end-to-end
         run: python scripts/smoke_nav.py
+        run: python scripts/smoke_providers.py
 
       - name: Editable install check (pip install -e, as consumers do)
         run: |

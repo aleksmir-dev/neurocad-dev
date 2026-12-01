@@ -5,6 +5,26 @@
 export type Role = "admin" | "user";
 export type CaptchaKind = "math" | "yandex" | "cloudflare" | "none";
 
+export interface AuthMethodField {
+  name: string;
+  label: string;
+  type: string;
+}
+
+/**
+ * An auth method registered by a project module. The library renders what the
+ * provider describes: a form for `kind: "password"`, a button for `kind: "oauth"`.
+ */
+export interface AuthMethod {
+  name: string;
+  title: string;
+  description: string;
+  kind: "password" | "oauth";
+  fields: AuthMethodField[];
+  start_url: string | null;
+  options?: Record<string, unknown>;
+}
+
 export interface Profile {
   displayName: string | null;
   phone: string | null;
@@ -52,6 +72,8 @@ export interface PublicConfig {
   captchaSiteKey: string | null;
   smtpConfigured: boolean;
   social: SocialProvider[];
+  /** auth methods a project module registered (domain login, SMS, …) */
+  providers: AuthMethod[];
   modules: { name: string; title: string }[];
 }
 
@@ -305,6 +327,10 @@ export const api = {
 
   // ---- captcha --------------------------------------------------------
   captcha: () => get<CaptchaChallenge>("/auth/captcha"),
+
+  // ---- custom auth methods (registered by project modules) --------------
+  providerLogin: (name: string, payload: Record<string, unknown>, remember = true) =>
+    post<User>("/auth/providers/" + encodeURIComponent(name) + "/login", { payload, remember }),
 
   // ---- social sign-in --------------------------------------------------
   socialProviders: () => get<SocialProvider[]>("/auth/social/providers"),
