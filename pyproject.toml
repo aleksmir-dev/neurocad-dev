@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neurocad-dev"
-version = "0.1.1"
+version = "0.2.0"
 description = "Thin FastAPI scaffold for building modular applications"
 readme = "README.md"
 license = "MIT"
@@ -31,6 +31,7 @@ dependencies = [
     "sqlalchemy[asyncio]>=2",
     "aiosqlite>=0.19",
     "asyncmy>=0.2",
+    "asyncpg>=0.29",
     "cryptography>=41",
     "httpx>=0.27",
 ]
@@ -49,10 +50,12 @@ exclude = [
     "**/*.py[cod]",
     "**/node_modules",
     "**/.venv",
+    "neurocad_dev/front/node_modules",
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
 "neurocad_dev/py.typed" = "neurocad_dev/py.typed"
+"neurocad_dev/front/dist" = "neurocad_dev/front/dist"
 
 [tool.hatch.build.targets.sdist]
 include = ["neurocad_dev", "examples", "scripts", "README.md", "LICENSE"]

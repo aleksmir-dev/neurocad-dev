@@ -1,0 +1,77 @@
+"""Serve the bundled SPA (``neurocad_dev/front/dist``) from FastAPI.
+
+Installed from the wheel::
+
+    package_data.files("neurocad_dev.front", "dist/index.html")
+    package_data.as_file(...)              # read a file next to the app
+    static_files(...)                      # mount /assets
+
+In a source checkout the frontend is built with ``npm run build``; when
+``dist/`` is missing the app still starts and serves a small placeholder that
+explains how to build it.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+__all__ = ["frontend_dir", "mount_frontend", "SPA_INDEX"]
+
+SPA_INDEX = "index.html"
+#: API prefixes that must never fall through to the SPA.
+API_PREFIXES = ("/auth", "/profile", "/admin", "/api", "/docs", "/redoc", "/openapi.json")
+
+_PLACEHOLDER = """<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>neurocad-dev</title></head>
+<body style="font-family:system-ui;padding:40px;line-height:1.6">
+<h1 style="font-size:20px">UI не собран</h1>
+<p>Каталог <code>{path}</code> не найден. Соберите интерфейс:</p>
+<pre style="background:#f2f5f9;padding:12px;border-radius:8px">cd neurocad_dev/front
+npm install
+npm run build</pre>
+<p>API доступен: <a href="/docs">/docs</a></p>
+</body></html>"""
+
+
+def frontend_dir() -> Path:
+    return Path(__file__).resolve().parent / "dist"
+
+
+def mount_frontend(app: FastAPI) -> bool:
+    """Mount static assets + SPA fallback. Returns False when not built."""
+    dist = frontend_dir()
+    index = dist / SPA_INDEX
+    if not index.is_file():
+        @app.get("/", include_in_schema=False)
+        async def _placeholder() -> HTMLResponse:  # pragma: no cover - dev only
+            return HTMLResponse(_PLACEHOLDER.format(path=dist))
+
+        return False
+
+    assets = dist / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    async def _index() -> FileResponse:
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def _spa(request: Request, full_path: str) -> Response:
+        # API/docs never fall through to the SPA (a typo must be a JSON 404,
+        # not an HTML page); only browser navigations get index.html.
+        first = "/" + full_path.split("/", 1)[0]
+        if first in API_PREFIXES:
+            raise HTTPException(status_code=404, detail="Not Found")
+        candidate = (dist / full_path).resolve()
+        if full_path and candidate.is_file() and dist in candidate.parents:
+            return FileResponse(candidate)
+        if "text/html" not in request.headers.get("accept", ""):
+            raise HTTPException(status_code=404, detail="Not Found")
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+    return True

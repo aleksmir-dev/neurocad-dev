@@ -31,6 +31,9 @@ jobs:
       - name: Smoke test (HTTP через httpx, lifespan startup/shutdown)
         run: python scripts/smoke_http.py
 
+      - name: Built-in auth/admin/UI end-to-end
+        run: python scripts/smoke_auth.py
+
       - name: Editable install check (pip install -e, as consumers do)
         run: |
           python -m venv /tmp/editable-venv
@@ -38,12 +41,17 @@ jobs:
           /tmp/editable-venv/bin/pip install --quiet -e .
           /tmp/editable-venv/bin/python -c "import neurocad_dev; print(neurocad_dev.__version__)"
 
-      - name: Build wheel and verify py.typed
+      - name: UI build (vite)
+        if: matrix.python-version == '3.12'
+        run: ./scripts/build_frontend.sh
+
+      - name: Build wheel, verify py.typed and bundled UI
         if: matrix.python-version == '3.12'
         run: |
           pip install build
           python -m build --wheel
           unzip -l dist/*.whl | grep py.typed
+          unzip -l dist/*.whl | grep -q "front/dist/index.html"
           python -m venv /tmp/wheel-venv
           /tmp/wheel-venv/bin/pip install --quiet "$(ls dist/*.whl)"
           /tmp/wheel-venv/bin/python -c "import neurocad_dev; print(neurocad_dev.__version__)"

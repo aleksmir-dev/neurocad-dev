@@ -1,0 +1,126 @@
+"""``create_app`` — the whole application in one call.
+
+A minimal project::
+
+    # main.py
+    from neurocad_dev.back import create_app
+
+    app = create_app()            # reads .env: SECRET_KEY, DATABASE_URL, SMTP_*, ...
+
+and ``uvicorn main:app`` gives you the API plus the bundled admin UI at ``/``.
+
+Included out of the box:
+
+* ``/auth/*``     login, registration, e-mail confirmation, password reset
+* ``/profile``    the signed-in user's data
+* ``/admin/*``    user management and statistics (admin role)
+* ``/``           React SPA from ``neurocad_dev/front/dist``
+* first start     tables are created and the superadmin from ``SUPERADMIN_*``
+                  is provisioned
+"""
+
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, AsyncIterator
+
+from fastapi import FastAPI
+
+from neurocad_dev.back.admin.router import build_router as build_admin_router
+from neurocad_dev.back.auth.router import build_router as build_auth_router
+from neurocad_dev.back.errors import register_handlers
+from neurocad_dev.back.manager import AuthManager
+from neurocad_dev.back.profile.router import build_router as build_profile_router
+from neurocad_dev.back.settings import AuthSettings
+from neurocad_dev.core.registry import App
+from neurocad_dev.utils.cors import setup_cors
+
+__all__ = ["create_app"]
+
+logger = logging.getLogger("neurocad_dev")
+
+
+def create_app(
+    *,
+    settings: AuthSettings | None = None,
+    auto_discover: str | None = None,
+    frontend: bool = True,
+    cors_origins: list[str] | None = None,
+    debug: bool | None = None,
+    lifespan: Any = None,
+    **fastapi_kwargs: Any,
+) -> App:
+    """Build the application.
+
+    Parameters
+    ----------
+    settings:
+        ``AuthSettings`` instance; by default it is read from ``.env``.
+    auto_discover:
+        Dotted package with business modules (e.g. ``"app.core"``); every
+        package exporting ``router`` is mounted. ``None`` — skip.
+    frontend:
+        Serve the bundled SPA at ``/``. Disable when the UI is served
+        elsewhere (nginx).
+    cors_origins:
+        Extra allowed origins. Same-origin (the default) needs nothing.
+    lifespan:
+        Extra lifespan hook; it is chained with the built-in one.
+    """
+    cfg = settings or AuthSettings()
+    manager = AuthManager(cfg)
+
+    base_lifespan = lifespan
+
+    @asynccontextmanager
+    async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await manager.startup()
+        logger.info("neurocad-dev auth ready (%s)", manager.database.kind)
+        try:
+            if base_lifespan is not None:
+                context = base_lifespan(app)
+                await context.__aenter__()
+            yield
+        finally:
+            if base_lifespan is not None:
+                await context.__aexit__(None, None, None)
+            await manager.shutdown()
+
+    kwargs: dict[str, Any] = {
+        "title": cfg.app_title,
+        "description": "neurocad-dev: FastAPI scaffold with built-in auth and admin UI",
+        "debug": debug if debug is not None else cfg.env != "prod",
+        "lifespan": _lifespan,
+    }
+    kwargs.update(fastapi_kwargs)
+    app = App(**kwargs)
+    app.state.auth = manager
+    app.state.settings = cfg
+
+    register_handlers(app)
+    if cors_origins:
+        setup_cors(app, host="prod", extra_origins=cors_origins)
+
+    app.include_router(build_auth_router(manager))
+    app.include_router(build_profile_router(manager))
+    app.include_router(build_admin_router(manager))
+
+    if auto_discover:
+        from neurocad_dev.core.discovery import discover_modules
+
+        for module in discover_modules(auto_discover):
+            app.include_module(module)
+        logger.info("modules registered: %s", ", ".join(app.modules))
+
+    if frontend:
+        from neurocad_dev.front.server import mount_frontend
+
+        if not mount_frontend(app):
+            logger.warning(
+                "Frontend bundle not found — run `npm ci && npm run build` in %s",
+                Path(__file__).resolve().parent.parent / "front",
+            )
+
+    return app

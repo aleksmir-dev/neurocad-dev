@@ -1,279 +1,240 @@
 # neurocad-dev
 
-Тонкий каркас поверх [FastAPI](https://fastapi.tiangolo.com) для сборки модульных приложений.
+Готовый каркас поверх [FastAPI](https://fastapi.tiangolo.com): `pip install
+neurocad-dev`, один `main.py` и `.env` — и у вас работает вход, регистрация с
+подтверждением по email, восстановление пароля, профили и админка с
+управлением пользователями.
 
 ```bash
-pip install neurocad-dev
-```
-
-```python
-from neurocad_dev import create_app, Module
+pip install neurocad-dev uvicorn
 ```
 
 ## Быстрый старт
 
+Создайте пустую папку и два файла:
+
+```python
+# main.py
+from neurocad_dev.back import create_app
+
+app = create_app()
+```
+
+```ini
+# .env
+SECRET_KEY=сгенерируйте: openssl rand -hex 32
+DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/mysite
+# или: DATABASE_URL=sqlite+aiosqlite:///./app.db
+
+APP_TITLE=Мой сайт
+SUPERADMIN_EMAIL=admin@example.com
+SUPERADMIN_PASSWORD=сложный-пароль
+```
+
+```bash
+uvicorn main:app --reload
+```
+
+Откройте <http://127.0.0.1:8000> — это админка. Войдите под суперадмином.
+При первом старте таблицы создаются автоматически, а суперадмин берётся из `.env`.
+
+## Что уже есть
+
+**Аутентификация**
+
+- вход по email **или** имени пользователя, «запомнить меня»;
+- регистрация с подтверждением email (письмо через SMTP);
+- восстановление пароля по ссылке (одноразовые токены со сроком действия);
+- смена пароля и выход — сессия отзывается на сервере сразу;
+- пароли: scrypt с солью; JWT в HttpOnly-cookie + серверные сессии;
+- лимит попыток входа; ответы не раскрывают, существует ли аккаунт.
+
+**Капча** — выбирается в `.env`:
+
+| `AUTH_CAPTCHA` | Что это |
+| --- | --- |
+| `math` (по умолчанию) | пример вида «7 × 4», одноразовый, без внешних сервисов |
+| `yandex` | Yandex SmartCaptcha (`YANDEX_CAPTCHA_SITE_KEY`, `YANDEX_CAPTCHA_SERVER_KEY`) |
+| `cloudflare` | Cloudflare Turnstile (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`) |
+| `none` | выключить |
+
+**Админка** (`/admin`, роль `admin`)
+
+- список пользователей: поиск, фильтр по роли и статусу, пагинация;
+- создать пользователя, сменить роль, заблокировать/разблокировать, подтвердить
+  вручную, удалить, выдать временный пароль;
+- нельзя сменить роль себе, заблокировать себя, удалить или разжаловать
+  последнего администратора;
+- статистика: всего / активных / подтверждённых / админов / новых за 7 дней.
+
+**Профиль** — отображаемое имя, телефон, «о себе», email и username, смена пароля.
+
+**Базы данных** — одна переменная `DATABASE_URL`:
+
+| URL | Драйвер |
+| --- | --- |
+| `postgresql+asyncpg://…` (также `postgresql://…`, `postgres://…`) | PostgreSQL |
+| `sqlite+aiosqlite:///./app.db` | SQLite (WAL, busy_timeout, внешние ключи) |
+| `mysql+asyncmy://…` | MySQL / MariaDB |
+
+Схема создаётся при старте. Для миграций используйте Alembic — модели лежат в
+`neurocad_dev.back.auth.models`, общий `Base` — `neurocad_dev.db.base`.
+
+**Интерфейс** — React + TypeScript, собирается в пакет (`neurocad_dev/front/dist`)
+и раздаётся самим FastAPI: светлая серо-голубая тема, тонкие линии, мелкие
+иконки, адаптив (на телефоне меню превращается в строку иконок, таблица
+пользователей — в карточки).
+
+## Ваши модули рядом со встроенными
+
+Свои модули в `app/core/<module>/` (пакет экспортирует `router`):
+
+```python
+from neurocad_dev.back import create_app
+
+app = create_app(auto_discover="app.core")
+```
+
+`auto_discover` подключает каждый модуль, у которого в `__init__.py` есть
+`router` (префикс = имя папки, алфавитный порядок, падение при ошибке).
+Вручную:
+
 ```python
 from fastapi import APIRouter
 
-from neurocad_dev import Module, create_app
-from neurocad_dev.utils.cors import setup_cors
-
-router = APIRouter()
+from neurocad_dev import Module
 
 
-@router.get("/hello/{name}")
-async def hello(name: str) -> dict[str, str]:
-    return {"hello": name}
+billing = APIRouter(prefix="/billing")
 
 
-users = Module(name="users", router=router, prefix="/users")
+@billing.get("/health")
+async def health() -> dict[str, str]:
+    return {"ok": "yes"}
 
-app = create_app(title="My API", version="1.0.0")
-app.include_module(users)
 
-setup_cors(app, host="127.0.0.1")  # на localhost middleware не добавляется
-app.get("/health")(lambda: {"ok": True})
+app.include_module(Module(name="billing", router=billing))
 ```
 
-Полный пример — в [`examples/main.py`](examples/main.py) (модуль, JWT, ошибки, БД):
+Встроенные зависимости в своих маршрутах:
+
+```python
+from fastapi import Depends
+
+from neurocad_dev.back.auth.models import User
+
+
+@app.get("/whoami")
+async def whoami(user: User = Depends(app.state.auth.current_user())) -> dict[str, str]:
+    return {"email": user.email}
+```
+
+## Настройки (`.env`)
+
+| Переменная | По умолчанию | Назначение |
+| --- | --- | --- |
+| `SECRET_KEY` | — (генерируется, но сессии не выживут рестарт) | подпись JWT |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./app.db` | база |
+| `APP_TITLE`, `ENV` | `neurocad-dev`, `dev` | заголовок и окружение |
+| `SUPERADMIN_EMAIL` / `_USERNAME` / `_PASSWORD` | — | суперадмин при первом старте |
+| `AUTH_REGISTRATION_ENABLED` | `true` | открыта ли регистрация |
+| `AUTH_EMAIL_VERIFICATION` | `true` | требовать подтверждение (если SMTP настроен) |
+| `AUTH_PASSWORD_RESET_ENABLED` | `true` | восстановление пароля |
+| `AUTH_PASSWORD_MIN_LENGTH` | `8` | минимальная длина пароля |
+| `AUTH_CAPTCHA` | `math` | `math` / `yandex` / `cloudflare` / `none` |
+| `AUTH_ACCESS_TOKEN_MINUTES` | `60` | срок сессии без «запомнить» |
+| `AUTH_REMEMBER_DAYS` | `30` | срок сессии с «запомнить» |
+| `AUTH_COOKIE_SECURE` | `false` | включите за HTTPS |
+| `AUTH_LOGIN_RATE_LIMIT` / `_WINDOW` | `10` / `300` | попыток входа в окне |
+| `SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` | — | почта |
+| `SMTP_FROM_EMAIL` / `_FROM_NAME` | | адрес отправителя |
+| `SMTP_TLS` | `true` | STARTTLS (для 465 SSL выбирается автоматически) |
+| `BASE_URL` | — | префикс ссылок в письмах, напр. `https://mysite.ru` |
+
+Без SMTP регистрация продолжится без письма-подтверждения, а интерфейс честно
+об этом сообщит.
+
+## Примитивы (для своего кода)
+
+| Что | Где |
+| --- | --- |
+| `App`, `Module`, `Settings`, `create_app` | `neurocad_dev` (корень) |
+| `Database` — SQLite / PostgreSQL / MySQL одним объектом | `neurocad_dev.db.database` |
+| `Base`, `TimestampMixin` | `neurocad_dev.db.base` |
+| `discover_modules("app.core")` | `neurocad_dev.core.discovery` |
+| `AppError`, `NotFoundError`, `register_exception_handlers` | `neurocad_dev.core.errors` |
+| `BearerAuth(secret).require` / `.optional` | `neurocad_dev.core.dependencies` |
+| `setup_cors`, `get_lifespan`, `hash_password`, `Crypto`, `Client` | `neurocad_dev.utils.*` |
+
+Пакет полностью типизирован (`py.typed`).
+
+## Как устроено
+
+```
+neurocad_dev/
+├── back/               create_app, AuthManager, сервисы и роутеры
+│   ├── auth/           User/Profile/Session/ActionToken, сервис, /auth/*
+│   ├── admin/          /admin/* — пользователи и статистика
+│   ├── profile/        /profile
+│   ├── captcha/        math / yandex / cloudflare
+│   ├── mail/           SMTP и письма (вёрстка в коде)
+│   └── security/       scrypt, JWT
+├── front/              React + TS исходники и собранный dist/ (входит в wheel)
+├── core/               App, Module, discovery, errors, BearerAuth
+├── db/                 Database: sqlite / postgresql / mysql
+└── utils/              settings, cors, lifespan, logging, crypto
+```
+
+### Разработка пакета
+
+```bash
+python -m venv .venv-dev && .venv-dev/bin/pip install -e ".[dev]"
+./scripts/build_frontend.sh              # собрать UI в neurocad_dev/front/dist
+.venv-dev/bin/python scripts/smoke_auth.py
+.venv-dev/bin/python scripts/smoke_test.py
+.venv-dev/bin/python scripts/smoke_http.py
+python -m build                          # wheel включает front/dist и py.typed
+unzip -l dist/*.whl | grep py.typed      # маркер типизации обязан быть
+twine check dist/*
+```
+
+### Безопасность
+
+- пароли: scrypt (n=2^14, r=8, p=1) с солью, параметры повышаются прозрачно;
+- JWT: HS256, cookie `HttpOnly`, `SameSite=Lax`, `Secure` по `AUTH_COOKIE_SECURE`;
+  токен привязан к серверной сессии (`sid`);
+- выход, смена и сброс пароля отзывают сессии (при смене — все, кроме текущей);
+- токены писем хранятся как SHA-256, живут 60 мин (сброс) / 24 ч (подтверждение);
+- лимиты на вход и письма; никакой склейки SQL — только SQLAlchemy.
+
+Для продакшена: HTTPS + `AUTH_COOKIE_SECURE=true`, обратный прокси с
+`X-Forwarded-For`, регулярный бэкап базы.
+
+## Пример на примитивах
+
+[`examples/main.py`](examples/main.py) — минимальное приложение без встроенной
+админки (модуль, JWT, ошибки, БД):
 
 ```bash
 uvicorn examples.main:app --reload
 curl localhost:8000/health              # {"ok":true}
-curl localhost:8000/users/hello/Alice   # {"hello":"Alice"}
-```
-
-## Что внутри
-
-| Модуль | Назначение |
-| --- | --- |
-| `neurocad_dev.App` | подкласс `FastAPI`; `include_module()`, свойство `modules` |
-| `neurocad_dev.Module` | `@dataclass`: `name`, `router`, `prefix=""` |
-| `neurocad_dev.create_app` | обёртка `create_app(**kwargs) -> App` |
-| `neurocad_dev.Settings` | база на `pydantic-settings` (`.env`, `env="dev"`, `secret_key`) |
-| `neurocad_dev.utils.security` | `hash_password` / `verify_password` (scrypt), JWT на PyJWT |
-| `neurocad_dev.utils.crypto` | `Crypto` — обратимое шифрование Fernet (ключи в БД) |
-| `neurocad_dev.utils.cors` | `setup_cors(app, host)` — на localhost CORS выключен |
-| `neurocad_dev.utils.lifespan` | `get_lifespan(startup, shutdown)` — фабрика lifespan |
-| `neurocad_dev.utils.testing` | `Client` — httpx-клиент с bearer-токеном для тестов |
-| `neurocad_dev.utils.logging` | `setup_logging()`, `get_logger(name)` — stdlib → journald, без файлов |
-| `neurocad_dev.db.base` | `Base`, `TimestampMixin` (SQLAlchemy 2.0) |
-| `neurocad_dev.db.session` | **async**: `engine`, `SessionLocal`, `get_session`, `DB` |
-| `neurocad_dev.db.sqlite` | `apply_sqlite_pragmas` (WAL, busy_timeout, FK), `make_session_factory`, `ping` |
-| `neurocad_dev.db.mysql` | `init_mysql(url)`, `close_mysql()`, `get_db_mysql` — asyncmy, ленивая инициализация |
-| `neurocad_dev.core.discovery` | `discover_modules("app.core")` — автодискавери модулей |
-| `neurocad_dev.core.errors` | `AppError`/`NotFoundError`/…, `register_exception_handlers` |
-| `neurocad_dev.core.dependencies` | `BearerAuth(secret)` → `auth.require` / `auth.optional`, `CurrentUser` |
-
-Пакет полностью типизирован (`py.typed`). Генератора проектов и шаблонов
-в нём нет — модули и функции используются напрямую.
-
-## Модули и автодискавери
-
-Модуль — это обычный `APIRouter` с префиксом, равным имени папки. Пакет
-находит все модули в `app/core/*` (плоско, уникальные имена), берёт `router`
-из `__init__.py`, сортирует по имени и падает сразу на любой опечатке::
-
-    # app/utils/routes.py
-    from neurocad_dev.core.discovery import discover_modules
-
-    def setup_routes(app):
-        for module in discover_modules("app.core"):
-            app.include_module(module)
-
-    # app/core/users/__init__.py
-    from .router import router      # router = APIRouter(prefix="/users")
-    __all__ = ["router"]
-
-## Ошибки как HTTP
-
-```python
-from neurocad_dev.core.errors import NotFoundError, register_exception_handlers
-
-register_exception_handlers(app)   # один раз при сборке приложения
-
-@router.get("/users/{user_id}")
-async def get_user(user_id: int):
-    raise NotFoundError("user not found", details={"id": user_id})  # -> 404 JSON
-```
-
-## Аутентификация
-
-Секрет берётся из настроек, поэтому зависимость создаётся на приложение:
-
-```python
-from fastapi import Depends
-from neurocad_dev.core.dependencies import BearerAuth, CurrentUser
-
-auth = BearerAuth(settings.secret_key)          # проверяет type == "access"
-
-@router.get("/me")
-async def me(user: CurrentUser = Depends(auth.require)):      # 401 без токена
-    return {"sub": user.subject}
-
-@router.get("/feed")
-async def feed(user: CurrentUser | None = Depends(auth.optional)):  # None для гостя
-    return {"personalised": user is not None}
-```
-
-`create_access_token()` ставит `type="access"`, `create_token(...,
-token_type="refresh")` — `"refresh"`; `auth.require` отвергает refresh-токены.
-
-### Настройки
-
-```python
-from neurocad_dev import Settings
-
-
-class MySettings(Settings):
-    app_host: str = "127.0.0.1"
-    database_url: str = "sqlite+aiosqlite:///./app.db"
-
-settings = MySettings()  # читает .env, лишние переменные игнорируются
-```
-
-### Пароли и JWT
-
-```python
-from neurocad_dev.utils.security import (
-    create_access_token,
-    create_token,
-    decode_access_token,
-    decode_token,
-    hash_password,
-    verify_password,
-)
-
-hashed = hash_password("secret")          # scrypt$<salt>$<hash>
-assert verify_password("secret", hashed)
-
-token = create_access_token("user-42", settings.secret_key, expires_in=3600)
-claims = decode_access_token(token, settings.secret_key)
-
-refresh = create_token("user-42", settings.secret_key, token_type="refresh")
-decode_token(refresh, settings.secret_key, token_type="refresh")
-```
-
-### БД (async)
-
-```python
-from sqlalchemy import select
-from sqlalchemy.orm import Mapped, mapped_column
-
-# engine создаётся из DATABASE_URL (по умолчанию sqlite+aiosqlite:///./app.db)
-# MySQL: DATABASE_URL=mysql+asyncmy://user:pass@host:3306/db
-from neurocad_dev.db.base import Base, TimestampMixin
-from neurocad_dev.db.session import DB
-
-
-class User(TimestampMixin, Base):
-    __tablename__ = "users"
-    id: Mapped[int] = mapped_column(primary_key=True)
-
-
-@router.get("/users")
-async def list_users(db: DB):
-    return (await db.execute(select(User))).scalars().all()
-```
-
-MySQL-движок создаётся лениво и проверяется при старте:
-
-```python
-from neurocad_dev.db.mysql import close_mysql, init_mysql
-from neurocad_dev.utils.lifespan import get_lifespan
-
-
-async def startup(app) -> None:
-    if settings.database_url:
-        await init_mysql(settings.database_url)
-
-
-async def shutdown(app) -> None:
-    await close_mysql()
-```
-
-### CORS
-
-```python
-from neurocad_dev.utils.cors import setup_cors
-
-setup_cors(app, host=settings.app_host)  # 127.0.0.1/localhost → ничего не добавляет
-```
-
-### Шифрование секретов
-
-```python
-from neurocad_dev.utils.crypto import Crypto, generate_key
-
-key = generate_key()                       # в .env: NEUROCAD_SECRET_KEY=...
-crypto = Crypto(settings.neurocad_secret_key)
-token = crypto.encrypt("sk-...")           # хранить в БД
-assert crypto.decrypt(token) == "sk-..."
-```
-
-### Тестирование живого инстанса
-
-```python
-from neurocad_dev.utils.testing import Client
-
-client = Client("http://127.0.0.1:8000")
-client.login("/auth/login", username="admin", password="secret")
-client.get("/health").raise_for_status()
-```
-
-### Логирование
-
-stdout/stderr, без файлов — на проде journald забирает их сам:
-
-```bash
-journalctl -u project-backend -f
-```
-
-## Принципы
-
-- Не пишем свой роутер/DI/валидацию поверх FastAPI — используем то, что даёт FastAPI.
-- `App` — именно подкласс `FastAPI`, а не обёртка: всё, что умеет `FastAPI`, работает напрямую.
-- `Module` — не роутер, а описание «имя + `APIRouter` + префикс».
-- Единственный `__init__.py` — в корне пакета, и он только реэкспортирует. Никаких side effects при импорте
-  (подмодули вроде `utils.security` и `db.session` импортируются явно).
-
-## Разработка
-
-```bash
-git clone https://github.com/aleksmir-dev/neurocad-dev
-cd neurocad-dev
-python -m venv .venv && source .venv/bin/activate
-pip install -e .
-uvicorn examples.main:app --reload
-
-python -m build
-unzip -l dist/*.whl | grep py.typed   # маркер типизации обязан быть в wheel
-twine check dist/*
 ```
 
 ## Публикация
 
-Публикация выполняется GitHub Actions через **Trusted Publishing** (OIDC, без токенов).
+GitHub Actions через **Trusted Publishing** (OIDC, без токенов): настроить
+publisher'ов на TestPyPI/PyPI (`aleksmir-dev/neurocad-dev`, workflow
+`release.yml`, environments `testpypi` / `pypi`) и запустить тег:
 
-1. Настроить trusted publishers на [TestPyPI](https://test.pypi.org/manage/account/publishing/)
-   и [PyPI](https://pypi.org/manage/account/publishing/):
-   - owner: `aleksmir-dev`, repository: `neurocad-dev`
-   - workflow: `release.yml`, environment: `testpypi` / `pypi`
-2. Создать на GitHub environments `testpypi` и `pypi`.
-3. Запустить публикацию:
-
-   ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
-   ```
-
-Джоба `build` собирает sdist + wheel и проверяет наличие `py.typed`, затем тот же артефакт
-уходит сначала на TestPyPI, а после создания GitHub Release — на PyPI.
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
 
 ## Версионирование
 
-Semver с первого дня. В `0.x` API может меняться; `1.0.0` — обещание стабильности.
-Версия хранится в `neurocad_dev/version.py`, `pyproject.toml` и git-теге.
+Semver с первого дня. В `0.x` API может меняться; `1.0.0` — обещание
+стабильности. Версия хранится в `neurocad_dev/version.py`, `pyproject.toml` и
+git-теге.
 
 ## Лицензия
 

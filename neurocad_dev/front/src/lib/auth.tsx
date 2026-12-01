@@ -1,0 +1,91 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+
+import { api, ApiError, setUnauthorizedHandler } from "./api";
+import type { PublicConfig, User } from "./api";
+
+interface AuthState {
+  user: User | null;
+  config: PublicConfig | null;
+  loading: boolean;
+  isAdmin: boolean;
+  login: (identifier: string, password: string, remember: boolean) => Promise<User>;
+  logout: () => Promise<void>;
+  refresh: () => Promise<void>;
+  setUser: (user: User | null) => void;
+}
+
+const AuthContext = createContext<AuthState | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [config, setConfig] = useState<PublicConfig | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    try {
+      setUser(await api.me());
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 401) throw err;
+      setUser(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => setUser(null));
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [cfg] = await Promise.all([api.config(), refresh()]);
+        if (alive) setConfig(cfg);
+      } catch {
+        /* backend not reachable — pages will show their own errors */
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [refresh]);
+
+  const login = useCallback(async (identifier: string, password: string, remember: boolean) => {
+    const me = await api.login(identifier, password, remember);
+    setUser(me);
+    return me;
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await api.logout();
+    } finally {
+      setUser(null);
+    }
+  }, []);
+
+  const value = useMemo<AuthState>(
+    () => ({
+      user,
+      config,
+      loading,
+      isAdmin: user?.role === "admin",
+      login,
+      logout,
+      refresh,
+      setUser,
+    }),
+    [user, config, loading, login, logout, refresh],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthState {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside <AuthProvider>");
+  return ctx;
+}

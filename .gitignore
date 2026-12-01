@@ -226,3 +226,10 @@ __marimo__/
 *.db
 *.db-wal
 *.db-shm
+
+# Bundled UI sources/build: keep dist/ (ships in the wheel), ignore the rest
+neurocad_dev/front/node_modules/
+!/neurocad_dev/front/dist/
+
+# The generic Python "lib/" rule must not swallow frontend sources
+!/neurocad_dev/front/src/lib/

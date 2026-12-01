@@ -1,0 +1,130 @@
+// 16px stroke icons, 1.6 width — small and unobtrusive, matching the UI.
+import type { SVGProps } from "react";
+
+type P = SVGProps<SVGSVGElement> & { size?: number };
+
+function base({ size = 16, ...rest }: P) {
+  return {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.6,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+    ...rest,
+  };
+}
+
+export const IconUsers = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M16 19v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V19" />
+    <circle cx="9" cy="7" r="3.2" />
+    <path d="M22 19v-1.5a4 4 0 0 0-3-3.87M16.5 4.2a3.2 3.2 0 0 1 0 6.1" />
+  </svg>
+);
+export const IconUser = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="8" r="3.6" />
+    <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+  </svg>
+);
+export const IconShield = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z" />
+    <path d="M9.2 12.2l2 2 3.6-3.8" />
+  </svg>
+);
+export const IconLock = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="4.5" y="10.5" width="15" height="10" rx="2.2" />
+    <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" />
+    <path d="M12 14.6v2.3" />
+  </svg>
+);
+export const IconMail = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="3" y="5" width="18" height="14" rx="2.4" />
+    <path d="M3.6 6.6l8.4 6 8.4-6" />
+  </svg>
+);
+export const IconKey = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="7.5" cy="15.5" r="3.5" />
+    <path d="M10.2 13.2L19 4.5M15.1 8.4l2 2" />
+  </svg>
+);
+export const IconSearch = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="11" cy="11" r="6.2" />
+    <path d="M20 20l-4-4" />
+  </svg>
+);
+export const IconPlus = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+export const IconLogout = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M15 4h3.2A1.8 1.8 0 0 1 20 5.8v12.4a1.8 1.8 0 0 1-1.8 1.8H15" />
+    <path d="M10 16l-4-4 4-4M6 12h9.5" />
+  </svg>
+);
+export const IconRefresh = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M20 11.5A8 8 0 0 0 6.6 6.6L4 9" />
+    <path d="M4 4.5V9h4.5" />
+    <path d="M4 12.5a8 8 0 0 0 13.4 4.9L20 15" />
+    <path d="M20 19.5V15h-4.5" />
+  </svg>
+);
+export const IconCheck = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M5 12.5l4.2 4.2L19 7" />
+  </svg>
+);
+export const IconX = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+export const IconTrash = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4.5 7h15M9.5 7V5.4A1.4 1.4 0 0 1 10.9 4h2.2a1.4 1.4 0 0 1 1.4 1.4V7" />
+    <path d="M6.5 7l.8 12.1a1.6 1.6 0 0 0 1.6 1.4h6.2a1.6 1.6 0 0 0 1.6-1.4L17.5 7" />
+  </svg>
+);
+export const IconSettings = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="2.8" />
+    <path d="M12 3.5v2.2M12 18.3v2.2M4.9 7.8l1.9 1.1M17.2 15.1l1.9 1.1M4.9 16.2l1.9-1.1M17.2 8.9l1.9-1.1" />
+  </svg>
+);
+export const IconEye = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="2.7" />
+  </svg>
+);
+export const IconEyeOff = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 4l16 16" />
+    <path d="M9.8 6.2A9.7 9.7 0 0 1 12 5.8c6 0 9.5 6.2 9.5 6.2a17 17 0 0 1-3 3.6" />
+    <path d="M6.4 7.6A17 17 0 0 0 2.5 12S6 18.2 12 18.2a9.5 9.5 0 0 0 3.4-.6" />
+  </svg>
+);
+export const IconInbox = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3.5 13.5L6.2 5.4A1.6 1.6 0 0 1 7.7 4.3h8.6a1.6 1.6 0 0 1 1.5 1.1l2.7 8.1" />
+    <path d="M3.5 13.5h4.3l1.2 2.3h6l1.2-2.3h4.3v4.2a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8z" />
+  </svg>
+);
+export const IconChip = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="7" y="7" width="10" height="10" rx="2" />
+    <path d="M10 3.5v1.8M14 3.5v1.8M10 18.7v1.8M14 18.7v1.8M3.5 10h1.8M3.5 14h1.8M18.7 10h1.8M18.7 14h1.8" />
+  </svg>
+);
