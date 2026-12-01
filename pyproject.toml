@@ -50,6 +50,8 @@ neurocad-dev = "neurocad_dev.cli:main"
 Homepage = "https://github.com/aleksmir-dev/neurocad-dev"
 Repository = "https://github.com/aleksmir-dev/neurocad-dev"
 Issues = "https://github.com/aleksmir-dev/neurocad-dev/issues"
+Changelog = "https://github.com/aleksmir-dev/neurocad-dev/blob/main/CHANGELOG.md"
+Releases = "https://github.com/aleksmir-dev/neurocad-dev/releases"
 
 [tool.hatch.build.targets.wheel]
 packages = ["neurocad_dev"]
@@ -67,4 +69,13 @@ exclude = [
 "neurocad_dev/py.typed" = "neurocad_dev/py.typed"
 
 [tool.hatch.build.targets.sdist]
-include = ["neurocad_dev", "examples", "scripts", "README.md", "LICENSE", ".env.example"]
+include = [
+    "neurocad_dev",
+    "examples",
+    "scripts",
+    "README.md",
+    "CHANGELOG.md",
+    "RELEASE_NOTES.md",
+    "LICENSE",
+    ".env.example",
+]

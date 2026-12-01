@@ -285,6 +285,9 @@ curl localhost:8000/health              # {"ok":true}
 
 ## Публикация
 
+Перед тегом: перенесите раздел `Unreleased` из CHANGELOG.md в новую версию и
+добавьте заметки в RELEASE_NOTES.md.
+
 GitHub Actions через **Trusted Publishing** (OIDC, без токенов): настроить
 publisher'ов на TestPyPI/PyPI (`aleksmir-dev/neurocad-dev`, workflow
 `release.yml`, environments `testpypi` / `pypi`) и запустить тег:
@@ -293,11 +296,14 @@ publisher'ов на TestPyPI/PyPI (`aleksmir-dev/neurocad-dev`, workflow
 git tag v0.3.0 && git push origin v0.3.0
 ```
 
-## Версионирование
+## Версионирование и история
 
 Semver с первого дня. В `0.x` API может меняться; `1.0.0` — обещание
 стабильности. Версия хранится в `neurocad_dev/version.py`, `pyproject.toml` и
 git-теге.
+
+- [CHANGELOG.md](CHANGELOG.md) — все изменения по версиям (Keep a Changelog);
+- [RELEASE_NOTES.md](RELEASE_NOTES.md) — короткие заметки о выпусках для GitHub.
 
 ## Лицензия
 
