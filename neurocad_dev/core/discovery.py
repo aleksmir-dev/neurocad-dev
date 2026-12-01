@@ -150,7 +150,21 @@ def load_module(package: str, name: str) -> Module:
 
 
 def _load_module_file(dotted: str, path: Path, folder: Path) -> Any:
-    """Import a module file without relying on it being a package."""
+    """Import a module file without relying on it being a package.
+
+    The document is registered under **two** names:
+
+    * ``dotted`` — as the module itself (``app.core.orders``);
+    * ``dotted + "." + path.stem"`` — as its own file (``app.core.orders.module``).
+
+    The second one matters: a sibling like ``route.py`` doing
+    ``from .module import router`` asks the import system for
+    ``app.core.orders.module``. Without that key Python cannot see the already
+    running file and executes ``module.py`` a **second** time, creating a new
+    router; routes registered by ``route.py`` then land on a router nobody
+    includes, and the module is silently empty. Both names point at the very
+    same object, so aliasing is not duplicated work.
+    """
     spec = importlib.util.spec_from_file_location(
         dotted, path, submodule_search_locations=[str(folder)]
     )
@@ -160,7 +174,15 @@ def _load_module_file(dotted: str, path: Path, folder: Path) -> Any:
     # registered before execution so relative imports inside the module and its
     # own files (subscribe/db.py) resolve while it is still initialising
     sys.modules[dotted] = module
-    spec.loader.exec_module(module)
+    sys.modules[f"{dotted}.{path.stem}"] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        # a module that failed to import must not leave a half-initialised
+        # object behind: the next attempt would silently reuse it
+        sys.modules.pop(dotted, None)
+        sys.modules.pop(f"{dotted}.{path.stem}", None)
+        raise
     return module
 
 

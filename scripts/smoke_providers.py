@@ -77,9 +77,26 @@ def build_project(workdir: str) -> None:
                     email, name = USERS[login]
                     return AuthIdentity(subject=login, email=email, display_name=name)
 
+                async def after_login(self, user, identity, session):
+                    """Mirror the account: the hook must run inside the login transaction."""
+                    from sqlalchemy import text
 
-            # register at import: this is the whole integration
+                    await session.execute(
+                        text("create table if not exists audit_login (user_id integer, subject text)")
+                    )
+                    await session.execute(
+                        text("insert into audit_login (user_id, subject) values (:u, :s)"),
+                        {"u": user.id, "s": identity.subject},
+                    )
+
+
+            # no idempotency guard: registering twice must be harmless now
             register_provider(IntranetProvider())
+
+            # a route inside the module: it must reach the application
+            @router.get("/whoami")
+            async def whoami() -> dict[str, str]:
+                return {"module": "intranet"}
         ''')
     )
 
@@ -182,7 +199,22 @@ async def main() -> None:
         await client.post("/auth/logout")
         await root.aclose()
 
-        print("6. a disabled provider disappears from the login page")
+        print("6. the module's own route is reachable (no manual re-include)")
+        whoami = await client.get("/intranet/whoami")
+        check(whoami.status_code == 200 and whoami.json() == {"module": "intranet"}, "GET /intranet/whoami")
+
+        print("7. after_login ran, in the same transaction as the account")
+        import sqlite3
+
+        connection = sqlite3.connect(os.path.join(workdir, "app.db"))
+        try:
+            rows = connection.execute("select user_id, subject from audit_login order by user_id").fetchall()
+        finally:
+            connection.close()
+        check(len(rows) >= 1, f"the provider wrote its own row: {rows}")
+        check(all(subject in {"petrov", "ivanov"} for _uid, subject in rows), "rows carry the subject")
+
+        print("8. a disabled provider disappears from the login page")
         provider.enabled = lambda: False  # type: ignore[method-assign]
         config = (await client.get("/auth/config")).json()
         check(all(m["name"] != "intranet" for m in config["providers"]), "not listed")

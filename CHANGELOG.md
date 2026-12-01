@@ -10,6 +10,36 @@
 
 Пока пусто.
 
+## [0.8.3] — 2026-12-01
+
+### Исправлено
+
+- **Модуль с `route.py` оставался пустым.** Если `module.py` делал
+  `from . import route`, а `route.py` — `from .module import router`, файл
+  `module.py` исполнялся **дважды**: второй раз — под именем
+  `<пакет>.<модуль>.module`, которого не было в `sys.modules`. Второй роутер
+  оставался пустым, маршруты из `route.py` в приложение не попадали. Теперь
+  файл зарегистрирован под обоими именами (один объект).
+- **Двойная регистрация провайдера.** То следствие: обычный
+  `register_provider(X())` падал с `Conflict`. Теперь достаточно одного вызова,
+  обходной `if not get_registry().get(name)` в проектах не нужен.
+- Упавший импорт модуля больше не оставляет «полумодуль» в `sys.modules`.
+
+### Добавлено
+
+- **`AuthProvider.after_login(user, identity, session)`** — вызывается после
+  успешного входа, уже с привязанным аккаунтом, **в той же транзакции**:
+  можно зеркалить `user.id` в свою таблицу или писать аудит. Ошибка в хуке
+  отменяет вход целиком — половинчатых аккаунтов не остаётся.
+
+### Ограничение (честно)
+
+- Модулю **не нужен собственный префикс `/auth`**: `/auth/*` принадлежит
+  библиотеке (`/auth/providers/{name}/login`, `/auth/me`). Свой функционал —
+  под своим префиксом (`/auth_sudpo/...` или `/sudpo/...`). Если позже
+  понадобятся хуки на маршруты входа — их добавляют в `AuthProvider`, а не
+  переопределением маршрутов.
+
 ## [0.8.2] — 2026-12-01
 
 ### Изменено
@@ -423,7 +453,8 @@
 - Генератор проектов с Alembic-ревизиями в папках `year/month/day`
   (удалён в 0.1.1).
 
-[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.7.0...v0.8.0

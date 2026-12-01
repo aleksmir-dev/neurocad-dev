@@ -27,7 +27,7 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.8.2"
+assert __version__ == "0.8.3"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 
@@ -301,6 +301,35 @@ def test_discovery() -> None:
                 raise AssertionError("an empty __init__.py next to module.py must be explained")
         finally:
             sys.path.remove(tmp)
+
+        # route.py importing "from .module import router" must not re-run module.py:
+        # the second run would build a second router and register the provider twice.
+        split = Path(tmp) / "splitpkg"
+        (split / "orders").mkdir(parents=True)
+        (split / "__init__.py").write_text("")
+        (split / "orders" / "module.py").write_text(
+            "from fastapi import APIRouter\n\n"
+            "router = APIRouter(prefix='/orders')\n\n"
+            "from . import route  # noqa: E402,F401\n"
+        )
+        (split / "orders" / "route.py").write_text(
+            "from .module import router\n\n\n"
+            "@router.get('/ping')\n"
+            "def ping() -> dict[str, bool]:\n"
+            "    return {'ok': True}\n"
+        )
+        sys.path.insert(0, tmp)
+        try:
+            split_module = load_module("splitpkg", "orders")
+            paths = [r.path for r in split_module.router.routes]
+            assert paths == ["/orders/ping"], f"routes registered by route.py are lost: {paths}"
+            aliased = sys.modules.get("splitpkg.orders.module")
+            assert aliased is split_module.document, "module.py ran twice (two objects in sys.modules)"
+        finally:
+            sys.path.remove(tmp)
+            sys.modules.pop("splitpkg.orders", None)
+            sys.modules.pop("splitpkg.orders.module", None)
+            sys.modules.pop("splitpkg.orders.route", None)
 
         # A static route declared after a parameterised one is unreachable: warn.
         from fastapi import APIRouter

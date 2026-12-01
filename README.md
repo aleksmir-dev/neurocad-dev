@@ -146,6 +146,23 @@ def summary(): ...
 Библиотека предупреждает об этом при старте (`WARNING ... is shadowed by
 /orders/{order_id}`) — объявляйте конкретные пути раньше общих.
 
+### Что делать сразу после входа
+
+```python
+class IntranetLogin(AuthProvider):
+    ...
+
+    async def after_login(self, user, identity, session):
+        # в той же транзакции, что и вход: не вышло — вход отменён
+        await session.execute(
+            text("update intranet_users set nc_id = :id where login = :login"),
+            {"id": user.id, "login": identity.subject},
+        )
+```
+
+`/auth/*` — маршруты библиотеки; свои эндпоинты модуля живут под собственным
+префиксом (`/auth_sudpo/...`).
+
 ## Внешние базы данных (RAW SQL)
 
 Собственные данные библиотеки (пользователи, сессии, навигатор, настройки) —

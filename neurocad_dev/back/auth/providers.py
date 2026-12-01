@@ -37,7 +37,9 @@ What a provider may declare:
 * ``enabled()`` — whether to offer it at all (e.g. config present);
 * ``authenticate(context, payload)`` — async, returns :class:`AuthIdentity`
   (or ``None`` when the credentials are wrong) or raises
-  :class:`~neurocad_dev.back.errors.AuthError` with a message for the user.
+  :class:`~neurocad_dev.back.errors.AuthError` with a message for the user;
+* ``after_login(user, identity, session)`` — optional, called after a
+  successful sign-in inside the same transaction (mirroring, audit).
 """
 
 from __future__ import annotations
@@ -133,6 +135,28 @@ class AuthProvider:
     ) -> AuthIdentity | None:
         """Return an identity, or ``None`` when the credentials are wrong."""
         raise NotImplementedError
+
+    async def after_login(
+        self,
+        user: Any,
+        identity: AuthIdentity,
+        session: Any,
+    ) -> None:
+        """Called after a successful sign-in, once the account is linked.
+
+        Runs inside the login transaction, before the session is committed, so
+        the provider may write to the database and either write is saved or both
+        are rolled back — e.g. mirror ``user.id`` into its own table in a
+        corporate MySQL, or record who signed in from where.
+
+        ``user`` is the :class:`~neurocad_dev.back.auth.models.User` row (use
+        ``user.id``), ``identity`` is what :meth:`authenticate` returned,
+        ``session`` is the SQLAlchemy ``AsyncSession`` of the request.
+
+        A provider that raises here fails the whole login: the user gets an
+        error and no half-made account is left behind.
+        """
+        return None
 
 
 

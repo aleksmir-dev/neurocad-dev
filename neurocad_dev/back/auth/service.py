@@ -276,6 +276,9 @@ class AuthService:
             )
         user.failed_logins = 0
         user.last_login_at = utcnow()
+        # the provider may mirror the account into its own database: same
+        # transaction, so a failure here cancels the login as a whole
+        await provider.after_login(user, identity, self.session)
         info = await self.start_session(
             user, remember=remember, user_agent=user_agent, ip=ip, provider=provider.name
         )
