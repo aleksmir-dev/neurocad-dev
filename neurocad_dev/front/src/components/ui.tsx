@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/components/ui.tsx
+
 import { createContext, useCallback, useContext, useState } from "react";
 import type { PropsWithChildren, ReactNode } from "react";
 

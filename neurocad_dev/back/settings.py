@@ -1,3 +1,5 @@
+# neurocad_dev/back/settings.py
+
 """Auth settings — every knob lives in ``.env``.
 
 Naming: the app's ``.env`` uses the familiar names (``SECRET_KEY``,

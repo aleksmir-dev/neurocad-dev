@@ -1,3 +1,5 @@
+# neurocad_dev/back/social/oauth.py
+
 """Generic OAuth 2.0 / OIDC client used by every social provider.
 
 One code path: build the authorize URL, exchange the code for a token, fetch

@@ -1,4 +1,5 @@
-// The catalogue of navigation cards — the panel every user sees first.
+// neurocad_dev/front/src/pages/NavCatalogPage.tsx
+
 //
 // Personal space = the user's own tree (editable by the owner only).
 // Shared space  = subtrees a superadmin marked as common: visible to everyone

@@ -1,4 +1,5 @@
-// Registry that lets a *module* plug its screens into the library's SPA.
+// neurocad_dev/front/src/lib/modules.ts
+
 //
 // The library never imports module code: a module (its own package or plugin)
 // calls `installModule` once, before the app is rendered, and names the routes

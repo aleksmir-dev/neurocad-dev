@@ -1,3 +1,5 @@
+# scripts/smoke_social.py
+
 """Smoke test: social login (Yandex/VK/Sber/Mail/MAX) end to end.
 
 No real provider is contacted: a local fake "provider" server plays Yandex,

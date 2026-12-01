@@ -1,3 +1,5 @@
+# neurocad_dev/back/auth/models.py
+
 """Built-in tables: users, profiles, sessions, one-time tokens, captcha, socials."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# neurocad_dev/alembic/versions/2026/12/01/20261201_0003_nav_deleted_at.py
+
 """Navigation: remember when a card was deleted.
 
 A branch removed in one go shares ``deleted_at``, so restoring the root brings

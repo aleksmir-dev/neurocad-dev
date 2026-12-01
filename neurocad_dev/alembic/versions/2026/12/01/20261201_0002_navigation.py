@@ -1,3 +1,5 @@
+# neurocad_dev/alembic/versions/2026/12/01/20261201_0002_navigation.py
+
 """Navigation: module catalogue, nav tree, roles and module rights.
 
 Adds the tables behind "a module is code, a nav node is an instance, and all

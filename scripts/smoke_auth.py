@@ -1,3 +1,5 @@
+# scripts/smoke_auth.py
+
 """End-to-end check of the built-in auth/admin/UI layer (no pytest needed).
 
     python scripts/smoke_auth.py

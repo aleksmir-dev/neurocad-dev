@@ -1,3 +1,5 @@
+# neurocad_dev/back/errors.py
+
 """Errors of the built-in layer — each maps to an HTTP status and a code.
 
 The JSON shape is ``{"detail": {"message": ..., "code": ...}}`` so the UI can

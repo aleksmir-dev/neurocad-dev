@@ -1,3 +1,5 @@
+# neurocad_dev/back/auth/utils.py
+
 """Small helpers shared by the auth layer."""
 
 from __future__ import annotations

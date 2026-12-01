@@ -1,3 +1,5 @@
+# neurocad_dev/back/ratelimit.py
+
 """In-process rate limiting — a sliding window per key.
 
 Deliberately simple: a dict of deque[timestamp]. Good enough for a single

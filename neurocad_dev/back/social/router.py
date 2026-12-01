@@ -1,3 +1,5 @@
+# neurocad_dev/back/social/router.py
+
 """Social sign-in endpoints.
 
     GET  /auth/social/providers          what the UI may show (enabled + configured)

@@ -1,4 +1,5 @@
-# Minimal neurocad-dev application in a single file — no template, no generator.
+# examples/main.py
+
 #
 # Run:   uvicorn examples.main:app --reload
 # Try:   curl localhost:8000/health

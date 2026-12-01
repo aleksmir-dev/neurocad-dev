@@ -1,3 +1,5 @@
+# neurocad_dev/back/nav/catalog.py
+
 """Module catalogue: sync ``nc_modules`` with the folders under ``/core/``.
 
 Every package in the module root becomes a row (``name`` = folder name).

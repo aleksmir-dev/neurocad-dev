@@ -1,4 +1,4 @@
-# Changelog
+# CHANGELOG.md
 
 Все заметные изменения проекта. Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии — [Semantic Versioning](https://semver.org/lang/ru/).
@@ -9,6 +9,16 @@
 ## [Unreleased]
 
 Пока пусто.
+
+## [0.6.0] — 2026-12-01
+
+### Добавлено
+
+- **Шапка с путём в каждом файле**: первая строка — путь от корня проекта
+  (`# neurocad_dev/utils/config.py`, `// neurocad_dev/front/src/main.tsx`,
+  `/* … .css */`, `<!-- … .html -->`), вторая строка пустая. Около 115 файлов.
+- `scripts/paths_header.py` — проставляет и проверяет шапки
+  (`--write` / `--check`); CI падает, если шапки нет.
 
 ## [0.5.0] — 2026-12-01
 
@@ -225,7 +235,8 @@
 - Генератор проектов с Alembic-ревизиями в папках `year/month/day`
   (удалён в 0.1.1).
 
-[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.2.0...v0.3.0

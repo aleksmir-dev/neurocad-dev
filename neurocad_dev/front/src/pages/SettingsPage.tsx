@@ -1,4 +1,5 @@
-// /admin/settings — everything the administrator can change without a deploy.
+// neurocad_dev/front/src/pages/SettingsPage.tsx
+
 // Values saved here beat .env; secrets are write-only (server shows has_value).
 import { useEffect, useMemo, useState } from "react";
 

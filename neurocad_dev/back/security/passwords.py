@@ -1,3 +1,5 @@
+# neurocad_dev/back/security/passwords.py
+
 """Password hashing: scrypt (haslib, stdlib) with a per-hash salt.
 
 Stored format (self-describing, upgradeable)::

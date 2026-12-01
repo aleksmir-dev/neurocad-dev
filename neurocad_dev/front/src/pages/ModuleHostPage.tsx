@@ -1,4 +1,5 @@
-// Whatever is mounted at /core/<module>/<nav_id> — a page a module registers
+// neurocad_dev/front/src/pages/ModuleHostPage.tsx
+
 // with the library, e.g.
 //
 //   installModule({

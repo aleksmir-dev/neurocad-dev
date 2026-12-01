@@ -1,3 +1,5 @@
+# neurocad_dev/back/manager.py
+
 """``AuthManager`` — owns database, services and FastAPI dependencies.
 
 One instance per application. It is also usable standalone (tests, scripts):

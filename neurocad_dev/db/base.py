@@ -1,3 +1,5 @@
+# neurocad_dev/db/base.py
+
 """Declarative base and shared mixins.
 
 ``metadata`` carries a naming convention so Alembic/PostgreSQL produce stable

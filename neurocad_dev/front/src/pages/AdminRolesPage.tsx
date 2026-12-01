@@ -1,4 +1,5 @@
-// /admin/roles — roles and their rights per module.
+// neurocad_dev/front/src/pages/AdminRolesPage.tsx
+
 //
 // A role may read/write a module only if a row exists for it; no row means no
 // access. `admin` is the superadmin role (it bypasses the table), `guest` is the

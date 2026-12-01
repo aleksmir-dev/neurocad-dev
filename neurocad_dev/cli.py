@@ -1,3 +1,5 @@
+# neurocad_dev/cli.py
+
 """``neurocad-dev`` — small operational CLI.
 
     neurocad-dev migrate              alembic upgrade head

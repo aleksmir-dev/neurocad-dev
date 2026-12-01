@@ -1,4 +1,5 @@
-// Brand glyphs for the social buttons. Drawn as simple monochrome shapes on
+// neurocad_dev/front/src/components/providers.tsx
+
 // purpose: no external images, no tracking pixels, one visual language.
 import type { ProviderName } from "@/lib/api";
 

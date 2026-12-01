@@ -1,4 +1,4 @@
-# neurocad-dev
+# README.md
 
 Готовый каркас поверх [FastAPI](https://fastapi.tiangolo.com): `pip install
 neurocad-dev`, один `main.py` и `.env` — и у вас работает вход (включая Яндекс,

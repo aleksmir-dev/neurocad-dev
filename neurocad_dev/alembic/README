@@ -1,3 +1,5 @@
+# neurocad_dev/alembic/README
+
 Alembic setup shipped with neurocad-dev.
 
 * neurocad_dev/migrations.py — a ready-to-use Config for *your* project:

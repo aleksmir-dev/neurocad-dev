@@ -1,3 +1,5 @@
+# neurocad_dev/core/dependencies.py
+
 """JWT dependencies: authenticate a request and expose the token claims.
 
 The app supplies the secret (it comes from settings), so the dependency is

@@ -1,3 +1,5 @@
+# neurocad_dev/migrations.py
+
 """Alembic for the built-in tables — no setup needed in the project.
 
 A project with only ``main.py`` gets migrations straight away::

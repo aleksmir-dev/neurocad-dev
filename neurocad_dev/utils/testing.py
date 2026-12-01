@@ -1,3 +1,5 @@
+# neurocad_dev/utils/testing.py
+
 """HTTP client for testing a running application instance.
 
 Replaces the old ``requests.Session``-based ``Tester`` from neurocad:

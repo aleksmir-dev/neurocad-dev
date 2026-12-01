@@ -1,3 +1,5 @@
+# scripts/smoke_nav.py
+
 """Smoke test: nav tree, spaces, sharing, roles and the guest.
 
 Runs a real server on a temporary SQLite database with an auto-discovered

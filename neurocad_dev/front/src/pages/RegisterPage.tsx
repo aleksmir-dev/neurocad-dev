@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/pages/RegisterPage.tsx
+
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 

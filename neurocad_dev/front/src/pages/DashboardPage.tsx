@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/pages/DashboardPage.tsx
+
 import { Link } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";

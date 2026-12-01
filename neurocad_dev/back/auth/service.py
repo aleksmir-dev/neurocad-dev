@@ -1,3 +1,5 @@
+# neurocad_dev/back/auth/service.py
+
 """Authentication: sessions, registration, e-mail confirmation, password reset.
 
 All rules live here (services), routers only translate HTTP.

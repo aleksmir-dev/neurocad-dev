@@ -1,4 +1,5 @@
-// Typed API surface of neurocad-dev's built-in auth/admin.
+// neurocad_dev/front/src/lib/api.ts
+
 // Everything lives on the same origin as the SPA.
 
 export type Role = "admin" | "user";

@@ -1,3 +1,5 @@
+# neurocad_dev/back/social/__init__.py
+
 """Social sign-in: Yandex, VK ID, Sber ID, Mail.ru, MAX."""
 
 from __future__ import annotations

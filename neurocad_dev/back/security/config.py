@@ -1,3 +1,5 @@
+# neurocad_dev/back/security/config.py
+
 from __future__ import annotations
 
 ALGORITHM = "HS256"

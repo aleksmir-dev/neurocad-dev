@@ -1,3 +1,5 @@
+# neurocad_dev/back/nav/__init__.py
+
 """Navigation: module catalogue, nav tree (cards = module instances), roles."""
 
 from __future__ import annotations

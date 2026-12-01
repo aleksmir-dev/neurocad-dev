@@ -1,3 +1,5 @@
+# neurocad_dev/back/nav/router.py
+
 """``/nav`` — the catalogue of cards, and ``/core`` — module catalogue for superadmins.
 
 Reading works for guests too (shared space only); writing needs a session,

@@ -1,4 +1,5 @@
-// Loading placeholders that keep the layout still while data arrives —
+// neurocad_dev/front/src/components/Skeleton.tsx
+
 // a table skeleton reads faster than a centred spinner.
 export function Skeleton({ width, height = 12 }: { width?: number | string; height?: number }) {
   return <span className="skeleton" style={{ width: width ?? "100%", height }} aria-hidden />;

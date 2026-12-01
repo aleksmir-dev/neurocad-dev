@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/lib/auth.tsx
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 

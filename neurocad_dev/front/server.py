@@ -1,3 +1,5 @@
+# neurocad_dev/front/server.py
+
 """Serve the bundled SPA (``neurocad_dev/front/dist``) from FastAPI.
 
 Installed from the wheel::

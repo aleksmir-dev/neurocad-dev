@@ -1,3 +1,5 @@
+# neurocad_dev/back/nav/service.py
+
 """The nav tree: cards, spaces, sharing and access checks.
 
 Rules (decided with the product owner):

@@ -1,3 +1,5 @@
+# neurocad_dev/back/social/settings_store.py
+
 """Admin-editable settings stored in the database.
 
 Two layers, highest priority first:

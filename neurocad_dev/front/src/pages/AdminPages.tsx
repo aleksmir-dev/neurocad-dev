@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/pages/AdminPages.tsx
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api } from "@/lib/api";

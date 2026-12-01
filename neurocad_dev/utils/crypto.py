@@ -1,3 +1,5 @@
+# neurocad_dev/utils/crypto.py
+
 """Symmetric encryption helpers (Fernet), module-agnostic.
 
 Use for reversible secrets (API keys stored in the DB). One-way password

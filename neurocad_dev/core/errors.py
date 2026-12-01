@@ -1,3 +1,5 @@
+# neurocad_dev/core/errors.py
+
 """Application errors and their HTTP mapping.
 
 Raise :class:`AppError` subclasses from services; :func:`register_exception_handlers`

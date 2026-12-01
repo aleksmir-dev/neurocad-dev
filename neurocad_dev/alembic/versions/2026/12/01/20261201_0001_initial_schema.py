@@ -1,3 +1,5 @@
+# neurocad_dev/alembic/versions/2026/12/01/20261201_0001_initial_schema.py
+
 """The built-in schema, as an Alembic revision (applies to a brand-new database).
 
 Used only when ``neurocad-dev migrate`` runs

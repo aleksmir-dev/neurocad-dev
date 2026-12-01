@@ -1,4 +1,5 @@
-// 16px stroke icons, 1.6 width — small and unobtrusive, matching the UI.
+// neurocad_dev/front/src/components/icons.tsx
+
 import type { SVGProps } from "react";
 
 type P = SVGProps<SVGSVGElement> & { size?: number };

@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/pages/PasswordPages.tsx
+
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 

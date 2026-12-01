@@ -1,3 +1,5 @@
+# neurocad_dev/back/admin/router.py
+
 """/admin — user management (admin role only)."""
 
 from __future__ import annotations

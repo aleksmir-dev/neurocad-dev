@@ -1,3 +1,5 @@
+# neurocad_dev/back/users/repository.py
+
 """Users: lookups, creation, updates, serialisation."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# neurocad_dev/back/mail/mailer.py
+
 """Transactional email: SMTP over ``smtplib``, run in a worker thread.
 
 If SMTP is not configured every call is a no-op that reports

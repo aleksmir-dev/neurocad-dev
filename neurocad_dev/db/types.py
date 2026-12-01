@@ -1,3 +1,5 @@
+# neurocad_dev/db/types.py
+
 """Portable column types for SQLite / PostgreSQL / MySQL.
 
 SQLite only auto-increments an ``INTEGER PRIMARY KEY``: a ``BIGINT`` primary

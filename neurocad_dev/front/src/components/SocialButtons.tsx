@@ -1,4 +1,5 @@
-// Social sign-in buttons + MAX mini app bootstrap.
+// neurocad_dev/front/src/components/SocialButtons.tsx
+
 //
 // Only providers the server reports as enabled AND configured are rendered —
 // the UI never advertises a method that would fail.

@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/AppRoutes.tsx
+
 import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 

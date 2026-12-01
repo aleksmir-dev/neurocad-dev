@@ -1,3 +1,5 @@
+# neurocad_dev/back/schemas.py
+
 """Request/response schemas for the built-in API.
 
 Plain ``BaseModel`` with snake_case names — the UI converts keys once in

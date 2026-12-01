@@ -1,4 +1,4 @@
-# Release notes
+# RELEASE_NOTES.md
 
 Короткие заметки для [GitHub Releases](https://github.com/aleksmir-dev/neurocad-dev/releases).
 Полная история изменений — в [CHANGELOG.md](CHANGELOG.md).

@@ -1,3 +1,5 @@
+# neurocad_dev/back/social/service.py
+
 """Sign-in through social providers: link a provider account to our user.
 
 Rules (no account enumeration, no silent takeover):

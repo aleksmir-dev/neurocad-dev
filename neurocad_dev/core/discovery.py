@@ -1,3 +1,5 @@
+# neurocad_dev/core/discovery.py
+
 """Module discovery: register every package under a directory.
 
 Conventions (Part 3 of the spec):

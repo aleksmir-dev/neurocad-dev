@@ -1,3 +1,5 @@
+# neurocad_dev/back/auth/router.py
+
 """/auth — public authentication endpoints."""
 
 from __future__ import annotations

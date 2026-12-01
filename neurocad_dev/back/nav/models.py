@@ -1,3 +1,5 @@
+# neurocad_dev/back/nav/models.py
+
 """Navigation tables: module catalogue, nav tree, roles and their module rights.
 
 Model in one line: a *module* is code (a folder under ``/core/``), a *nav node*

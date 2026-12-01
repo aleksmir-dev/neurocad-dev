@@ -1,3 +1,5 @@
+# neurocad_dev/back/social/providers.py
+
 """Supported social login providers.
 
 Everything here is data: endpoints, scopes, how to read the profile. The

@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/components/Layout.tsx
+
 import type { PropsWithChildren } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 

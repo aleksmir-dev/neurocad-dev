@@ -1,3 +1,5 @@
+# neurocad_dev/utils/cors.py
+
 from __future__ import annotations
 
 from collections.abc import Sequence

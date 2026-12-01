@@ -1,3 +1,5 @@
+# scripts/smoke_http.py
+
 """HTTP smoke test примера: examples/main.py через httpx / TestClient."""
 
 import os

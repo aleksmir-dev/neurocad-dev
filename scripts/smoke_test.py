@@ -1,3 +1,5 @@
+# scripts/smoke_test.py
+
 """Smoke test без pytest: проверяет публичный API пакета."""
 
 import asyncio
@@ -25,7 +27,7 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.5.0"
+assert __version__ == "0.6.0"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 

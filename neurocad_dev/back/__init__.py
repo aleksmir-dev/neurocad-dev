@@ -1,3 +1,5 @@
+# neurocad_dev/back/__init__.py
+
 """Built-in backend: authentication, users, admin API, bundled UI.
 
     from neurocad_dev.back import create_app

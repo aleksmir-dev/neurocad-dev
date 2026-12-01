@@ -1,3 +1,5 @@
+# neurocad_dev/back/profile/router.py
+
 """/profile — the signed-in user's own data."""
 
 from __future__ import annotations

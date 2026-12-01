@@ -1,3 +1,5 @@
+# neurocad_dev/back/admin/service.py
+
 """Administration: user management and statistics (admin role only)."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+// neurocad_dev/front/src/lib/hooks.ts
+
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError } from "@/lib/api";

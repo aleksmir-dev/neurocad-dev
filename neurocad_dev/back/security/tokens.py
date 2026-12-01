@@ -1,3 +1,5 @@
+# neurocad_dev/back/security/tokens.py
+
 """JWT access tokens with a ``sid`` claim bound to a server-side session.
 
 Why a session id inside the token: logout / password change / admin block can

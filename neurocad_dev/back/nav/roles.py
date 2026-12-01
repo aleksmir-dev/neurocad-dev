@@ -1,3 +1,5 @@
+# neurocad_dev/back/nav/roles.py
+
 """Roles and per-module rights.
 
 A role may read/write a module only if a row exists for it in

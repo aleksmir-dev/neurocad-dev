@@ -1,3 +1,5 @@
+# neurocad_dev/back/captcha/service.py
+
 """Captcha: math (built-in) and external providers (Yandex SmartCaptcha, Cloudflare Turnstile).
 
 Only the *server* side lives here; the widget is rendered by the UI.
