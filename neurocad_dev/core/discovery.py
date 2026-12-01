@@ -165,6 +165,14 @@ def _load_module_file(dotted: str, path: Path, folder: Path) -> Any:
     includes, and the module is silently empty. Both names point at the very
     same object, so aliasing is not duplicated work.
     """
+    # already imported (create_app did it, now the catalogue asks again): reuse
+    # that object. Loading the file a second time would build a new router and
+    # run its top-level code twice — e.g. register_provider -> Conflict.
+    for key in (dotted, f"{dotted}.{path.stem}"):
+        existing = sys.modules.get(key)
+        if existing is not None and getattr(existing, "__file__", None) == str(path):
+            return existing
+
     spec = importlib.util.spec_from_file_location(
         dotted, path, submodule_search_locations=[str(folder)]
     )

@@ -10,6 +10,19 @@
 
 Пока пусто.
 
+## [0.8.4] — 2026-12-01
+
+### Исправлено
+
+- **Модуль исполнялся повторно при старте.** `create_app` грузит модуль, затем
+  каталог (`nc_modules`) при старте загружает его ещё раз; загрузчик читал файл
+  с диска, не заглядывая в `sys.modules`, поэтому `<модуль>/module.py`
+  исполнялся второй раз. Следствие: второй `register_provider(...)` →
+  `Conflict` в логе, и объект модуля в каталоге отличался от подключённого
+  к приложению. Теперь уже загруженный модуль переиспользуется.
+- Обходная проверка `if get_registry().get(name) is None` в проектах стала не
+  нужной: обычная регистрация выполняется ровно один раз.
+
 ## [0.8.3] — 2026-12-01
 
 ### Исправлено
@@ -453,7 +466,8 @@
 - Генератор проектов с Alembic-ревизиями в папках `year/month/day`
   (удалён в 0.1.1).
 
-[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.3...HEAD
+[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.4...HEAD
+[0.8.4]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.8.0...v0.8.1

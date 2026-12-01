@@ -27,7 +27,7 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.8.3"
+assert __version__ == "0.8.4"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 
@@ -321,6 +321,13 @@ def test_discovery() -> None:
         sys.path.insert(0, tmp)
         try:
             split_module = load_module("splitpkg", "orders")
+            # loading the same module twice must return the very same object —
+            # the catalogue does it after create_app, and a second execution
+            # would re-register providers and rebuild the router
+            again = load_module("splitpkg", "orders")
+            assert again.document is split_module.document, "module.py executed twice"
+            assert again.router is split_module.router, "a second router was built"
+
             paths = [r.path for r in split_module.router.routes]
             assert paths == ["/orders/ping"], f"routes registered by route.py are lost: {paths}"
             aliased = sys.modules.get("splitpkg.orders.module")
