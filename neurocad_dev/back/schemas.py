@@ -11,7 +11,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-Role = Literal["admin", "user"]
+#: A role *code*: the built-in ``admin``/``user``/``guest`` or a custom role.
+RoleCode = str
+
 
 
 class PublicProvider(BaseModel):
@@ -112,11 +114,11 @@ class AdminCreateUserIn(BaseModel):
     email: str = Field(max_length=320)
     username: str = Field(max_length=32)
     password: str = Field(min_length=1, max_length=1024)
-    role: Role = "user"
+    role: RoleCode = Field(default="user", min_length=2, max_length=32)
 
 
 class AdminUpdateUserIn(BaseModel):
-    role: Role | None = None
+    role: RoleCode | None = Field(default=None, min_length=2, max_length=32)
     is_active: bool | None = None
     is_verified: bool | None = None
 
@@ -251,3 +253,18 @@ class RoleOut(BaseModel):
     title: str
     is_system: bool
     rights: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class RoleCreateIn(BaseModel):
+    code: str = Field(min_length=2, max_length=32, pattern=r"^[a-z][a-z0-9_-]*$")
+    title: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+
+
+class RoleUpdateIn(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+
+
+class TrashOut(BaseModel):
+    items: list[dict[str, Any]]

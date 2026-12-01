@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { api } from "@/lib/api";
-import type { NavCardType, NavNode, NavSpace } from "@/lib/api";
+import type { NavCardType, NavNode, NavSpace, TrashItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   Alert,
@@ -16,11 +16,12 @@ import {
   Button,
   Card,
   CardBody,
+  CardHeader,
   Empty,
   Field,
   useToast,
 } from "@/components/ui";
-import { IconLink, IconPlus, IconRefresh, IconSettings, IconTrash } from "@/components/icons";
+import { IconLink, IconPlus, IconRefresh, IconSettings, IconTrash, IconUndo } from "@/components/icons";
 import { SkeletonRows } from "@/components/Skeleton";
 import { errorText } from "@/lib/hooks";
 
@@ -39,6 +40,7 @@ export function NavCatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [bin, setBin] = useState<TrashItem[] | null>(null);
 
   const load = useCallback(async (wanted: NavSpace) => {
     setLoading(true);
@@ -61,12 +63,32 @@ export function NavCatalogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the space changes
   }, [space, load]);
 
+  const loadBin = useCallback(async () => {
+    try {
+      setBin((await api.navTrash()).items);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }, []);
+
   async function remove(node: NavNode) {
     if (!window.confirm(`Удалить карточку «${node.name}»? Её можно будет восстановить.`)) return;
     try {
       await api.navDelete(node.id);
-      toast("Карточка удалена (её можно восстановить)", "success");
+      toast("Карточка удалена — вернуть можно из корзины", "success");
       await load(space);
+      if (bin !== null) await loadBin();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  async function restore(item: TrashItem) {
+    try {
+      await api.navRestore(item.id);
+      toast(`«${item.name}» возвращена`, "success");
+      await load(space);
+      await loadBin();
     } catch (err) {
       setError(errorText(err));
     }
@@ -92,6 +114,22 @@ export function NavCatalogPage() {
           {space === "personal" ? (
             <Button variant="primary" onClick={() => setCreating((v) => !v)}>
               <IconPlus size={15} /> Карточка
+            </Button>
+          ) : null}
+          {!isGuest ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (bin === null) {
+                  setBin([]);
+                  void loadBin();
+                } else {
+                  setBin(null);
+                }
+              }}
+            >
+              <IconUndo size={15} /> <span className="hide-sm">Корзина</span>
             </Button>
           ) : null}
           <Button
@@ -132,6 +170,10 @@ export function NavCatalogPage() {
         </div>
       ) : null}
 
+      {bin !== null && !isGuest ? (
+        <TrashPanel items={bin} onRestore={restore} onClose={() => setBin(null)} />
+      ) : null}
+
       {creating && space === "personal" ? (
         <CreateCard
           modules={config?.modules ?? []}
@@ -143,6 +185,7 @@ export function NavCatalogPage() {
         />
       ) : null}
 
+      <div className={bin !== null ? "nav-trashed" : undefined}>
       {loading ? (
         <Card>
           <CardBody>
@@ -176,7 +219,7 @@ export function NavCatalogPage() {
             <NavCard
               key={node.id}
               node={node}
-              isAdmin={isAdmin}
+              canShare={isAdmin === true}
               onDelete={() => void remove(node)}
               onShare={async (shared) => {
                 try {
@@ -191,18 +234,19 @@ export function NavCatalogPage() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }
 
 function NavCard({
   node,
-  isAdmin,
+  canShare,
   onDelete,
   onShare,
 }: {
   node: NavNode;
-  isAdmin: boolean;
+  canShare: boolean;
   onDelete: () => void;
   onShare: (shared: boolean) => void;
 }) {
@@ -288,13 +332,13 @@ function NavCard({
             карточка-ссылка
           </span>
         )}
-        {isAdmin && node.canEdit ? (
+        {canShare ? (
           <Button size="sm" variant="ghost" onClick={() => onShare(!node.isShared)}>
             {node.isShared ? "Сделать личной" : "Сделать общей"}
           </Button>
         ) : null}
         {node.canEdit ? (
-          <Button size="sm" variant="danger" className="btn-icon" onClick={onDelete} title="Удалить">
+          <Button size="sm" variant="danger" className="btn-icon" onClick={onDelete} title="Удалить" aria-label="Удалить">
             <IconTrash size={14} />
           </Button>
         ) : null}
@@ -393,6 +437,56 @@ function CreateCard({
             </Button>
           </div>
         </form>
+      </CardBody>
+    </Card>
+  );
+}
+
+function TrashPanel({
+  items,
+  onRestore,
+  onClose,
+}: {
+  items: TrashItem[];
+  onRestore: (item: TrashItem) => Promise<void>;
+  onClose: () => void;
+}) {
+  return (
+    <Card className="nav-create">
+      <CardHeader
+        title={`Корзина${items.length ? ` · ${items.length}` : ""}`}
+        aside={
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Скрыть
+          </Button>
+        }
+      />
+      <CardBody className="stack-sm">
+        {items.length === 0 ? (
+          <Empty title="Корзина пуста" description="Удалённые карточки появятся здесь и их можно вернуть." />
+        ) : (
+          items.map((item) => (
+            <div className="linked-row" key={item.id}>
+              <span className="nav-card-icon nav-card-icon--link">
+                <IconLink size={14} />
+              </span>
+              <div className="linked-text">
+                <div>{item.name}</div>
+                <div className="faint">
+                  {item.parentName ? `в «${item.parentName}»` : "верхний уровень"}
+                  {item.restorable ? "" : " · сначала восстановите родителя"}
+                </div>
+              </div>
+              <Button
+                size="sm"
+                disabled={!item.restorable}
+                onClick={() => void onRestore(item)}
+              >
+                <IconUndo size={14} /> Вернуть
+              </Button>
+            </div>
+          ))
+        )}
       </CardBody>
     </Card>
   );

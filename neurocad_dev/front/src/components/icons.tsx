@@ -153,3 +153,10 @@ export const IconGrid = (p: P) => (
     <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
   </svg>
 );
+
+export const IconUndo = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 10h9a5 5 0 0 1 0 10h-3" />
+    <path d="M7.5 6.5 4 10l3.5 3.5" />
+  </svg>
+);

@@ -89,6 +89,8 @@ def upgrade() -> None:
         sa.Column("shared_root_id", _BIGINT, nullable=True),
         sa.Column("is_shared", sa.Boolean(), nullable=False),
         sa.Column("is_delete", sa.Boolean(), nullable=False),
+        # touched by 0003 as well; kept here so 0002 stays self-contained
+        sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("place_key", sa.String(32), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),

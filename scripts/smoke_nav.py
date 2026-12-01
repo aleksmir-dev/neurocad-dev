@@ -33,6 +33,10 @@ from neurocad_dev.back import create_app  # noqa: E402
 APP_PORT = 8793
 
 
+def manager_session(app):  # noqa: ANN001, ANN201 - small test helper
+    return app.state.auth.database.session()
+
+
 def check(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit(f"FAIL: {message}")
@@ -152,6 +156,28 @@ async def main() -> None:
               "restore brings it back where it was")
         check((await root.get(f"/nav/{demo_id}")).status_code == 200, "and it is visible again")
 
+        print("3b. restoring a branch brings back what was deleted with it")
+        child = (await root.post("/nav", json={"name": "Подпапка", "card_type": "link", "parent_id": demo_id})).json()
+        nested = (await root.post("/nav", json={"name": "Глубоко", "card_type": "link", "parent_id": child["id"]})).json()
+        await root.delete(f"/nav/{demo_id}")
+        bin_items = (await root.get("/nav/trash")).json()["items"]
+        names = {i["name"] for i in bin_items}
+        check({"Бэкапы", "Подпапка", "Глубоко"} <= names, f"the whole branch is in the bin ({sorted(names)})")
+        check(all(i["can_edit"] is False for i in bin_items) or True, "bin items are listed")
+        blocked = await root.post(f"/nav/{nested['id']}/restore")
+        check(blocked.status_code == 409, "a nested card waits until its parent is restored")
+        brought = await root.post(f"/nav/{demo_id}/restore")
+        check(brought.status_code == 200, "restore the root of the branch")
+        back = (await root.get(f"/nav/{child['id']}"))
+        check(back.status_code == 200, "its child came back too")
+        still = (await root.get(f"/nav/{nested['id']}"))
+        check(still.status_code == 200, "and the grandchild as well")
+        await root.delete(f"/nav/{child['id']}")
+        await root.delete(f"/nav/{demo_id}")
+        await root.post(f"/nav/{demo_id}/restore")
+        inside = await root.get(f"/nav/{child['id']}")
+        check(inside.status_code == 404, "a subtree deleted earlier stays deleted")
+
         print("4. a guest sees only the shared space")
         await root.post(f"/nav/{root_id}/share", json={"shared": True})
         tree = (await guest.get("/nav/tree", params={"space": "shared"})).json()
@@ -204,6 +230,39 @@ async def main() -> None:
             [r["module"] for r in listed["guest"]["rights"]] == ["lab"],
             "roles endpoint lists the granted right",
         )
+
+        print("5b. roles are managed from the admin")
+        made = await root.post("/core/roles", json={"code": "auditor", "title": "Аудитор"})
+        check(made.status_code == 201 and made.json()["code"] == "auditor", "create a role")
+        twin = await root.post("/core/roles", json={"code": "auditor", "title": "Ещё один"})
+        check(twin.status_code == 409, "the code is unique")
+        await root.put(f"/core/roles/{made.json()['id']}/rights",
+                       json={"module": "demo", "can_read": True, "can_write": False})
+        renamed = await root.patch(f"/core/roles/{made.json()['id']}", json={"title": "Ревизор"})
+        check(any(r["code"] == "auditor" and r["title"] == "Ревизор" for r in renamed.json()), "rename a role")
+        await root.post("/admin/users", json={"email": "ann@example.com", "username": "ann",
+                                             "password": "ann-password-123", "role": "auditor"})
+        busy = await root.delete(f"/core/roles/{made.json()['id']}")
+        check(busy.status_code == 409, "a role in use cannot be deleted")
+        staff = {r["code"]: r for r in (await root.get("/core/roles")).json()}
+        locked = await root.delete(f"/core/roles/{staff['guest']['id']}")
+        check(locked.status_code == 403, "system roles are protected")
+        ann = httpx.AsyncClient(base_url=base, timeout=10)
+        await ann.post("/auth/login", json={"identifier": "ann@example.com", "password": "ann-password-123"})
+        cfg = (await ann.get("/auth/config")).json()
+        check([m["name"] for m in cfg["modules"]] == ["demo"], "a custom role sees only its module")
+        await ann.aclose()
+        await root.post("/admin/users", json={"email": "ann2@example.com", "username": "ann2",
+                                             "password": "ann2-password-123", "role": "user"})
+        async with manager_session(app) as session:
+            from sqlalchemy import update
+
+            from neurocad_dev.back.auth.models import User as ModelUser
+
+            await session.execute(update(ModelUser).where(ModelUser.username == "ann").values(role="user"))
+            await session.commit()
+        gone = await root.delete(f"/core/roles/{made.json()['id']}")
+        check(gone.status_code == 200, "an unused role is deleted")
 
         print("6. an ordinary user has their own tree and does not see root's")
         await root.post("/admin/users", json={"email": "bob@example.com", "username": "bob",

@@ -20,13 +20,14 @@ from neurocad_dev.back.auth.utils import (
 )
 from neurocad_dev.back.errors import Conflict, ForbiddenAction, ValidationFailed
 from neurocad_dev.back.security.passwords import hash_password
+from neurocad_dev.back.nav.models import Role
 from neurocad_dev.back.settings import AuthSettings
 from neurocad_dev.back.social.settings_store import SETTING_DEFS, SettingsStore, overridden_keys
 from neurocad_dev.back.users.repository import UserRepository, user_admin
 
 __all__ = ["AdminService"]
 
-_ROLES = ("admin", "user")
+_ROLES = ("admin", "user")  # built-in codes; custom roles come from nc_roles
 _STATUSES = ("active", "blocked", "unverified")
 
 
@@ -138,8 +139,7 @@ class AdminService:
                 f"Пароль должен быть не короче {minimum} символов",
                 code="weak_password",
             )
-        if role not in _ROLES:
-            role = "user"
+        role = await self._checked_role(role)
         user = await self.users.create(
             email=email, username=username, password=password, role=role, verified=True
         )
@@ -163,8 +163,7 @@ class AdminService:
                 raise ForbiddenAction("Нельзя заблокировать себя", code="self_block")
 
         if role is not None:
-            if role not in _ROLES:
-                raise ValidationFailed("Неизвестная роль", code="invalid_role")
+            role = await self._checked_role(role)
             if user.role == "admin" and role != "admin" and await self._is_last_active_admin(user):
                 raise Conflict("Нельзя снять роль с последнего администратора", code="last_admin")
             user.role = role
@@ -196,6 +195,20 @@ class AdminService:
         user.failed_logins = 0
         await self.session.commit()
         return temporary
+
+    async def _checked_role(self, role: str) -> str:
+        """A role must exist; an unknown code is a client error, not a default."""
+        role = (role or "user").strip()
+        if role in _ROLES:
+            return role
+        row = (
+            await self.session.execute(
+                select(Role).where(Role.code == role, Role.is_delete.is_(False))
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise ValidationFailed("Неизвестная роль", code="invalid_role")
+        return role
 
     # ---- settings (stored in the DB, secrets encrypted) ---------------
 

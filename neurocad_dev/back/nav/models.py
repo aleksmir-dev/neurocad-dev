@@ -124,6 +124,9 @@ class NavNode(TimestampMixin, Base):
     )
     is_shared: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_delete: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
+    #: when it was deleted — a whole branch deleted in one go shares the stamp,
+    #: which is how "restore this card" knows what to bring back with it
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     #: part of the uniqueness of sibling names, see :func:`nav_place_key`
     place_key: Mapped[str] = mapped_column(String(32), default=nav_place_key(None), nullable=False)
 

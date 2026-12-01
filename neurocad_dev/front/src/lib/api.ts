@@ -118,6 +118,12 @@ export interface ModuleInfo {
   isPresent: boolean;
 }
 
+export interface TrashItem extends NavNode {
+  restorable: boolean;
+  parentName: string | null;
+  deletedAt?: string | null;
+}
+
 export interface RoleRight {
   module: string;
   canRead: boolean;
@@ -348,10 +354,16 @@ export const api = {
   navDelete: (id: number) => del<{ ok: boolean }>(`/nav/${id}`),
   navRestore: (id: number) => post<NavNode>(`/nav/${id}/restore`),
   navShare: (id: number, shared: boolean) => post<NavNode>(`/nav/${id}/share`, { shared }),
+  navTrash: (limit = 50) => get<{ items: TrashItem[] }>("/nav/trash", { limit }),
 
   // ---- module catalogue and roles (superadmin) -------------------------
   coreModules: () => get<ModuleInfo[]>("/core/modules"),
   coreRoles: () => get<RoleInfo[]>("/core/roles"),
+  coreCreateRole: (body: { code: string; title: string; description?: string | null }) =>
+    post<RoleInfo>("/core/roles", body),
+  coreUpdateRole: (id: number, body: { title?: string; description?: string | null }) =>
+    patch<RoleInfo[]>(`/core/roles/${id}`, body),
+  coreDeleteRole: (id: number) => del<RoleInfo[]>(`/core/roles/${id}`),
   coreSetRight: (roleId: number, body: { module: string; canRead: boolean; canWrite: boolean }) =>
     put<RoleInfo[]>(`/core/roles/${roleId}/rights`, body),
   coreRemoveRight: (roleId: number, module: string) =>

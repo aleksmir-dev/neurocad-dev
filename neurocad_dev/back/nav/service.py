@@ -18,6 +18,7 @@ Rules (decided with the product owner):
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from sqlalchemy import select
@@ -25,10 +26,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.auth.models import User
 from neurocad_dev.back.errors import Conflict, ForbiddenAction, NotFound, ValidationFailed
-from neurocad_dev.back.nav.models import ROLE_ADMIN, ROLE_GUEST, NavModule, NavNode, nav_place_key
+from neurocad_dev.back.nav.models import (
+    ROLE_ADMIN,
+    ROLE_GUEST,
+    NavModule,
+    NavNode,
+    nav_place_key,
+    utcnow,
+)
 from neurocad_dev.back.nav.roles import Access, RoleService
 
 __all__ = ["NavService", "Viewer", "SPACE_PERSONAL", "SPACE_SHARED"]
+
+logger = logging.getLogger("neurocad_dev.nav")
 
 SPACE_PERSONAL = "personal"
 SPACE_SHARED = "shared"
@@ -314,22 +324,70 @@ class NavService:
         access = await self.access(node, viewer)
         if not access.can_edit:
             raise ForbiddenAction("Общие карточки нельзя удалять", code="read_only")
+        stamp = utcnow()
         for row in await self._subtree(node.id):
             row.is_delete = True
+            row.deleted_at = stamp
             row.place_key = nav_place_key(row.parent_id, is_delete=True)
         await self.session.commit()
 
     async def restore(self, viewer: Viewer, nav_id: int) -> dict[str, Any]:
-        """Undo a soft delete (the owner keeps everything)."""
+        """Undo a soft delete: the card and what was deleted together with it.
+
+        A branch deleted in one go shares ``deleted_at``, so restoring the root
+        brings the branch back; subtrees deleted separately keep their state.
+        """
         node = await self.session.get(NavNode, nav_id)
         if node is None or not node.is_delete:
             raise NotFound("Удалённая карточка не найдена")
         if node.user_id != viewer.user_id and not viewer.is_superadmin:
             raise ForbiddenAction("Восстановить может только владелец", code="not_owner")
-        node.is_delete = False
-        node.refresh_place()
+        if node.parent_id is not None:
+            parent = await self.session.get(NavNode, node.parent_id)
+            if parent is None or parent.is_delete:
+                raise Conflict(
+                    "Родительская карточка тоже удалена — сначала восстановите её",
+                    code="parent_deleted",
+                )
+
+        stamp = node.deleted_at
+        restored = 0
+        for row in await self._deleted_branch(node.id):
+            # only what went down together with this card
+            if stamp is not None and row.deleted_at is not None and row.deleted_at != stamp:
+                continue
+            row.is_delete = False
+            row.deleted_at = None
+            row.refresh_place()
+            restored += 1
         await self._flush_unique(node)
+        logger.info("restored %s cards from nav %s", restored, nav_id)
         return serialise(node, access=await self.access(node, viewer))
+
+    async def trashed(self, viewer: Viewer, limit: int = 50) -> list[dict[str, Any]]:
+        """Deleted cards of the viewer's own tree (newest first) — the recycle bin.
+
+        Recycle-bin items carry ``can_edit``/``is_owner`` like live cards so the
+        UI can decide whether to offer "restore".
+        """
+        if not viewer.is_authenticated:
+            return []
+        stmt = (
+            select(NavNode)
+            .where(NavNode.user_id == viewer.user_id, NavNode.is_delete.is_(True))
+            .order_by(NavNode.deleted_at.desc().nullslast(), NavNode.id.desc())
+            .limit(max(1, min(limit, 200)))
+        )
+        rows = (await self.session.execute(stmt)).scalars().all()
+        out: list[dict[str, Any]] = []
+        for row in rows:
+            parent = await self.session.get(NavNode, row.parent_id) if row.parent_id else None
+            access = await self.access(row, viewer)
+            item = serialise(row, access=access)
+            item["restorable"] = access.can_edit and (parent is None or not parent.is_delete)
+            item["parent_name"] = parent.name if parent is not None else None
+            out.append(item)
+        return out
 
     # ---- sharing: superadmin only --------------------------------------
 
@@ -358,6 +416,35 @@ class NavService:
         if node is None or node.is_delete:
             raise NotFound("Карточка не найдена")
         return node
+
+    async def _deleted_branch(self, root_id: int) -> list[NavNode]:
+        """The still-deleted nodes of a branch (the root included)."""
+        out: list[NavNode] = []
+        frontier = [root_id]
+        seen: set[int] = set()
+        while frontier:
+            rows = list(
+                (
+                    await self.session.execute(
+                        select(NavNode).where(NavNode.id.in_(frontier), NavNode.is_delete.is_(True))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            frontier = []
+            for row in rows:
+                if row.id in seen:
+                    continue
+                seen.add(row.id)
+                out.append(row)
+                frontier.append(row.id)
+            if not frontier:
+                break
+            frontier = list(
+                (await self.session.execute(select(NavNode.id).where(NavNode.parent_id.in_(frontier)))).scalars().all()
+            )
+        return out
 
     async def _subtree(self, root_id: int) -> list[NavNode]:
         """The node and all its not-deleted descendants (breadth-first)."""

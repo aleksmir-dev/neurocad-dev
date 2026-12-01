@@ -14,6 +14,9 @@ decides what a visitor may do inside.
     POST   /nav/{id}/share        (superadmin / owner)
     GET    /core/modules          (superadmin)
     GET    /core/roles            (superadmin)
+    POST   /core/roles            create a role
+    PATCH  /core/roles/{id}       rename a role
+    DELETE /core/roles/{id}       delete a role that nobody uses
     PUT    /core/roles/{id}/rights
     DELETE /core/roles/{id}/rights/{module}
 """
@@ -37,9 +40,12 @@ from neurocad_dev.back.schemas import (
     NavShareIn,
     NavTreeOut,
     NavUpdateIn,
+    RoleCreateIn,
     RoleOut,
     RoleRightIn,
+    RoleUpdateIn,
     SimpleOk,
+    TrashOut,
 )
 
 __all__ = ["build_router"]
@@ -87,6 +93,15 @@ def build_router(manager: AuthManager) -> APIRouter:
             config=payload.config,
             sort_order=payload.sort_order,
         )
+
+    @router.get("/nav/trash", response_model=TrashOut)
+    async def trash(
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        limit: int = Query(50, ge=1, le=200),
+        svc: NavService = Depends(nav),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Deleted cards of the viewer's own tree — restore or ignore them."""
+        return {"items": await svc.trashed(who, limit)}
 
     @router.get("/nav/{nav_id}")
     async def get_node(
@@ -149,6 +164,31 @@ def build_router(manager: AuthManager) -> APIRouter:
             )
             for row in rows
         ]
+
+    @router.post("/core/roles", response_model=RoleOut, status_code=201)
+    async def create_role(
+        payload: RoleCreateIn,
+        admin: User = Depends(manager.current_admin()),  # noqa: B008
+        svc: RoleService = Depends(roles),  # noqa: B008
+    ) -> dict[str, Any]:
+        return await svc.create(code=payload.code, title=payload.title, description=payload.description)
+
+    @router.patch("/core/roles/{role_id}", response_model=list[RoleOut])
+    async def update_role(
+        role_id: int,
+        payload: RoleUpdateIn,
+        admin: User = Depends(manager.current_admin()),  # noqa: B008
+        svc: RoleService = Depends(roles),  # noqa: B008
+    ) -> list[dict[str, Any]]:
+        return await svc.update(role_id, title=payload.title, description=payload.description)
+
+    @router.delete("/core/roles/{role_id}", response_model=list[RoleOut])
+    async def delete_role(
+        role_id: int,
+        admin: User = Depends(manager.current_admin()),  # noqa: B008
+        svc: RoleService = Depends(roles),  # noqa: B008
+    ) -> list[dict[str, Any]]:
+        return await svc.delete(role_id)
 
     @router.get("/core/roles", response_model=list[RoleOut])
     async def list_roles(

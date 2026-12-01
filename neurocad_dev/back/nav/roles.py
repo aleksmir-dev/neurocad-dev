@@ -12,9 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from neurocad_dev.back.auth.models import User
+
+from neurocad_dev.back.errors import Conflict, ForbiddenAction, NotFound
 from neurocad_dev.back.nav.models import ROLE_ADMIN, ROLE_USER, SYSTEM_ROLES, Role, RoleModule
 
 __all__ = ["RoleService", "Access"]
@@ -104,6 +107,53 @@ class RoleService:
             }
             for role in roles
         ]
+
+    async def create(
+        self, *, code: str, title: str, description: str | None = None
+    ) -> dict[str, Any]:
+        if await self.role(code) is not None:
+            raise Conflict("Роль с таким кодом уже есть", code="role_exists")
+        role = Role(code=code, title=title, description=description, is_system=False)
+        self.session.add(role)
+        await self.session.commit()
+        return await self.role_view(code)
+
+    async def role_view(self, code: str) -> dict[str, Any]:
+        for role in await self.list_roles():
+            if role["code"] == code:
+                return role
+        raise NotFound("Роль не найдена")
+
+    async def update(
+        self, role_id: int, *, title: str | None, description: str | None
+    ) -> list[dict[str, Any]]:
+        role = await self.session.get(Role, role_id)
+        if role is None or role.is_delete:
+            raise NotFound("Роль не найдена")
+        if title is not None:
+            role.title = title
+        if description is not None:
+            role.description = description
+        await self.session.commit()
+        return await self.list_roles()
+
+    async def delete(self, role_id: int) -> list[dict[str, Any]]:
+        role = await self.session.get(Role, role_id)
+        if role is None or role.is_delete:
+            raise NotFound("Роль не найдена")
+        if role.is_system:
+            raise ForbiddenAction("Системную роль удалить нельзя", code="system_role")
+        in_use = (
+            await self.session.execute(select(func.count(User.id)).where(User.role == role.code))
+        ).scalar_one()
+        if in_use:
+            raise Conflict(
+                f"Ролью пользуются {in_use} пользователей — сначала назначьте им другую",
+                code="role_in_use",
+            )
+        role.is_delete = True
+        await self.session.commit()
+        return await self.list_roles()
 
     async def set_right(self, role_id: int, module: str, *, can_read: bool, can_write: bool) -> None:
         role = await self.session.get(Role, role_id)

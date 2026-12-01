@@ -1313,3 +1313,114 @@ input.switch:focus-visible {
 .nav-child-meta {
   font-size: 11px;
 }
+
+/* ------------------------------------------------------ roles & rights */
+.roles-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.roles-list-body {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+.role-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+.role-item:hover {
+  background: var(--bg-hover);
+}
+.role-item.active {
+  background: var(--accent-soft);
+}
+.role-item-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.role-item-code {
+  font-size: 11.5px;
+}
+.role-code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.rights-table {
+  display: flex;
+  flex-direction: column;
+}
+.rights-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.rights-row:last-child {
+  border-bottom: 0;
+}
+.rights-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  min-width: 0;
+}
+.rights-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.rights-text .faint {
+  font-size: 11.5px;
+}
+.rights-write {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rights-write.disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (max-width: 760px) {
+  .roles-layout {
+    grid-template-columns: 1fr;
+  }
+  .roles-list-body {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* the recycle bin sits above the cards and never stretches the grid */
+.nav-trashed {
+  display: flex;
+  flex-direction: column;
+}
+.nav-trashed .nav-create {
+  order: -1;
+  margin-bottom: 16px;
+}
+.btn-trash {
+  gap: 6px;
+}
