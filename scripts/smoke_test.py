@@ -27,7 +27,7 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.6.2"
+assert __version__ == "0.6.3"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 
@@ -257,27 +257,28 @@ def test_discovery() -> None:
         finally:
             sys.path.remove(tmp)
 
-        # A module file without __init__.py: allowed only under the _nsp_ marker,
-        # otherwise discovery explains the fix instead of silently half-importing.
+        # A module without __init__.py is a normal module: <folder>/module.py.
         loose = Path(tmp) / "loosepkg"
         loose.mkdir()
         (loose / "__init__.py").write_text("")
         (loose / "users").mkdir()
         (loose / "users" / "module.py").write_text(
             "from fastapi import APIRouter\n\nrouter = APIRouter(prefix='/users')\n"
+            "TITLE = 'Users'\n"
+            "from .helpers import VALUE\n"
         )
+        (loose / "users" / "helpers.py").write_text("VALUE = 42\n")
+        (loose / "notes").mkdir()  # folder without module code: skipped, not fatal
+        (loose / "notes" / "readme.py.bak").write_text("")
+        (loose / "my-module").mkdir()  # not an identifier: cannot be a module
+        (loose / "my-module" / "module.py").write_text("router = 1\n")
         sys.path.insert(0, tmp)
         try:
-            try:
-                list(discover_modules("loosepkg"))
-            except ImportError as exc:
-                assert "_nsp_users" in str(exc), exc
-            else:
-                raise AssertionError("an unmarked module must be refused with guidance")
-
-            # named with the marker, the same folder is accepted
-            (loose / "users").rename(loose / "_nsp_users")
-            assert [m.name for m in discover_modules("loosepkg")] == ["users"]
+            found = [m.name for m in discover_modules("loosepkg")]
+            assert found == ["users"], found
+            module = load_module("loosepkg", "users")
+            assert module.router.prefix == "/users"
+            assert module.document and module.document.VALUE == 42  # relative import worked
         finally:
             sys.path.remove(tmp)
 

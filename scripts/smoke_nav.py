@@ -48,8 +48,8 @@ def check(condition: bool, message: str) -> None:
 def build_project(workdir: str) -> None:
     core = os.path.join(workdir, "app", "core")
     os.makedirs(os.path.join(core, "demo"), exist_ok=True)
-    # project which never uses __init__.py: a namespace-style module
-    os.makedirs(os.path.join(core, "_nsp_lab", "lab"), exist_ok=True)
+    # project which never uses __init__.py: a plain folder with module.py
+    os.makedirs(os.path.join(core, "lab"), exist_ok=True)
     with open(os.path.join(workdir, "app", "__init__.py"), "w", encoding="utf-8") as fh:
         fh.write("")
     with open(os.path.join(core, "__init__.py"), "w", encoding="utf-8") as fh:
@@ -69,7 +69,7 @@ def build_project(workdir: str) -> None:
             async def instance(nav_id: int) -> dict[str, int]:
                 return {"nav_id": nav_id}
         '''))
-    with open(os.path.join(core, "_nsp_lab", "lab", "module.py"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(core, "lab", "module.py"), "w", encoding="utf-8") as fh:
         fh.write(textwrap.dedent('''
             """A second module, for the rights test."""
             from fastapi import APIRouter
@@ -118,10 +118,10 @@ async def main() -> None:
         check((await guest.get("/core/modules")).status_code == 401, "guest cannot read the catalogue")
         await root.post("/auth/login", json={"identifier": "root@example.com", "password": "root-password-123"})
         modules = {m["name"]: m for m in (await root.get("/core/modules")).json()}
-        check(set(modules) == {"demo", "lab"}, f"catalogue: {sorted(modules)} (incl. _nsp_lab)")
+        check(set(modules) == {"demo", "lab"}, f"catalogue: {sorted(modules)}")
         ping = await guest.get("/lab/ping")
         check(ping.status_code == 200 and ping.json() == {"ok": "yes"},
-              "the namespace module (_nsp_lab, no __init__.py) is mounted at /lab")
+              "a module without __init__.py (lab/module.py) is mounted at /lab")
         check(modules["demo"]["title"] == "Демо-модуль" and modules["demo"]["version"] == "1.0.0",
               "title/version come from the package")
         check(modules["demo"]["is_present"] is True, "module marked present")

@@ -10,6 +10,24 @@
 
 Пока пусто.
 
+## [0.6.3] — 2026-12-01
+
+### Изменено
+
+- **`_nsp_` удалён.** Модуль — любая папка в `/core/` с кодом:
+  `__init__.py` (классика) или `module.py` / `<имя>.py` без него. Никаких
+  префиксов в именах папок.
+
+### Исправлено
+
+- Папка без `__init__.py` больше не требует маркера и не роняет старт; папки
+  без кода модуля (хелперы) пропускаются, а не считаются ошибкой.
+
+### Замечание
+
+- Ломающее изменение для тех, кто успел назвать папку `_nsp_*`: переименуйте
+  её в обычное имя. В 0.6.2 такой префикс был обязателен — снимаем.
+
 ## [0.6.2] — 2026-12-01
 
 ### Изменено
@@ -277,7 +295,8 @@
 - Генератор проектов с Alembic-ревизиями в папках `year/month/day`
   (удалён в 0.1.1).
 
-[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/aleksmir-dev/neurocad-dev/compare/v0.5.0...v0.6.0

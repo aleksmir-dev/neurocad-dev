@@ -24,7 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.nav.models import NavModule, utcnow
-from neurocad_dev.core.discovery import NO_INIT_PREFIX, _import_flat, has_code
+from neurocad_dev.core.discovery import has_code, load_module
 from neurocad_dev.back.nav.roles import RoleService
 
 __all__ = ["ModuleCatalog", "folder_names"]
@@ -37,42 +37,36 @@ _SKIP_PREFIXES = ("_", ".")
 def folder_names(root: Path) -> list[str]:
     """Module names inside ``root``, sorted; empty if the root is missing.
 
-    Both shapes count: a package with ``__init__.py``, and a ``_nsp_<name>``
-    folder for projects that keep ``__init__.py`` out of their code
-    (see :mod:`neurocad_dev.core.discovery`).
+    A folder is a module when it holds code to import — ``__init__.py`` is
+    optional (same rule as :mod:`neurocad_dev.core.discovery`).
     """
     if not root.is_dir():
         return []
-    names: list[str] = []
-    for entry in sorted(root.iterdir(), key=lambda p: p.name):
-        if not entry.is_dir() or entry.name.startswith("."):
-            continue
-        if entry.name.startswith(NO_INIT_PREFIX):
-            name = entry.name[len(NO_INIT_PREFIX) :]
-            if has_code(entry, name, root):
-                names.append(name)
-        elif not entry.name.startswith(_SKIP_PREFIXES):
-            is_package = entry.joinpath("__init__.py").is_file()
-            if is_package or has_code(entry, entry.name, root):
-                names.append(entry.name)
-    return names
+    return [
+        entry.name
+        for entry in sorted(root.iterdir(), key=lambda p: p.name)
+        if entry.is_dir()
+        and not entry.name.startswith(_SKIP_PREFIXES)
+        and entry.name.isidentifier()
+        and has_code(entry, entry.name)
+    ]
 
 
 def _meta(package: str, name: str) -> tuple[str, str]:
-    """``(title, version)`` from the module; falls back to the folder name."""
+    """``(title, version)`` of a module; falls back to the folder name.
+
+    ``TITLE``/``VERSION`` live in the document that defines ``router``
+    (``__init__.py``, ``module.py`` or ``<name>.py``) — the ``Module`` wrapper
+    carries no such attributes.
+    """
     try:
-        root = Path(import_module(package).__path__[0])
-        if not (root / name / "__init__.py").is_file() and (
-            (root / f"{NO_INIT_PREFIX}{name}").is_dir() or has_code(root / name, name, root)
-        ):
-            module = _import_flat(package, name)
-        else:
-            module = import_module(f"{package}.{name}")
+        module = load_module(package, name)
     except Exception as exc:  # a broken module must not stop the app
         logger.warning("module %s could not be imported: %s", name, exc)
         return name, ""
-    title = getattr(module, "TITLE", None) or getattr(module, "title", None) or name
-    version = getattr(module, "VERSION", None) or getattr(module, "version", None) or ""
+    document = module.document
+    title = getattr(document, "TITLE", None) or getattr(document, "title", None) or name
+    version = getattr(document, "VERSION", None) or getattr(document, "version", None) or ""
     return str(title)[:200], str(version)[:32]
 
 
