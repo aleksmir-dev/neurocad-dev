@@ -26,7 +26,18 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from neurocad_dev.db.base import Base, TimestampMixin
 from neurocad_dev.db.types import BIGINT_COMPAT
 
-__all__ = ["NavModule", "NavNode", "Role", "RoleModule", "ROLE_ADMIN", "ROLE_USER", "ROLE_GUEST"]
+__all__ = [
+    "CARD_TYPE_CARD",
+    "CARD_TYPE_FOLDER",
+    "CARD_TYPES",
+    "NavModule",
+    "NavNode",
+    "Role",
+    "RoleModule",
+    "ROLE_ADMIN",
+    "ROLE_USER",
+    "ROLE_GUEST",
+]
 
 
 def utcnow() -> datetime:
@@ -51,6 +62,12 @@ def nav_place_key(parent_id: int | None, is_delete: bool = False) -> str:
 ROLE_ADMIN = "admin"
 ROLE_USER = "user"
 ROLE_GUEST = "guest"
+
+#: Card types. ``card`` is a leaf that opens its module; ``folder`` only groups
+#: other cards (a directory you step into, not a page you open).
+CARD_TYPE_CARD = "card"
+CARD_TYPE_FOLDER = "folder"
+CARD_TYPES: tuple[str, str] = (CARD_TYPE_CARD, CARD_TYPE_FOLDER)
 
 SYSTEM_ROLES: tuple[tuple[str, str], ...] = (
     (ROLE_ADMIN, "Суперадминистратор"),
@@ -108,12 +125,13 @@ class NavNode(TimestampMixin, Base):
     parent_id: Mapped[int | None] = mapped_column(
         BIGINT_COMPAT, ForeignKey("nc_nav.id", ondelete="CASCADE"), index=True, nullable=True
     )
-    #: module folder name; NULL for a plain link card
+    #: module folder name; a folder has none, a card always has one
     module: Mapped[str | None] = mapped_column(
         String(128), ForeignKey("nc_modules.name", ondelete="SET NULL"), index=True, nullable=True
     )
-    #: ``module`` — opens a module instance, ``link`` — a plain navigation card
-    card_type: Mapped[str] = mapped_column(String(16), default="module", nullable=False)
+    #: ``card`` — a leaf that opens a module; ``folder`` — a node that holds other
+    #: cards and is opened *in place*, like a directory in a file manager
+    card_type: Mapped[str] = mapped_column(String(16), default=CARD_TYPE_CARD, nullable=False)
     name: Mapped[str] = mapped_column(String(128), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     icon: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -131,6 +149,12 @@ class NavNode(TimestampMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     #: part of the uniqueness of sibling names, see :func:`nav_place_key`
     place_key: Mapped[str] = mapped_column(String(32), default=nav_place_key(None), nullable=False)
+    #: domain that opens this branch as the root of a site (see module "generator");
+    #: ``domain_status``: pending (ждём TXT) / verified (подтверждён)
+    domain: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
+    domain_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    domain_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    domain_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     def refresh_place(self) -> None:
         """Keep ``place_key`` in sync after ``parent_id``/``is_delete`` changes."""
