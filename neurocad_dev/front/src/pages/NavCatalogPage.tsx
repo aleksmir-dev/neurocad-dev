@@ -78,8 +78,8 @@ export function NavCatalogPage() {
   // Строка контекста в статусбаре (VS Code): пространство, права, содержимое.
   useStatusLine(
     isGuest
-      ? `Общее пространство · только просмотр · ${items.length} на уровне`
-      : `${SPACE_LABEL[space]} · ${current ? `папка «${current.name}»` : "верхний уровень"} · ${items.length} внутри`,
+      ? `Общее пространство · Только просмотр · ${items.length} на уровне`
+      : `${SPACE_LABEL[space]} · ${current ? `Папка «${current.name}»` : "Верхний уровень"} · ${items.length} внутри`,
   );
 
   const load = useCallback(async (wanted: NavSpace, folder: number | null) => {
@@ -295,7 +295,7 @@ export function NavCatalogPage() {
                     <span className="nav-name">..</span>
                   </td>
                   <td className="muted">
-                    {current ? (parent ? `в «${parent.name}»` : "каталог") : "верхний уровень"}
+                    {current ? (parent ? `В папке «${parent.name}»` : "Каталог") : "Верхний уровень"}
                   </td>
                   <td colSpan={3} />
                 </tr>
@@ -619,7 +619,7 @@ function MoveSelect({
         onChange={(e) => setTarget(e.target.value)}
         aria-label="Куда переместить"
       >
-        <option value="root">— верхний уровень —</option>
+        <option value="root">— Верхний уровень —</option>
         {(folders ?? []).map((f) => (
           <option key={f.id} value={String(f.id)}>
             {"\u00A0".repeat(f.depth * 3)}
@@ -776,7 +776,7 @@ function TrashPanel({
               <div className="linked-text">
                 <div>{item.name}</div>
                 <div className="faint">
-                  {item.parentName ? `в «${item.parentName}»` : "верхний уровень"}
+                  {item.parentName ? `В папке «${item.parentName}»` : "Верхний уровень"}
                   {item.restorable ? "" : " · сначала восстановите папку, в которой он лежал"}
                 </div>
               </div>

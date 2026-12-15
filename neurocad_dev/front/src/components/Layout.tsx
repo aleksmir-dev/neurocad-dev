@@ -108,46 +108,44 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
             </span>
           ) : null}
 
-          {/* Кнопка «Чат»: открывает/закрывает панель ассистента справа.
-              На мобильном заменяет круглую кнопку (FAB). */}
-          <button
-            type="button"
-            className={`btn btn-sm topbar-chat${chatOpen ? " is-open" : ""}`}
-            onClick={() => toggleChatDock()}
-            aria-pressed={chatOpen}
-            title={chatOpen ? "Свернуть чат" : "Открыть чат"}
-          >
-            Чат
-          </button>
-
-          {user ? (
-            <div className="topbar-user">
-              <NavLink to="/profile" className="topbar-profile" title="Профиль">
-                <Avatar name={user.profile.displayName || user.username} />
-                <div className="username" style={{ lineHeight: 1.25 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500 }}>{user.profile.displayName || user.username}</div>
-                  <div className="faint" style={{ fontSize: 11.5 }}>
-                    {user.role === "admin" ? "администратор" : "пользователь"}
+          <div className="topbar-user">
+            {/* «Чат» — просто текст, в одном блоке с пользователем/Войти. */}
+            <button
+              type="button"
+              className={`topbar-chat${chatOpen ? " is-open" : ""}`}
+              onClick={() => toggleChatDock()}
+              aria-pressed={chatOpen}
+              title={chatOpen ? "Свернуть чат" : "Открыть чат"}
+            >
+              Чат
+            </button>
+            {user ? (
+              <div className="topbar-account">
+                <NavLink to="/profile" className="topbar-profile" title="Профиль">
+                  <Avatar name={user.profile.displayName || user.username} />
+                  <div className="username" style={{ lineHeight: 1.25 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500 }}>{user.profile.displayName || user.username}</div>
+                    <div className="faint" style={{ fontSize: 11.5 }}>
+                      {user.role === "admin" ? "администратор" : "пользователь"}
+                    </div>
                   </div>
-                </div>
-                {user.isVerified ? null : (
-                  <span className="hide-sm">
-                    <Badge kind="warn">не подтверждён</Badge>
-                  </span>
-                )}
-              </NavLink>
-              <button className="btn btn-ghost btn-sm" onClick={doLogout} title="Выйти">
-                <IconLogout size={16} />
-                <span className="hide-sm" style={{ marginLeft: 6 }}>Выйти</span>
-              </button>
-            </div>
-          ) : (
-            <div className="topbar-user">
+                  {user.isVerified ? null : (
+                    <span className="hide-sm">
+                      <Badge kind="warn">не подтверждён</Badge>
+                    </span>
+                  )}
+                </NavLink>
+                <button className="btn btn-ghost btn-sm" onClick={doLogout} title="Выйти">
+                  <IconLogout size={16} />
+                  <span className="hide-sm" style={{ marginLeft: 6 }}>Выйти</span>
+                </button>
+              </div>
+            ) : (
               <NavLink to="/login" className="btn btn-primary btn-sm" title="Войти">
                 Войти
               </NavLink>
-            </div>
-          )}
+            )}
+          </div>
         </header>
 
         <div className="shell-body">

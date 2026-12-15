@@ -51,12 +51,16 @@ export const Welcome = () => {
     <div className={styles.container}>
       {isMobile && !chromeHidden() ? <MobileHeader /> : null}
       <div className={styles.welcome}>
-        <div className={styles.greeting}>
-          {custom || t('welcomeMessageChat250808')}
+        <div className={styles.hero}>
+          <div className={styles.greeting}>
+            {custom || t('welcomeMessageChat250808')}
+          </div>
+          {hint ? <div className={styles.hint}>{hint}</div> : null}
         </div>
-        {hint ? <div className={styles.hint}>{hint}</div> : null}
-        <ChatInput sessionId={null} />
-        {isMobile ? <div className={styles.caveat}>{t('contentCaveat')}</div> : null}
+        <div className={styles.inputDock}>
+          <ChatInput sessionId={null} />
+          {isMobile ? <div className={styles.caveat}>{t('contentCaveat')}</div> : null}
+        </div>
       </div>
     </div>
   )
