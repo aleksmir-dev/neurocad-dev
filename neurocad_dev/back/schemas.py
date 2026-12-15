@@ -230,6 +230,10 @@ class NavNodeOut(BaseModel):
     icon: str | None = None
     sort_order: int
     is_shared: bool
+    #: домен ветки (п.13): домен 2/3 уровня открывает ветку как сайт
+    domain: str | None = None
+    domain_status: str | None = None
+    domain_checked_at: str | None = None
     #: системный узел (папка «Пользователи», папка пользователя) — не удаляется
     is_system: bool = False
     system_key: str | None = None
@@ -248,6 +252,9 @@ class NavTreeOut(BaseModel):
     spaces: list[str]
     is_guest: bool
     items: list[NavNodeOut]
+    #: домен ветки, если каталог открыт по Host (п.13)
+    domain: str | None = None
+    root_id: int | None = None
 
 
 class NavCreateIn(BaseModel):

@@ -108,6 +108,9 @@ def serialise(node: NavNode, *, access: Access | None = None, children: list[Nav
         "icon": node.icon,
         "sort_order": node.sort_order,
         "is_shared": node.is_shared,
+        "domain": node.domain,
+        "domain_status": node.domain_status,
+        "domain_checked_at": node.domain_checked_at.isoformat() if node.domain_checked_at else None,
         "is_system": bool(getattr(node, "is_system", False)),
         "system_key": getattr(node, "system_key", None),
         "shared_root_id": node.shared_root_id,
@@ -344,6 +347,19 @@ class NavService:
         chain.reverse()
         return chain
 
+    async def _public_site_root(self, row: NavNode) -> bool:
+        """Узел лежит в ветке с подтверждённым доменом (ветка = сайт, п.13)."""
+        cursor: NavNode | None = row
+        seen: set[int] = set()
+        while cursor is not None and cursor.id not in seen:
+            seen.add(cursor.id)
+            if cursor.domain and cursor.domain_status == "verified":
+                return True
+            if cursor.parent_id is None:
+                break
+            cursor = await self.session.get(NavNode, cursor.parent_id)
+        return False
+
     async def _role_on_card(self, row: NavNode, role: str) -> tuple[bool, bool] | None:
         """Права роли на карточку (и её предков): ``(can_read, can_write)`` или None.
 
@@ -383,8 +399,17 @@ class NavService:
         * общая ветка — читается, если роль может читать модуль;
         * карточка, открытая по роли (``nc_nav_roles``, наследуется вниз) —
           читается этой ролью; запись — если выданы ``can_write``;
+        * ветка с подтверждённым доменом (п.13, «ветка = сайт») — читается
+          всем (сайт публичный), даже гостем; запись — только по обычным
+          правилам (владелец);
         * иначе — нет доступа.
         """
+        if await self._public_site_root(row):
+            is_owner = viewer.user_id is not None and row.user_id == viewer.user_id
+            writable = is_owner and await self.roles.can_access(viewer.role, row.module, write=True)
+            return Access(can_read=True, can_write=bool(writable), is_owner=is_owner,
+                          is_superadmin=viewer.is_superadmin)
+
         if viewer.is_superadmin:
             return Access(can_read=True, can_write=True, is_owner=True, is_superadmin=True)
 

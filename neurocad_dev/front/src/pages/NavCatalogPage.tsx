@@ -16,7 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { api, isCard, isFolder } from "@/lib/api";
-import type { NavCardType, NavFolder, NavNode, NavSpace, TrashItem } from "@/lib/api";
+import type { NavCardType, NavDomainInfo, NavFolder, NavNode, NavSpace, TrashItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   Alert,
@@ -67,6 +67,8 @@ export function NavCatalogPage() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [bin, setBin] = useState<TrashItem[] | null>(null);
+  // домен ветки (п.13): какой узел редактируем
+  const [domainFor, setDomainFor] = useState<NavNode | null>(null);
 
   const current = trail.length ? trail[trail.length - 1] : null;
   const parent = trail.length > 1 ? trail[trail.length - 2] : null;
@@ -318,6 +320,7 @@ export function NavCatalogPage() {
                     onOpen={() => openCard(node)}
                     onDelete={() => void remove(node)}
                     onMove={(parentId) => void move(node, parentId)}
+                    onDomain={() => setDomainFor(node)}
                     onShare={
                       isAdmin === true && !node.parentId
                         ? async (shared) => {
@@ -338,6 +341,130 @@ export function NavCatalogPage() {
           </div>
         )}
       </div>
+      {domainFor ? (
+        <DomainDialog
+          node={domainFor}
+          onClose={() => setDomainFor(null)}
+          onSaved={() => void load(space, folderId)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- domain */
+
+
+function DomainDialog({
+  node,
+  onClose,
+  onSaved,
+}: {
+  node: NavNode;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [value, setValue] = useState(node.domain ?? "");
+  const [info, setInfo] = useState<NavDomainInfo | null>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  const run = async (name: string, fn: () => Promise<unknown>) => {
+    setBusy(name);
+    setError("");
+    try {
+      const result = (await fn()) as NavDomainInfo;
+      if (result && typeof result === "object") setInfo(result);
+      onSaved();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const dns = info?.dns ?? info?.expected ?? (info?.domain ? undefined : undefined);
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="card card-pad modal-card" onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>Домен ветки «{node.name}»</h3>
+        <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+          Домен 2-го/3-го уровня открывает эту ветку как отдельный сайт (через Caddy).
+          Владение подтверждается TXT-записью.
+        </p>
+        <Field label="Домен">
+          <input
+            className="input"
+            placeholder="sales.example.ru"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </Field>
+        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!value.trim() || busy !== ""}
+            onClick={() => void run("set", () => api.navDomainSet(node.id, value.trim()))}
+          >
+            {busy === "set" ? "Сохраняю…" : "Привязать"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!node.domain || busy !== ""}
+            onClick={() => void run("check", () => api.navDomainCheck(node.id))}
+          >
+            {busy === "check" ? "Проверяю…" : "Проверить DNS"}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!node.domain || busy !== ""}
+            onClick={() => void run("caddy", () => api.navDomainCaddy(node.id))}
+          >
+            Обновить Caddy
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!node.domain || busy !== ""}
+            onClick={() => void run("clear", () => api.navDomainClear(node.id))}
+          >
+            Отвязать
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            Закрыть
+          </Button>
+        </div>
+        {error ? (
+          <div style={{ marginTop: 10 }}>
+            <Alert kind="error">{error}</Alert>
+          </div>
+        ) : null}
+        {dns ? (
+          <div style={{ marginTop: 12, fontSize: 13 }}>
+            <div>
+              Заведите TXT-запись: <code>{dns.name}</code> = <code>{dns.value}</code>
+            </div>
+          </div>
+        ) : null}
+        {info?.status ? (
+          <div style={{ marginTop: 8 }}>
+            Статус: <Badge kind={info.status === "verified" ? "ok" : "warn"}>{info.status}</Badge>
+          </div>
+        ) : null}
+        {info?.found?.length ? (
+          <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+            Найдено TXT: {info.found.join(", ")}
+          </div>
+        ) : null}
+        {info?.caddy ? (
+          <pre style={{ fontSize: 11, whiteSpace: "pre-wrap", marginTop: 8 }}>
+            {JSON.stringify(info.caddy, null, 2)}
+          </pre>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -351,6 +478,7 @@ function NavRow({
   onDelete,
   onMove,
   onShare,
+  onDomain,
 }: {
   node: NavNode;
   onInto: () => void;
@@ -358,6 +486,7 @@ function NavRow({
   onDelete: () => void;
   onMove: (parentId: number | null) => void;
   onShare: ((shared: boolean) => void) | null;
+  onDomain?: (() => void) | null;
 }) {
   const folder = isFolder(node.cardType);
   const kids = node.children?.length ?? 0;
@@ -373,6 +502,13 @@ function NavRow({
         {node.isShared ? (
           <span style={{ marginLeft: 8 }}>
             <Badge kind="accent">общая</Badge>
+          </span>
+        ) : null}
+        {node.domain ? (
+          <span style={{ marginLeft: 8 }} title={node.domainStatus ?? ""}>
+            <Badge kind={node.domainStatus === "verified" ? "ok" : "warn"}>
+              {node.domain}
+            </Badge>
           </span>
         ) : null}
       </td>
@@ -417,6 +553,11 @@ function NavRow({
             Запустить
           </Button>
         )}
+        {onDomain && node.canEdit ? (
+          <Button size="sm" variant="ghost" onClick={onDomain} title="Домен ветки">
+            Домен
+          </Button>
+        ) : null}
         {node.canEdit ? (
           <Button
             size="sm"

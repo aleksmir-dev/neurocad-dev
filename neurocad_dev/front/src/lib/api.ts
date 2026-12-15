@@ -130,6 +130,10 @@ export interface NavNode {
   icon: string | null;
   sortOrder: number;
   isShared: boolean;
+  /** домен ветки (п.13): домен 2/3 уровня открывает ветку как сайт */
+  domain: string | null;
+  domainStatus: string | null;
+  domainCheckedAt?: string | null;
   sharedRootId: number | null;
   config: Record<string, unknown>;
   canEdit: boolean;
@@ -151,6 +155,20 @@ export interface NavTree {
   spaces: NavSpace[];
   isGuest: boolean;
   items: NavNode[];
+  /** домен ветки, если каталог открыт по Host (п.13) */
+  domain?: string | null;
+  rootId?: number | null;
+}
+
+export interface NavDomainInfo {
+  navId?: number;
+  domain: string | null;
+  status: string | null;
+  dns?: { type: string; name: string; value: string };
+  checkedAt?: string | null;
+  expected?: { type: string; name: string; value: string };
+  found?: string[];
+  caddy?: Record<string, unknown>;
 }
 
 export interface ModuleInfo {
@@ -417,6 +435,15 @@ export const api = {
   navRestore: (id: number) => post<NavNode>(`/nav/${id}/restore`),
   navShare: (id: number, shared: boolean) => post<NavNode>(`/nav/${id}/share`, { shared }),
   navTrash: (limit = 50) => get<{ items: TrashItem[] }>("/nav/trash", { limit }),
+  // ---- домены веток (п.13) ---------------------------------------------
+  navDomainSet: (id: number, domain: string) =>
+    put<NavDomainInfo>(`/nav/${id}/domain`, { domain }),
+  navDomainClear: (id: number) =>
+    del<{ ok: boolean; caddy?: Record<string, unknown> }>(`/nav/${id}/domain`),
+  navDomainCheck: (id: number) => post<NavDomainInfo>(`/nav/${id}/domain/check`),
+  navDomainCaddy: (id: number) => post<Record<string, unknown>>(`/nav/${id}/domain/caddy`),
+  navDomains: () => get<NavDomainInfo[]>("/nav/domains"),
+  navDomainsStatus: () => get<Record<string, unknown>>("/nav/domains/status"),
 
   // ---- module catalogue and roles (superadmin) -------------------------
   coreModules: () => get<ModuleInfo[]>("/core/modules"),

@@ -29,13 +29,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.auth.models import User
 from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.models import NavModule
+from neurocad_dev.back.nav import domains as domain_svc
 from neurocad_dev.back.nav.roles import RoleService
 from neurocad_dev.back.nav.service import NavService, Viewer
 from neurocad_dev.back.schemas import (
@@ -71,10 +72,24 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     @router.get("/nav/tree", response_model=NavTreeOut)
     async def tree(
+        request: Request,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
         space: str = Query("personal"),
         svc: NavService = Depends(nav),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
     ) -> dict[str, Any]:
+        """Каталог; если запрос пришёл на домен ветки — корнем становится она."""
+        branch = await domain_svc.resolve_branch(session, domain_svc.host_of(request))
+        if branch is not None:
+            items = [await svc.node(branch.id, who)]
+            return {
+                "space": "shared",
+                "spaces": list(who.spaces),
+                "is_guest": not who.is_authenticated,
+                "items": items,
+                "domain": branch.domain,
+                "root_id": branch.id,
+            }
         items = await svc.tree(who, space)
         return {
             "space": space if space in who.spaces else who.spaces[0],
@@ -118,6 +133,111 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> list[dict[str, Any]]:
         """Folders of the viewer's tree for the "move to…" select."""
         return await svc.folders(who, exclude)
+
+    # ---- домены веток (п.13): домен 2/3 уровня → ветка-сайт -----------
+
+    @router.get("/nav/domains")
+    async def domains_list(
+        admin: User = Depends(manager.current_admin()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> list[dict[str, Any]]:
+        """Все ветки с доменом (суперадмин): статус, что ждём от DNS."""
+        rows = (
+            await session.execute(select(domain_svc.NavNode).where(domain_svc.NavNode.domain.is_not(None)))
+        ).scalars().all()
+        out: list[dict[str, Any]] = []
+        for node in rows:
+            info = domain_svc.domain_info(node)
+            info["nav_id"] = node.id
+            info["name"] = node.name
+            out.append(info)
+        return out
+
+    @router.get("/nav/domains/status")
+    async def domains_status(
+        admin: User = Depends(manager.current_admin()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Доступность Caddy и текущие настройки доменов (суперадмин)."""
+        return await domain_svc.caddy_status(session, manager)
+
+    @router.get("/nav/{nav_id}/domain")
+    async def domain_get(
+        nav_id: int,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        node = await session.get(domain_svc.NavNode, nav_id)
+        if node is None or node.is_delete:
+            raise domain_svc.NotFound("Ветка не найдена")
+        return domain_svc.domain_info(node)
+
+    @router.put("/nav/{nav_id}/domain")
+    async def domain_set(
+        nav_id: int,
+        payload: dict[str, Any],
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Привязать домен к ветке; в ответе — TXT-запись для подтверждения."""
+        node = await session.get(domain_svc.NavNode, nav_id)
+        if node is None or node.is_delete:
+            raise domain_svc.NotFound("Ветка не найдена")
+        if not who.is_superadmin and node.user_id != who.user_id:
+            raise domain_svc.ForbiddenAction("Домен привязывает владелец ветки", code="not_owner")
+        await domain_svc.set_domain(session, node, str(payload.get("domain") or ""))
+        result = domain_svc.domain_info(node)
+        result["nav_id"] = node.id
+        return result
+
+    @router.delete("/nav/{nav_id}/domain")
+    async def domain_clear(
+        nav_id: int,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        node = await session.get(domain_svc.NavNode, nav_id)
+        if node is None or node.is_delete:
+            raise domain_svc.NotFound("Ветка не найдена")
+        if not who.is_superadmin and node.user_id != who.user_id:
+            raise domain_svc.ForbiddenAction("Домен отвязывает владелец ветки", code="not_owner")
+        removed = await domain_svc.caddy_remove(session, manager, node) if node.domain else None
+        await domain_svc.clear_domain(session, node)
+        return {"ok": True, "caddy": removed}
+
+    @router.post("/nav/{nav_id}/domain/check")
+    async def domain_check(
+        nav_id: int,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Проверить TXT-запись; при совпадении — verified и маршрут Caddy."""
+        node = await session.get(domain_svc.NavNode, nav_id)
+        if node is None or node.is_delete:
+            raise domain_svc.NotFound("Ветка не найдена")
+        if not who.is_superadmin and node.user_id != who.user_id:
+            raise domain_svc.ForbiddenAction("Проверка домена — владельцем ветки или суперадмином", code="not_owner")
+        result = await domain_svc.check_domain(session, node)
+        result["nav_id"] = node.id
+        if result["status"] == "verified":
+            result["caddy"] = await domain_svc.caddy_apply(session, manager, node)
+        return result
+
+    @router.post("/nav/{nav_id}/domain/caddy")
+    async def domain_caddy(
+        nav_id: int,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Повторно применить маршрут Caddy для подтверждённого домена."""
+        node = await session.get(domain_svc.NavNode, nav_id)
+        if node is None or node.is_delete:
+            raise domain_svc.NotFound("Ветка не найдена")
+        if not who.is_superadmin and node.user_id != who.user_id:
+            raise domain_svc.ForbiddenAction("Только владелец ветки или суперадмин", code="not_owner")
+        if node.domain_status != "verified":
+            raise domain_svc.ValidationFailed("Сначала подтвердите домен TXT-записью", code="domain_not_verified")
+        return await domain_svc.caddy_apply(session, manager, node)
 
     @router.get("/nav/{nav_id}")
     async def get_node(
