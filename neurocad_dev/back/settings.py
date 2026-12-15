@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-__all__ = ["AuthSettings", "SmtpSettings", "normalise_captcha"]
+__all__ = ["AuthSettings", "LlmSettings", "SmtpSettings", "normalise_captcha"]
 
 
 def normalise_captcha(value: str) -> str:
@@ -47,6 +47,24 @@ class SmtpSettings:
     @property
     def sender(self) -> str:
         return f'"{self.from_name}" <{self.from_email}>' if self.from_name else self.from_email
+
+
+@dataclass(slots=True)
+class LlmSettings:
+    """Upstream LLM the platform and its modules proxy to (``llm.*`` settings)."""
+
+    api_key: str = ""
+    model: str = "deepseek-chat"
+    base_url: str = "https://api.deepseek.com"
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.api_key)
+
+    @property
+    def anthropic_base(self) -> str:
+        """Where an Anthropic-compatible ``/anthropic/v1/...`` path lives."""
+        return f"{self.base_url.rstrip('/')}/anthropic"
 
 
 class AuthSettings(BaseSettings):
@@ -113,10 +131,23 @@ class AuthSettings(BaseSettings):
     smtp_tls: bool = Field(default=True, validation_alias="SMTP_TLS")
     smtp_timeout: float = Field(default=15.0, validation_alias="SMTP_TIMEOUT")
 
+    # --- llm (chat and anything else proxied to the model) -------------
+    deepseek_api_key: str = Field(default="", validation_alias="DEEPSEEK_API_KEY")
+    deepseek_model: str = Field(default="deepseek-chat", validation_alias="DEEPSEEK_MODEL")
+    deepseek_base_url: str = Field(default="https://api.deepseek.com", validation_alias="DEEPSEEK_BASE_URL")
+
     @field_validator("captcha")
     @classmethod
     def _captcha(cls, value: str) -> str:
         return normalise_captcha(value)
+
+    @property
+    def llm(self) -> LlmSettings:
+        return LlmSettings(
+            api_key=self.deepseek_api_key,
+            model=self.deepseek_model,
+            base_url=self.deepseek_base_url,
+        )
 
     @property
     def smtp(self) -> SmtpSettings:

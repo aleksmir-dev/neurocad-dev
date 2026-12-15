@@ -106,7 +106,18 @@ export interface SettingsPayload {
 }
 
 export type NavSpace = "personal" | "shared";
-export type NavCardType = "module" | "link";
+/** ``card`` opens a module page; ``folder`` is stepped into and holds cards. */
+export type NavCardType = "card" | "folder";
+/**
+ * What the server may still return before ``neurocad-dev migrate`` rewrote the
+ * legacy values (``module`` → ``card``, ``link`` → ``folder``).
+ */
+export function isFolder(type: NavCardType | string | null | undefined): boolean {
+  return type === "folder" || type === "link";
+}
+export function isCard(type: NavCardType | string | null | undefined): boolean {
+  return type === "card" || type === "module";
+}
 
 export interface NavNode {
   id: number;
@@ -124,6 +135,15 @@ export interface NavNode {
   canEdit: boolean;
   isOwner: boolean;
   children?: NavNode[];
+  /** breadcrumbs from the root to this node, oldest first */
+  path?: { id: number; name: string }[];
+}
+
+/** One entry of the "move to…" select. */
+export interface NavFolder {
+  id: number;
+  name: string;
+  depth: number;
 }
 
 export interface NavTree {
@@ -386,7 +406,13 @@ export const api = {
     config: Record<string, unknown>;
     sortOrder: number;
     parentId: number | null;
+    cardType: NavCardType;
   }>) => patch<NavNode>(`/nav/${id}`, body),
+  /** Folders for the "move to…" select; ``exclude`` drops a node with its subtree. */
+  navFolders: (exclude?: number) => get<NavFolder[]>("/nav/folders", { exclude }),
+  /** Put a card or folder into another folder (``null`` — the top level). */
+  navMove: (id: number, parentId: number | null) =>
+    put<NavNode>(`/nav/${id}/move`, { parentId }),
   navDelete: (id: number) => del<{ ok: boolean }>(`/nav/${id}`),
   navRestore: (id: number) => post<NavNode>(`/nav/${id}/restore`),
   navShare: (id: number, shared: boolean) => post<NavNode>(`/nav/${id}/share`, { shared }),

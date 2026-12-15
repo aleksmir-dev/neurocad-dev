@@ -19,7 +19,7 @@ Included out of the box:
 * ``/core/*``     module catalogue and role rights (superadmin)
 * ``/profile``    the signed-in user's data
 * ``/admin/*``    users, statistics and settings (admin role)
-* ``/``           React SPA from ``neurocad_dev/front/dist``
+* ``/``           React SPA from the project's build (``create_app(frontend=...)``)
 * first start     tables are created and the superadmin from ``SUPERADMIN_*``
                   is provisioned
 """
@@ -61,6 +61,7 @@ def create_app(
     debug: bool | None = None,
     lifespan: Any = None,
     external_urls: Mapping[str, str] | None = None,
+    starter: bool = False,
     **fastapi_kwargs: Any,
 ) -> App:
     """Build the application.
@@ -86,6 +87,10 @@ def create_app(
         ``.env`` is used — the usual way.
     lifespan:
         Extra lifespan hook; it is chained with the built-in one.
+    starter:
+        Mount the built-in starter (``neurocad_dev.starter``): DeepSeek chat,
+        the module menu for the bundled UI and the adapters the ported forms
+        call. Off by default — a plain scaffold stays a plain scaffold.
     """
     cfg = settings or AuthSettings()
     manager = AuthManager(cfg, migrate=migrate)
@@ -136,6 +141,14 @@ def create_app(
     app.include_router(build_profile_router(manager))
     app.include_router(build_admin_router(manager))
 
+    if starter:
+        # Imported here, not at module import: a project without the starter
+        # must not even map its tables.
+        from neurocad_dev.starter import build_starter_router
+        from neurocad_dev.starter.models import ChatSession  # noqa: F401  (registers nc_chats)
+
+        app.include_router(build_starter_router(manager))
+
     @app.get("/health/databases", include_in_schema=False)
     async def databases_health(_admin: Any = Depends(manager.current_admin())) -> dict[str, Any]:
         """Reachability of every external database (admins only, no credentials)."""
@@ -147,12 +160,16 @@ def create_app(
 
     if auto_discover:
         from importlib import import_module
-        from pathlib import Path
 
         from neurocad_dev.core.discovery import discover_modules
 
+        from neurocad_dev.back.nav.service import register_module_document
+
         for module in discover_modules(auto_discover):
             app.include_module(module)
+            if module.document is not None:
+                # UI_PATH/ICON/MENU модуля нужны меню — держим документ под рукой
+                register_module_document(module.name, module.document)
         package = import_module(auto_discover)
         manager.module_roots[Path(package.__path__[0])] = auto_discover
         logger.info("modules registered: %s", ", ".join(app.modules))
@@ -163,9 +180,12 @@ def create_app(
         mount_ui_entries(app, manager.ui_entries)
         directory = frontend if isinstance(frontend, str) else None
         if not mount_frontend(app, directory=directory):
+            # Nothing to serve: the library ships no prebuilt UI, so say where a
+            # build would go instead of guessing.
             logger.warning(
-                "Frontend bundle not found — run `npm ci && npm run build` in %s",
-                Path(__file__).resolve().parent.parent / "front",
+                "Frontend bundle not found — build the project UI (e.g. `npm run build` in %s) "
+                "and pass create_app(frontend=\"ui_dist\")",
+                Path(__file__).resolve().parent.parent / "front" / "src",
             )
 
     return app

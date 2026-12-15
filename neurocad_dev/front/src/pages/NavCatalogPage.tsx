@@ -1,15 +1,22 @@
 // neurocad_dev/front/src/pages/NavCatalogPage.tsx
 
+// The navigator works like a file manager: one folder's contents at a time,
+// and you step into folders. Two kinds of entries exist:
+//
+//   • Папка     — a node you step into; it holds other entries and opens nothing;
+//   • Карточка  — a leaf; it opens the interface of its module.
+//
+// ".." is always the first row: it leaves the folder you are in.
 //
 // Personal space = the user's own tree (editable by the owner only).
 // Shared space  = subtrees a superadmin marked as common: visible to everyone
 // whose role may read the module, read-only for any visitor.
 // A guest sees only the shared space and gets no switch at all.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { api } from "@/lib/api";
-import type { NavCardType, NavNode, NavSpace, TrashItem } from "@/lib/api";
+import { api, isCard, isFolder } from "@/lib/api";
+import type { NavCardType, NavFolder, NavNode, NavSpace, TrashItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   Alert,
@@ -22,7 +29,17 @@ import {
   Field,
   useToast,
 } from "@/components/ui";
-import { IconLink, IconPlus, IconRefresh, IconSettings, IconTrash, IconUndo } from "@/components/icons";
+import {
+  IconCard,
+  IconChevron,
+  IconFolder,
+  IconPlus,
+  IconRefresh,
+  IconSettings,
+  IconTrash,
+  IconUndo,
+  IconUp,
+} from "@/components/icons";
 import { SkeletonRows } from "@/components/Skeleton";
 import { errorText } from "@/lib/hooks";
 
@@ -31,9 +48,17 @@ const SPACE_LABEL: Record<NavSpace, string> = {
   shared: "Общее пространство",
 };
 
+interface Crumb {
+  id: number;
+  name: string;
+}
+
 export function NavCatalogPage() {
   const { config, isAdmin } = useAuth();
   const toast = useToast();
+  const navigate = useNavigate();
+  /** folders opened so far, top level first */
+  const [trail, setTrail] = useState<Crumb[]>([]);
   const [space, setSpace] = useState<NavSpace>("personal");
   const [items, setItems] = useState<NavNode[]>([]);
   const [spaces, setSpaces] = useState<NavSpace[]>(["personal", "shared"]);
@@ -43,15 +68,26 @@ export function NavCatalogPage() {
   const [creating, setCreating] = useState(false);
   const [bin, setBin] = useState<TrashItem[] | null>(null);
 
-  const load = useCallback(async (wanted: NavSpace) => {
+  const current = trail.length ? trail[trail.length - 1] : null;
+  const parent = trail.length > 1 ? trail[trail.length - 2] : null;
+  const folderId = current?.id ?? null;
+
+  const load = useCallback(async (wanted: NavSpace, folder: number | null) => {
     setLoading(true);
     setError(null);
     try {
+      if (folder !== null) {
+        const node = await api.navNode(folder);
+        setItems(node.children ?? []);
+        setTrail((node.path ?? [{ id: node.id, name: node.name }]).map((p) => ({ id: p.id, name: p.name })));
+        return;
+      }
       const tree = await api.navTree(wanted);
       setItems(tree.items);
       setSpaces(tree.spaces);
       setIsGuest(tree.isGuest);
       setSpace(tree.space);
+      setTrail([]);
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -60,9 +96,9 @@ export function NavCatalogPage() {
   }, []);
 
   useEffect(() => {
-    void load(space);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the space changes
-  }, [space, load]);
+    void load(space, folderId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only on space / folder
+  }, [space, folderId, load]);
 
   const loadBin = useCallback(async () => {
     try {
@@ -73,11 +109,12 @@ export function NavCatalogPage() {
   }, []);
 
   async function remove(node: NavNode) {
-    if (!window.confirm(`Удалить карточку «${node.name}»? Её можно будет восстановить.`)) return;
+    const what = isFolder(node.cardType) ? "папку со всем содержимым" : "карточку";
+    if (!window.confirm(`Удалить ${what} «${node.name}»? Вернуть можно из корзины.`)) return;
     try {
       await api.navDelete(node.id);
-      toast("Карточка удалена — вернуть можно из корзины", "success");
-      await load(space);
+      toast("Удалено — вернуть можно из корзины", "success");
+      await load(space, folderId);
       if (bin !== null) await loadBin();
     } catch (err) {
       setError(errorText(err));
@@ -88,33 +125,52 @@ export function NavCatalogPage() {
     try {
       await api.navRestore(item.id);
       toast(`«${item.name}» возвращена`, "success");
-      await load(space);
+      await load(space, folderId);
       await loadBin();
     } catch (err) {
       setError(errorText(err));
     }
   }
 
-  const personalEmpty = useMemo(
-    () => !loading && items.length === 0 && space === "personal",
-    [loading, items.length, space],
-  );
+  async function move(node: NavNode, parentId: number | null) {
+    try {
+      await api.navMove(node.id, parentId);
+      toast(`«${node.name}» перемещена`, "success");
+      await load(space, folderId);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
+  function enter(node: NavNode) {
+    setTrail((prev) => [...prev, { id: node.id, name: node.name }]);
+  }
+
+  function goUp() {
+    setTrail((prev) => prev.slice(0, -1));
+  }
+
+  function openCard(node: NavNode) {
+    if (isCard(node.cardType) && node.module) navigate(`/core/${node.module}/${node.id}`);
+  }
 
   return (
     <div className="page">
       <header className="page-head">
         <div>
-          <h1 className="page-title">Каталог</h1>
+          <h1 className="page-title">{current ? current.name : "Каталог"}</h1>
           <p className="muted page-sub">
             {isGuest
               ? "Общее пространство: карточки доступны только для просмотра."
-              : "Карточки открывают интерфейс модуля. Общие карточки доступны только для просмотра."}
+              : current
+                ? `Папка · ${items.length} внутри`
+                : "Папки открываются, карточки запускают модуль."}
           </p>
         </div>
         <div className="page-head-actions">
           {space === "personal" ? (
             <Button variant="primary" onClick={() => setCreating((v) => !v)}>
-              <IconPlus size={15} /> Карточка
+              <IconPlus size={15} /> {creating ? "Скрыть" : "Добавить"}
             </Button>
           ) : null}
           {!isGuest ? (
@@ -137,7 +193,7 @@ export function NavCatalogPage() {
             variant="ghost"
             size="sm"
             className="btn-icon"
-            onClick={() => void load(space)}
+            onClick={() => void load(space, folderId)}
             title="Обновить"
             aria-label="Обновить"
           >
@@ -156,7 +212,10 @@ export function NavCatalogPage() {
               role="tab"
               aria-selected={space === option}
               className={`segmented-item${space === option ? " active" : ""}`}
-              onClick={() => setSpace(option)}
+              onClick={() => {
+                setTrail([]);
+                setSpace(option);
+              }}
             >
               {SPACE_LABEL[option]}
               {option === "shared" ? <Badge kind="accent">общее</Badge> : null}
@@ -164,6 +223,28 @@ export function NavCatalogPage() {
           ))}
         </div>
       ) : null}
+
+      <nav className="crumbs" aria-label="Путь">
+        <button type="button" className="crumb" onClick={() => setTrail([])}>
+          Каталог
+        </button>
+        {trail.map((step, index) => (
+          <span className="crumb-step" key={step.id}>
+            <IconChevron size={12} className="faint" />
+            {index === trail.length - 1 ? (
+              <span className="crumb current">{step.name}</span>
+            ) : (
+              <button
+                type="button"
+                className="crumb"
+                onClick={() => setTrail((prev) => prev.slice(0, index + 1))}
+              >
+                {step.name}
+              </button>
+            )}
+          </span>
+        ))}
+      </nav>
 
       {error ? (
         <div style={{ marginBottom: 14 }}>
@@ -176,189 +257,256 @@ export function NavCatalogPage() {
       ) : null}
 
       {creating && space === "personal" ? (
-        <CreateCard
+        <CreateEntry
           modules={config?.modules ?? []}
+          inFolder={current}
           onCancel={() => setCreating(false)}
           onCreated={async () => {
             setCreating(false);
-            await load(space);
+            await load(space, folderId);
           }}
         />
       ) : null}
 
       <div className={bin !== null ? "nav-trashed" : undefined}>
-      {loading ? (
-        <Card>
-          <CardBody>
-            <SkeletonRows rows={4} columns={3} />
-          </CardBody>
-        </Card>
-      ) : items.length === 0 ? (
-        <Card>
-          <CardBody>
-            <Empty
-              title={
-                personalEmpty
-                  ? "Пока нет своих карточек"
-                  : isGuest
-                    ? "Общих карточек пока нет"
-                    : "В общем пространстве пусто"
-              }
-              description={
-                personalEmpty
-                  ? "Создайте карточку: она откроет интерфейс модуля (или будет просто ссылкой)."
-                  : isAdmin
-                    ? "Отметьте корневую карточку как общую — её увидят все, кому роль разрешает модуль."
-                    : "Суперадмин ещё не открыл общие карточки."
-              }
-            />
-          </CardBody>
-        </Card>
-      ) : (
-        <div className="nav-grid">
-          {items.map((node) => (
-            <NavCard
-              key={node.id}
-              node={node}
-              canShare={isAdmin === true}
-              onDelete={() => void remove(node)}
-              onShare={async (shared) => {
-                try {
-                  await api.navShare(node.id, shared);
-                  toast(shared ? "Ветка стала общей" : "Ветка снова личная", "success");
-                  await load(space);
-                } catch (err) {
-                  setError(errorText(err));
-                }
-              }}
-            />
-          ))}
-        </div>
-      )}
+        {loading ? (
+          <Card>
+            <CardBody>
+              <SkeletonRows rows={4} columns={3} />
+            </CardBody>
+          </Card>
+        ) : (
+          <div className="table-wrap">
+            <table className="table nav-table">
+              <tbody>
+                {/* ".." is always the first row: it leaves the current folder */}
+                <tr className="nav-up" role="button" tabIndex={0} onClick={goUp}>
+                  <td className="nowrap">
+                    <span className="nav-card-icon nav-card-icon--folder">
+                      <IconUp size={16} />
+                    </span>
+                    <span className="nav-name">..</span>
+                  </td>
+                  <td className="muted">
+                    {current ? (parent ? `в «${parent.name}»` : "каталог") : "верхний уровень"}
+                  </td>
+                  <td colSpan={3} />
+                </tr>
+
+                {items.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} style={{ padding: 0, border: 0 }}>
+                      <Empty
+                        title={current ? "Папка пуста" : isGuest ? "Общих карточек пока нет" : "Пока пусто"}
+                        description={
+                          current
+                            ? "Нажмите «Добавить» — новый элемент попадёт именно в эту папку."
+                            : isGuest
+                              ? "Суперадмин ещё не открыл общие карточки."
+                              : "Создайте папку для группировки или карточку, открывающую модуль."
+                        }
+                      />
+                    </td>
+                  </tr>
+                ) : null}
+
+                {items.map((node) => (
+                  <NavRow
+                    key={node.id}
+                    node={node}
+                    onInto={() => enter(node)}
+                    onOpen={() => openCard(node)}
+                    onDelete={() => void remove(node)}
+                    onMove={(parentId) => void move(node, parentId)}
+                    onShare={
+                      isAdmin === true && !node.parentId
+                        ? async (shared) => {
+                            try {
+                              await api.navShare(node.id, shared);
+                              toast(shared ? "Ветка стала общей" : "Ветка снова личная", "success");
+                              await load(space, folderId);
+                            } catch (err) {
+                              setError(errorText(err));
+                            }
+                          }
+                        : null
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function NavCard({
+/* ---------------------------------------------------------------- rows */
+
+function NavRow({
   node,
-  canShare,
+  onInto,
+  onOpen,
   onDelete,
+  onMove,
   onShare,
 }: {
   node: NavNode;
-  canShare: boolean;
+  onInto: () => void;
+  onOpen: () => void;
   onDelete: () => void;
-  onShare: (shared: boolean) => void;
+  onMove: (parentId: number | null) => void;
+  onShare: ((shared: boolean) => void) | null;
 }) {
-  const navigate = useNavigate();
-
-  function open() {
-    if (node.cardType === "module" && node.module) {
-      navigate(`/core/${node.module}/${node.id}`);
-    }
-  }
-
-  const opens = node.cardType === "module" && Boolean(node.module);
+  const folder = isFolder(node.cardType);
+  const kids = node.children?.length ?? 0;
+  const [moving, setMoving] = useState(false);
 
   return (
-    <div
-      className={`nav-card${node.canEdit ? "" : " nav-card--readonly"}${opens ? " nav-card--opens" : ""}`}
-      data-nav-id={node.id}
-      role={opens ? "button" : undefined}
-      tabIndex={opens ? 0 : undefined}
-      onClick={opens ? open : undefined}
-      onKeyDown={
-        opens
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                open();
-              }
-            }
-          : undefined
-      }
-    >
-      <div className="nav-card-head">
+    <tr className={folder ? "nav-row--folder" : "nav-row--card"}>
+      <td className="nowrap" onDoubleClick={folder ? onInto : onOpen}>
         <span className={`nav-card-icon nav-card-icon--${node.cardType}`}>
-          {node.cardType === "module" ? <IconSettings size={16} /> : <IconLink size={16} />}
+          {folder ? <IconFolder size={16} /> : <IconSettings size={16} />}
         </span>
-        <div className="nav-card-title">
-          <div className="nav-card-name">{node.name}</div>
-          <div className="faint nav-card-meta">
-            {node.cardType === "module" ? `модуль ${node.module}` : "ссылка"}
-            {node.isShared ? " · общая ветка" : ""}
-          </div>
-        </div>
-        {!node.canEdit ? <Badge kind="default">просмотр</Badge> : null}
-      </div>
-
-      {node.description ? <p className="nav-card-desc">{node.description}</p> : null}
-
-      {node.children && node.children.length ? (
-        <ul className="nav-children">
-          {node.children.map((kid) => (
-            <li key={kid.id}>
-              <button
-                type="button"
-                className="nav-child"
-                disabled={!(kid.cardType === "module" && kid.module)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (kid.cardType === "module" && kid.module) {
-                    navigate(`/core/${kid.module}/${kid.id}`);
-                  }
-                }}
-              >
-                <IconLink size={13} />
-                <span className="nav-child-name">{kid.name}</span>
-                {kid.cardType === "module" && kid.module ? (
-                  <span className="faint nav-child-meta">{kid.module}</span>
-                ) : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <div className="nav-card-actions" onClick={(e) => e.stopPropagation()}>
-        {node.cardType === "module" ? (
-          node.canEdit ? (
-            <Button size="sm" variant="primary" onClick={open}>
-              Открыть
-            </Button>
-          ) : null
-        ) : (
-          <span className="faint" style={{ fontSize: 12 }}>
-            карточка-ссылка
+        <span className="nav-name">{node.name}</span>
+        {node.isShared ? (
+          <span style={{ marginLeft: 8 }}>
+            <Badge kind="accent">общая</Badge>
           </span>
+        ) : null}
+      </td>
+      <td className="muted">
+        {folder ? (kids ? `${kids} внутри` : "пусто") : `карточка · ${node.module ?? "—"}`}
+        {node.description ? <span className="faint"> · {node.description}</span> : null}
+      </td>
+      <td className="nowrap">
+        {node.canEdit ? (
+          moving ? (
+            <MoveSelect
+              node={node}
+              onCancel={() => setMoving(false)}
+              onMove={(parentId) => {
+                setMoving(false);
+                onMove(parentId);
+              }}
+            />
+          ) : (
+            <Button size="sm" variant="ghost" onClick={() => setMoving(true)}>
+              Переместить
+            </Button>
+          )
+        ) : (
+          <Badge kind="default">просмотр</Badge>
         )}
-        {canShare ? (
+      </td>
+      <td className="nowrap">
+        {onShare ? (
           <Button size="sm" variant="ghost" onClick={() => onShare(!node.isShared)}>
             {node.isShared ? "Сделать личной" : "Сделать общей"}
           </Button>
         ) : null}
+      </td>
+      <td className="actions-cell">
+        {folder ? (
+          <Button size="sm" variant="primary" onClick={onInto}>
+            Открыть
+          </Button>
+        ) : (
+          <Button size="sm" variant="primary" onClick={onOpen} disabled={!node.module}>
+            Запустить
+          </Button>
+        )}
         {node.canEdit ? (
-          <Button size="sm" variant="danger" className="btn-icon" onClick={onDelete} title="Удалить" aria-label="Удалить">
+          <Button
+            size="sm"
+            variant="danger"
+            className="btn-icon"
+            onClick={onDelete}
+            title="Удалить"
+            aria-label="Удалить"
+          >
             <IconTrash size={14} />
           </Button>
         ) : null}
-      </div>
-    </div>
+      </td>
+    </tr>
   );
 }
 
-function CreateCard({
+function MoveSelect({
+  node,
+  onMove,
+  onCancel,
+}: {
+  node: NavNode;
+  onMove: (parentId: number | null) => void;
+  onCancel: () => void;
+}) {
+  const [folders, setFolders] = useState<NavFolder[] | null>(null);
+  const [target, setTarget] = useState<string>(node.parentId ? String(node.parentId) : "root");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .navFolders(node.id)
+      .then((rows) => {
+        if (alive) setFolders(rows);
+      })
+      .catch((err) => {
+        if (alive) setError(errorText(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [node.id]);
+
+  if (error) return <Alert kind="error">{error}</Alert>;
+
+  return (
+    <span className="row">
+      <select
+        className="select"
+        value={target}
+        disabled={folders === null}
+        onChange={(e) => setTarget(e.target.value)}
+        aria-label="Куда переместить"
+      >
+        <option value="root">— верхний уровень —</option>
+        {(folders ?? []).map((f) => (
+          <option key={f.id} value={String(f.id)}>
+            {"\u00A0".repeat(f.depth * 3)}
+            {f.depth ? "└ " : ""}
+            {f.name}
+          </option>
+        ))}
+      </select>
+      <Button size="sm" variant="primary" onClick={() => onMove(target === "root" ? null : Number(target))}>
+        ОК
+      </Button>
+      <Button size="sm" variant="ghost" onClick={onCancel}>
+        Отмена
+      </Button>
+    </span>
+  );
+}
+
+/* --------------------------------------------------------- create form */
+
+function CreateEntry({
   modules,
+  inFolder,
   onCancel,
   onCreated,
 }: {
   modules: { name: string; title: string }[];
+  inFolder: Crumb | null;
   onCancel: () => void;
   onCreated: () => Promise<void>;
 }) {
   const [name, setName] = useState("");
-  const [cardType, setCardType] = useState<NavCardType>("module");
+  const [cardType, setCardType] = useState<NavCardType>("card");
   const [module, setModule] = useState<string>(modules[0]?.name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -371,7 +519,8 @@ function CreateCard({
       await api.navCreate({
         name: name.trim(),
         cardType,
-        module: cardType === "module" ? module : null,
+        module: cardType === "card" ? module : null,
+        parentId: inFolder ? inFolder.id : null,
       });
       await onCreated();
     } catch (err) {
@@ -383,6 +532,14 @@ function CreateCard({
 
   return (
     <Card className="settings-card nav-create">
+      <CardHeader
+        title={inFolder ? `Добавить внутрь «${inFolder.name}»` : "Добавить в каталог"}
+        aside={
+          <Button size="sm" variant="ghost" onClick={onCancel}>
+            Отмена
+          </Button>
+        }
+      />
       <CardBody>
         <form className="form" onSubmit={submit}>
           {error ? <Alert kind="error">{error}</Alert> : null}
@@ -392,7 +549,7 @@ function CreateCard({
               className="input"
               value={name}
               autoFocus
-              placeholder="Например, «Бэкапы»"
+              placeholder={cardType === "folder" ? "Например, «Бэкапы»" : "Например, «Часы Бэкапов»"}
               onChange={(e) => setName(e.target.value)}
               required
             />
@@ -404,11 +561,11 @@ function CreateCard({
               value={cardType}
               onChange={(e) => setCardType(e.target.value as NavCardType)}
             >
-              <option value="module">Модуль</option>
-              <option value="link">Ссылка</option>
+              <option value="card">Карточка — открывает модуль</option>
+              <option value="folder">Папка — группирует карточки</option>
             </select>
           </Field>
-          {cardType === "module" ? (
+          {cardType === "card" ? (
             <Field
               label="Модуль"
               htmlFor="nav-module"
@@ -433,15 +590,14 @@ function CreateCard({
             <Button type="submit" variant="primary" loading={busy} disabled={!name.trim()}>
               Создать
             </Button>
-            <Button type="button" variant="ghost" onClick={onCancel}>
-              Отмена
-            </Button>
           </div>
         </form>
       </CardBody>
     </Card>
   );
 }
+
+/* --------------------------------------------------------------- trash */
 
 function TrashPanel({
   items,
@@ -464,25 +620,21 @@ function TrashPanel({
       />
       <CardBody className="stack-sm">
         {items.length === 0 ? (
-          <Empty title="Корзина пуста" description="Удалённые карточки появятся здесь и их можно вернуть." />
+          <Empty title="Корзина пуста" description="Удалённые папки и карточки появятся здесь — их можно вернуть." />
         ) : (
           items.map((item) => (
             <div className="linked-row" key={item.id}>
-              <span className="nav-card-icon nav-card-icon--link">
-                <IconLink size={14} />
+              <span className={`nav-card-icon nav-card-icon--${item.cardType}`}>
+                {isFolder(item.cardType) ? <IconFolder size={14} /> : <IconCard size={14} />}
               </span>
               <div className="linked-text">
                 <div>{item.name}</div>
                 <div className="faint">
                   {item.parentName ? `в «${item.parentName}»` : "верхний уровень"}
-                  {item.restorable ? "" : " · сначала восстановите родителя"}
+                  {item.restorable ? "" : " · сначала восстановите папку, в которой он лежал"}
                 </div>
               </div>
-              <Button
-                size="sm"
-                disabled={!item.restorable}
-                onClick={() => void onRestore(item)}
-              >
+              <Button size="sm" disabled={!item.restorable} onClick={() => void onRestore(item)}>
                 <IconUndo size={14} /> Вернуть
               </Button>
             </div>

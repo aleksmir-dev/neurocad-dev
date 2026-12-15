@@ -253,6 +253,14 @@ class AdminService:
             if not 6 <= number <= 128:
                 raise ValidationFailed("Длина пароля должна быть от 6 до 128", code="invalid_value")
             values["auth.password_min_length"] = number
+        model = values.get("llm.model")
+        if model is not None and model not in ("deepseek-chat", "deepseek-reasoner"):
+            raise ValidationFailed("Неизвестная модель", code="invalid_value")
+        key = values.get("llm.api_key")
+        if isinstance(key, str):
+            # A key pasted with a stray space fails DeepSeek auth with 401 —
+            # so trim here once instead of debugging the proxy later.
+            values["llm.api_key"] = key.strip()
         await SettingsStore(self.session, self.settings).set_many(values)
         return await self.settings_view()
 

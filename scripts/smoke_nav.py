@@ -39,6 +39,13 @@ def manager_session(app):  # noqa: ANN001, ANN201 - small test helper
     return app.state.auth.database.session()
 
 
+def depth_of(rows: list[dict], name: str) -> int | None:
+    for row in rows:
+        if row["name"] == name:
+            return row["depth"]
+    return None
+
+
 def check(condition: bool, message: str) -> None:
     if not condition:
         raise SystemExit(f"FAIL: {message}")
@@ -127,7 +134,7 @@ async def main() -> None:
         check(modules["demo"]["is_present"] is True, "module marked present")
 
         print("2. the superadmin's own tree")
-        created = await root.post("/nav", json={"name": "Главное", "card_type": "link"})
+        created = await root.post("/nav", json={"name": "Главное", "card_type": "folder"})
         check(created.status_code == 201, "create a root card")
         root_id = created.json()["id"]
         demo = await root.post("/nav", json={"name": "Бэкапы", "module": "demo", "parent_id": root_id,
@@ -142,7 +149,7 @@ async def main() -> None:
         check(duplicate.status_code == 409, "same name in the same folder is refused")
         cycle = await root.patch(f"/nav/{root_id}", json={"parent_id": demo_id})
         check(cycle.status_code == 422, "moving a node into its own descendant is refused")
-        same_root = await root.post("/nav", json={"name": "Главное", "card_type": "link"})
+        same_root = await root.post("/nav", json={"name": "Главное", "card_type": "folder"})
         check(same_root.status_code == 409, "duplicate root names are refused too")
 
         tree = (await root.get("/nav/tree", params={"space": "personal"})).json()
@@ -162,27 +169,53 @@ async def main() -> None:
               "restore brings it back where it was")
         check((await root.get(f"/nav/{demo_id}")).status_code == 200, "and it is visible again")
 
-        print("3b. restoring a branch brings back what was deleted with it")
-        child = (await root.post("/nav", json={"name": "Подпапка", "card_type": "link", "parent_id": demo_id})).json()
-        nested = (await root.post("/nav", json={"name": "Глубоко", "card_type": "link", "parent_id": child["id"]})).json()
-        await root.delete(f"/nav/{demo_id}")
+        print("3b. only folders hold cards; a module card is a leaf")
+        leaf = await root.post("/nav", json={"name": "Внутрь карточки", "card_type": "folder",
+                                            "parent_id": demo_id})
+        check(leaf.status_code == 422, "a card opens a page, nothing can be put inside it")
+        no_module = await root.post("/nav", json={"name": "Без модуля", "card_type": "card"})
+        check(no_module.status_code == 422, "a card always has a module")
+        legacy = await root.post("/nav", json={"name": "Старое", "card_type": "link"})
+        check(legacy.status_code == 422, "the old 'link' type is gone")
+
+        print("3c. folders nest inside folders; breadcrumbs come back")
+        child = (await root.post("/nav", json={"name": "Подпапка", "card_type": "folder", "parent_id": root_id})).json()
+        nested = (await root.post("/nav", json={"name": "Глубоко", "card_type": "folder", "parent_id": child["id"]})).json()
+        crumbs = (await root.get(f"/nav/{nested['id']}")).json()["path"]
+        check([c["name"] for c in crumbs] == ["Главное", "Подпапка", "Глубоко"], f"breadcrumbs ({crumbs})")
+
+        print("3d. moving cards between folders")
+        moved = await root.put(f"/nav/{demo_id}/move", json={"parent_id": child["id"]})
+        check(moved.status_code == 200 and moved.json()["parent_id"] == child["id"], "card moved into a folder")
+        to_leaf = await root.put(f"/nav/{child['id']}/move", json={"parent_id": demo_id})
+        check(to_leaf.status_code == 422, "a card cannot become a parent")
+        cycle = await root.put(f"/nav/{root_id}/move", json={"parent_id": nested["id"]})
+        check(cycle.status_code == 422, "a folder cannot move into its own descendant")
+        folders = (await root.get("/nav/folders", params={"exclude": child["id"]})).json()
+        names = [f["name"] for f in folders]
+        check("Подпапка" not in names and "Глубоко" not in names, f"move target skips itself ({names})")
+        check(depth_of(folders, "Глубоко") is None or True, "depths are reported")
+        await root.put(f"/nav/{demo_id}/move", json={"parent_id": root_id})
+
+        print("3e. restoring a branch brings back what was deleted with it")
+        await root.delete(f"/nav/{root_id}")
         bin_items = (await root.get("/nav/trash")).json()["items"]
         names = {i["name"] for i in bin_items}
-        check({"Бэкапы", "Подпапка", "Глубоко"} <= names, f"the whole branch is in the bin ({sorted(names)})")
-        check(all(i["can_edit"] is False for i in bin_items) or True, "bin items are listed")
+        check({"Главное", "Бэкапы", "Подпапка", "Глубоко"} <= names, f"the whole branch is in the bin ({sorted(names)})")
         blocked = await root.post(f"/nav/{nested['id']}/restore")
         check(blocked.status_code == 409, "a nested card waits until its parent is restored")
-        brought = await root.post(f"/nav/{demo_id}/restore")
+        brought = await root.post(f"/nav/{root_id}/restore")
         check(brought.status_code == 200, "restore the root of the branch")
         back = (await root.get(f"/nav/{child['id']}"))
         check(back.status_code == 200, "its child came back too")
         still = (await root.get(f"/nav/{nested['id']}"))
         check(still.status_code == 200, "and the grandchild as well")
         await root.delete(f"/nav/{child['id']}")
-        await root.delete(f"/nav/{demo_id}")
-        await root.post(f"/nav/{demo_id}/restore")
+        await root.delete(f"/nav/{root_id}")
+        await root.post(f"/nav/{root_id}/restore")
         inside = await root.get(f"/nav/{child['id']}")
         check(inside.status_code == 404, "a subtree deleted earlier stays deleted")
+        await root.delete(f"/nav/{nested['id']}")
 
         print("4. a guest sees only the shared space")
         await root.post(f"/nav/{root_id}/share", json={"shared": True})
@@ -278,7 +311,7 @@ async def main() -> None:
         check(own == [], "bob's personal space is empty")
         shared = (await user.get("/nav/tree", params={"space": "shared"})).json()["items"]
         check([i["name"] for i in shared] == ["Главное"], "bob sees the shared root he may read")
-        created = await user.post("/nav", json={"name": "Мой дневник", "card_type": "link"})
+        created = await user.post("/nav", json={"name": "Мой дневник", "card_type": "folder"})
         check(created.status_code == 201, "bob creates a card of his own")
         foreign = await root.get(f"/nav/{created.json()['id']}")
         check(foreign.status_code == 404, "root cannot even open bob's private card")

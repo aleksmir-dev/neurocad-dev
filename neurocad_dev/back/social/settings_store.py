@@ -107,6 +107,44 @@ BASE_DEFS: tuple[SettingDef, ...] = (
     SettingDef("smtp.from_name", "smtp", "Имя отправителя", STR, "neurocad-dev", env="SMTP_FROM_NAME"),
     SettingDef("smtp.tls", "smtp", "STARTTLS", BOOL, True, env="SMTP_TLS"),
     SettingDef("app.base_url", "smtp", "Адрес сайта для ссылок в письмах", STR, "", env="BASE_URL"),
+    # --- llm (used by the optional starter: chat) ---------------------
+    SettingDef(
+        "llm.api_key",
+        "llm",
+        "DeepSeek API-ключ",
+        STR,
+        "",
+        secret=True,
+        env="DEEPSEEK_API_KEY",
+        hint="общий ключ сервера; пользователи своих ключей не вводят",
+    ),
+    SettingDef(
+        "llm.model",
+        "llm",
+        "Модель",
+        CHOICE,
+        "deepseek-chat",
+        choices=("deepseek-chat", "deepseek-reasoner"),
+        hint="deepseek-chat — быстрая; deepseek-reasoner — рассуждающая",
+        env="deepseek_model",
+    ),
+    SettingDef(
+        "llm.base_url",
+        "llm",
+        "Адрес API модели",
+        STR,
+        "https://api.deepseek.com",
+        env="deepseek_base_url",
+        hint="DeepSeek или совместимый сервер (OpenAI/Anthropic-совместимый)",
+    ),
+    SettingDef(
+        "llm.system_prompt",
+        "llm",
+        "Системная подсказка ассистента",
+        STR,
+        "",
+        hint="контекст, который получает ассистент платформы в каждом чате; пусто — без подсказки",
+    ),
 )
 
 SETTING_DEFS: tuple[SettingDef, ...] = BASE_DEFS + _provider_defs()
@@ -116,6 +154,7 @@ GROUP_TITLES = {
     "auth": "Регистрация и защита",
     "sessions": "Сессии и лимиты",
     "smtp": "Почта",
+    "llm": "ИИ",
     "social.yandex": "Яндекс",
     "social.vk": "VK ID",
     "social.sber": "Сбер ID",

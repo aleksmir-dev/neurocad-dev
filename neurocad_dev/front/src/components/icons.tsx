@@ -161,3 +161,32 @@ export const IconUndo = (p: P) => (
     <path d="M7.5 6.5 4 10l3.5 3.5" />
   </svg>
 );
+
+/** A folder — a node you step into (the navigator's directory). */
+export const IconFolder = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3.5 7.6A1.6 1.6 0 0 1 5.1 6h4l1.8 2h8A1.6 1.6 0 0 1 20.5 9.6v8.8a1.6 1.6 0 0 1-1.6 1.6H5.1a1.6 1.6 0 0 1-1.6-1.6z" />
+  </svg>
+);
+
+/** A card — a leaf that opens a module page. */
+export const IconCard = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="3.5" y="5" width="17" height="14" rx="2.2" />
+    <path d="M3.5 10h17" />
+  </svg>
+);
+
+/** ".." — leave the folder you are in. */
+export const IconUp = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 19V5M5 12l7-7 7 7" />
+  </svg>
+);
+
+/** Breadcrumb separator. */
+export const IconChevron = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M9.5 6l6 6-6 6" />
+  </svg>
+);

@@ -8,9 +8,11 @@ and editing a card needs ownership. Opening a card goes through
 decides what a visitor may do inside.
 
     GET    /nav/tree?space=personal|shared
+    GET    /nav/folders?exclude={id}   folders for the "move to…" select
     POST   /nav
     GET    /nav/{id}
     PATCH  /nav/{id}
+    PUT    /nav/{id}/move          change the parent (root when ``null``)
     DELETE /nav/{id}
     POST   /nav/{id}/restore
     POST   /nav/{id}/share        (superadmin / owner)
@@ -39,6 +41,8 @@ from neurocad_dev.back.nav.service import NavService, Viewer
 from neurocad_dev.back.schemas import (
     ModuleOut,
     NavCreateIn,
+    NavFolderOut,
+    NavMoveIn,
     NavShareIn,
     NavTreeOut,
     NavUpdateIn,
@@ -105,6 +109,15 @@ def build_router(manager: AuthManager) -> APIRouter:
         """Deleted cards of the viewer's own tree — restore or ignore them."""
         return {"items": await svc.trashed(who, limit)}
 
+    @router.get("/nav/folders", response_model=list[NavFolderOut])
+    async def folders(
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        exclude: int | None = Query(None, description="карточку исключить вместе с потомками"),
+        svc: NavService = Depends(nav),  # noqa: B008
+    ) -> list[dict[str, Any]]:
+        """Folders of the viewer's tree for the "move to…" select."""
+        return await svc.folders(who, exclude)
+
     @router.get("/nav/{nav_id}")
     async def get_node(
         nav_id: int,
@@ -121,6 +134,16 @@ def build_router(manager: AuthManager) -> APIRouter:
         svc: NavService = Depends(nav),  # noqa: B008
     ) -> dict[str, Any]:
         return await svc.update(who, nav_id, **payload.model_dump(exclude_unset=True))
+
+    @router.put("/nav/{nav_id}/move")
+    async def move(
+        nav_id: int,
+        payload: NavMoveIn,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        svc: NavService = Depends(nav),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Move a card or a folder to another folder (or to the top level)."""
+        return await svc.update(who, nav_id, parent_id=payload.parent_id)
 
     @router.delete("/nav/{nav_id}", response_model=SimpleOk)
     async def delete(

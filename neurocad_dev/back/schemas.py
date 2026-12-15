@@ -219,7 +219,10 @@ class NavNodeOut(BaseModel):
     user_id: int
     parent_id: int | None = None
     module: str | None = None
-    card_type: Literal["module", "link"]
+    #: ``card`` / ``folder``. The two legacy names are accepted **on read** only:
+    #: a database that has not run ``neurocad-dev migrate`` yet must keep
+    #: rendering (the migration rewrites the stored values), not fail validation.
+    card_type: Literal["card", "folder", "module", "link"]
     name: str
     description: str | None = None
     icon: str | None = None
@@ -230,6 +233,8 @@ class NavNodeOut(BaseModel):
     can_edit: bool = False
     is_owner: bool = False
     children: list[dict[str, Any]] | None = None
+    #: breadcrumbs from the root to this node, oldest first
+    path: list[dict[str, Any]] | None = None
 
 
 class NavTreeOut(BaseModel):
@@ -244,7 +249,7 @@ class NavCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     module: str | None = Field(default=None, max_length=128)
     parent_id: int | None = None
-    card_type: Literal["module", "link"] = "module"
+    card_type: Literal["card", "folder"] = "card"
     description: str | None = Field(default=None, max_length=2000)
     icon: str | None = Field(default=None, max_length=64)
     config: dict[str, Any] | None = None
@@ -258,6 +263,25 @@ class NavUpdateIn(BaseModel):
     config: dict[str, Any] | None = None
     sort_order: int | None = None
     parent_id: int | None = None
+    card_type: Literal["card", "folder"] | None = None
+
+
+class NavMoveIn(BaseModel):
+    """``/nav/{id}/move``: the only field that matters is the new parent.
+
+    ``null`` moves the card to the top level; otherwise it must be a folder
+    the viewer owns. The node itself is untouched apart from its place.
+    """
+
+    parent_id: int | None = None
+
+
+class NavFolderOut(BaseModel):
+    """One entry of the "move to…" select: a folder and how deep it sits."""
+
+    id: int
+    name: str
+    depth: int
 
 
 class NavShareIn(BaseModel):

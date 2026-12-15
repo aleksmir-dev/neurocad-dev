@@ -1423,6 +1423,59 @@ input.switch:focus-visible {
   order: -1;
   margin-bottom: 16px;
 }
+
+/* ---- navigator: breadcrumbs and the folder listing ------------------ */
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 4px 0 14px;
+  font-size: 13px;
+}
+.crumb {
+  border: 0;
+  background: none;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+}
+.crumb:hover {
+  background: var(--bg-subtle);
+}
+.crumb.current {
+  color: var(--text);
+  font-weight: 600;
+  cursor: default;
+}
+.crumb-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+/* ".." and the rows behave like a file list, not like cards */
+.nav-table td {
+  height: 46px;
+}
+.nav-table tr[role="button"] {
+  cursor: pointer;
+}
+.nav-table tr[role="button"]:hover {
+  background: #fbfcfe;
+}
+.nav-table .nav-name {
+  margin-left: 8px;
+  font-weight: 500;
+}
+.nav-card-icon--folder {
+  color: var(--warn);
+}
+.nav-card-icon--card {
+  color: var(--accent);
+}
+
 .btn-trash {
   gap: 6px;
 }

@@ -29,6 +29,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from neurocad_dev.back.auth.models import User
 from neurocad_dev.back.errors import Conflict, ForbiddenAction, NotFound, ValidationFailed
 from neurocad_dev.back.nav.models import (
+    CARD_TYPE_CARD,
+    CARD_TYPE_FOLDER,
+    CARD_TYPES,
     ROLE_ADMIN,
     ROLE_GUEST,
     NavModule,
@@ -44,7 +47,7 @@ logger = logging.getLogger("neurocad_dev.nav")
 
 SPACE_PERSONAL = "personal"
 SPACE_SHARED = "shared"
-_CARD_TYPES = ("module", "link")
+_CARD_TYPES = CARD_TYPES
 
 
 class Viewer:
@@ -69,6 +72,27 @@ class Viewer:
 
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         return f"<Viewer user={self.user_id} role={self.role}>"
+
+
+#: документ модуля по имени — заполняет каталог при синхронизации (см. catalog.py)
+_MODULE_DOCS: dict[str, Any] = {}
+
+
+def register_module_document(name: str, document: Any) -> None:
+    """Запомнить документ модуля: из него берутся ``UI_PATH``/``ICON``/``MENU``."""
+    _MODULE_DOCS[name] = document
+
+
+def _module_meta(name: str) -> dict[str, Any]:
+    """``UI_PATH``/``ICON``/``MENU`` из документа модуля (если он их объявил)."""
+    doc = _MODULE_DOCS.get(name)
+    if doc is None:
+        return {}
+    return {
+        "ui_path": getattr(doc, "UI_PATH", None),
+        "icon": getattr(doc, "ICON", None),
+        "menu": getattr(doc, "MENU", True),
+    }
 
 
 def serialise(node: NavNode, *, access: Access | None = None, children: list[NavNode] | None = None) -> dict[str, Any]:
@@ -157,18 +181,88 @@ class NavService:
             out.append(serialise(kid, access=access))
         return out
 
-    async def available_modules(self, viewer: Viewer) -> list[dict[str, str]]:
-        """Modules this viewer may create a card for (``[{name, title}]``)."""
+    async def available_modules(self, viewer: Viewer) -> list[dict[str, Any]]:
+        """Modules this viewer may use (``[{name, title, ui_path, icon}]``).
+
+        ``ui_path``/``icon`` come from the module document (``UI_PATH``/``ICON``)
+        when the module declares them — that is how a module says "my screen
+        lives at /coder, not at /module/coder".
+        """
         if not viewer.is_authenticated:
             return []
         stmt = select(NavModule).where(NavModule.is_present.is_(True)).order_by(NavModule.name)
         rows = (await self.session.execute(stmt)).scalars().all()
         visible = await self.visible_modules(viewer)
-        return [
-            {"name": row.name, "title": row.title or row.name}
-            for row in rows
-            if viewer.is_superadmin or row.name in visible
-        ]
+        out: list[dict[str, Any]] = []
+        for row in rows:
+            if not (viewer.is_superadmin or row.name in visible):
+                continue
+            item: dict[str, Any] = {"name": row.name, "title": row.title or row.name}
+            meta = _module_meta(row.name)
+            if meta.get("ui_path"):
+                item["ui_path"] = meta["ui_path"]
+            if meta.get("icon"):
+                item["icon"] = meta["icon"]
+            if meta.get("menu") is False:
+                item["menu"] = False
+            out.append(item)
+        return out
+
+    async def folders(self, viewer: Viewer, exclude: int | None = None) -> list[dict[str, Any]]:
+        """Every folder of the viewer's own tree, flattened with a ``depth``.
+
+        Feeds the "move to…" select: the root is not listed (it is offered
+        separately as "верхний уровень"), and ``exclude`` drops the node being
+        moved together with everything below it — otherwise the select would
+        offer a cycle.
+        """
+        if not viewer.is_authenticated:
+            return []
+        rows = list(
+            (
+                await self.session.execute(
+                    select(NavNode).where(
+                        NavNode.user_id == viewer.user_id,
+                        NavNode.is_delete.is_(False),
+                        # "link" is the legacy folder name, rewritten by the 0004
+                        # migration; until a database runs it, both must count
+                        NavNode.card_type.in_((CARD_TYPE_FOLDER, "link")),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        by_id = {row.id: row for row in rows}
+        blocked: set[int] = set()
+        if exclude is not None:
+            blocked = {exclude} | {id_ for id_ in by_id if self._is_below(by_id, id_, exclude)}
+        out: list[dict[str, Any]] = []
+
+        def walk(parent_id: int | None, depth: int, seen: set[int]) -> None:
+            kids = [row for row in rows if row.parent_id == parent_id]
+            kids.sort(key=lambda r: (r.sort_order, r.name.lower(), r.id))
+            for kid in kids:
+                if kid.id in blocked or kid.id in seen:
+                    continue
+                out.append({"id": kid.id, "name": kid.name, "depth": depth})
+                walk(kid.id, depth + 1, seen | {kid.id})
+
+        walk(None, 0, set())
+        return out
+
+    @staticmethod
+    def _is_below(by_id: dict[int, NavNode], node_id: int, ancestor_id: int) -> bool:
+        """Is ``node_id`` inside the subtree of ``ancestor_id``?"""
+        cursor: NavNode | None = by_id.get(node_id)
+        seen: set[int] = set()
+        while cursor is not None and cursor.id not in seen:
+            seen.add(cursor.id)
+            if cursor.parent_id == ancestor_id:
+                return True
+            cursor = by_id.get(cursor.parent_id) if cursor.parent_id else None
+        return False
+
 
     async def node(self, nav_id: int, viewer: Viewer) -> dict[str, Any]:
         """One card with its children — the entry point when a card is clicked."""
@@ -184,7 +278,25 @@ class NavService:
             )
         ).scalars().all()
         children = [serialise(kid, access=await self.access(kid, viewer)) for kid in kids]
-        return serialise(row, access=access, children=children)
+        data = serialise(row, access=access, children=children)
+        data["path"] = await self.path(row)
+        return data
+
+    async def path(self, row: NavNode) -> list[dict[str, Any]]:
+        """Folders from the root down to this node — breadcrumbs for the UI.
+
+        ``[{"id", "name"}, …]``, oldest first, the node itself last. A deleted
+        or missing ancestor simply ends the walk.
+        """
+        chain: list[dict[str, Any]] = [{"id": row.id, "name": row.name}]
+        seen: set[int] = {row.id}
+        cursor = await self.session.get(NavNode, row.parent_id) if row.parent_id else None
+        while cursor is not None and cursor.id not in seen:
+            seen.add(cursor.id)
+            chain.append({"id": cursor.id, "name": cursor.name})
+            cursor = await self.session.get(NavNode, cursor.parent_id) if cursor.parent_id else None
+        chain.reverse()
+        return chain
 
     async def access(self, row: NavNode, viewer: Viewer) -> Access:
         """Read/edit rights on one node.
@@ -244,7 +356,7 @@ class NavService:
         name: str,
         module: str | None = None,
         parent_id: int | None = None,
-        card_type: str = "module",
+        card_type: str = CARD_TYPE_CARD,
         description: str | None = None,
         icon: str | None = None,
         config: dict[str, Any] | None = None,
@@ -257,7 +369,14 @@ class NavService:
         if not name:
             raise ValidationFailed("Укажите название карточки", code="name_required")
         if card_type not in _CARD_TYPES:
-            raise ValidationFailed("Неизвестный тип карточки", code="invalid_card_type")
+            raise ValidationFailed(
+                "Тип карточки: «карточка» или «папка»", code="invalid_card_type"
+            )
+        # a folder groups cards, it does not open a module; a card always opens one
+        if card_type == CARD_TYPE_FOLDER:
+            module = None
+        elif not module:
+            raise ValidationFailed("Для карточки выберите модуль", code="module_required")
 
         if module is not None:
             if not await self.roles.can_access(viewer.role, module):
@@ -268,7 +387,7 @@ class NavService:
 
         parent: NavNode | None = None
         if parent_id is not None:
-            parent = await self._require(parent_id)
+            parent = await self._require_parent(parent_id, viewer)
             if parent.user_id != viewer.user_id:
                 raise ForbiddenAction("Нельзя добавить карточку в чужое дерево", code="not_your_tree")
 
@@ -314,6 +433,8 @@ class NavService:
             node.config = json.dumps(fields["config"], ensure_ascii=False)
         if "sort_order" in fields and fields["sort_order"] is not None:
             node.sort_order = int(fields["sort_order"])
+        if fields.get("card_type") is not None:
+            await self._retype(node, str(fields["card_type"]))
         if "parent_id" in fields:
             await self._move(node, fields["parent_id"], viewer)
 
@@ -473,15 +594,59 @@ class NavService:
             frontier = list(children)
         return out
 
+    async def _require_parent(self, parent_id: int, viewer: Viewer) -> NavNode:
+        """The node a child is put into: it must be a folder in the viewer's tree.
+
+        A *card* opens a module page; it has no inside to step into, so it
+        cannot hold children — that is what folders are for.
+        """
+        parent = await self._require(parent_id)
+        if parent.user_id != viewer.user_id:
+            raise ForbiddenAction("Нельзя добавить карточку в чужое дерево", code="not_your_tree")
+        if parent.card_type not in (CARD_TYPE_FOLDER, "link"):
+            raise ValidationFailed(
+                "Внутрь можно войти только в папку: у карточки нет содержимого",
+                code="not_a_folder",
+            )
+        return parent
+
+    async def _retype(self, node: NavNode, card_type: str) -> None:
+        """Switch folder ⇄ card, keeping the tree consistent.
+
+        A card cannot turn into a folder while it has a module page (that is
+        what makes it a card) and a folder cannot turn into a card while it
+        still holds children — empty it first.
+        """
+        if card_type not in _CARD_TYPES:
+            raise ValidationFailed("Тип карточки: «карточка» или «папка»", code="invalid_card_type")
+        if card_type == node.card_type:
+            return
+        if card_type == CARD_TYPE_FOLDER:
+            node.card_type = CARD_TYPE_FOLDER
+            node.module = None
+            return
+        children = (
+            await self.session.execute(
+                select(NavNode.id).where(NavNode.parent_id == node.id, NavNode.is_delete.is_(False))
+            )
+        ).scalars().all()
+        if children:
+            raise ValidationFailed(
+                f"В папке лежат карточки ({len(children)}) — перенесите или удалите их, "
+                "прежде чем делать страницу из папки",
+                code="folder_not_empty",
+            )
+        if not node.module:
+            raise ValidationFailed("Карточке нужен модуль", code="module_required")
+        node.card_type = CARD_TYPE_CARD
+
     async def _move(self, node: NavNode, parent_id: int | None, viewer: Viewer) -> None:
         if parent_id is None:
             node.parent_id = None
         else:
             if parent_id == node.id:
                 raise ValidationFailed("Карточка не может быть родителем самой себе", code="cycle")
-            parent = await self._require(parent_id)
-            if parent.user_id != viewer.user_id:
-                raise ForbiddenAction("Нельзя перенести в чужое дерево", code="not_your_tree")
+            parent = await self._require_parent(parent_id, viewer)
             # no cycles: the new parent must not sit below the node
             cursor: NavNode | None = parent
             while cursor is not None:
