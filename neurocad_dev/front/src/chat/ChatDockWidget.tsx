@@ -56,6 +56,8 @@ export function ChatDockWidget() {
         // гость (без входа): в панели прячем режимы «мышление/поиск»
         (window as { __neurocadChatGuest__?: boolean }).__neurocadChatGuest__ =
           !data.user || data.user.role === "guest" || data.user.id === 0;
+        // панель справа: без кнопок «свернуть/новый чат» и без заголовка
+        (window as { __neurocadChatChrome__?: boolean }).__neurocadChatChrome__ = false;
         setConfig(data);
         setError("");
       })

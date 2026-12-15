@@ -31,6 +31,9 @@ export const App = () => {
   const locale = useSettings((state) => state.locale)
   // 移动端侧边栏以独立抽屉管理开合状态
   const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
+  // В панели справа (__neurocadChatChrome__ === false) не показываем кнопки
+  // «свернуть/новый чат» и заголовок диалога — код остаётся для полного экрана.
+  const showChrome = (globalThis as { __neurocadChatChrome__?: boolean }).__neurocadChatChrome__ !== false
   const ready = useChatStore((state) => state.ready)
   const initError = useChatStore((state) => state.initError)
   const saveError = useChatStore((state) => Object.values(state.sessionSaveErrors).some(Boolean))
@@ -91,7 +94,7 @@ export const App = () => {
             </div>
           ) : null}
           <div className={styles.content}>
-            {siderCollapsed ? <CollapsedSider /> : null}
+            {siderCollapsed && showChrome ? <CollapsedSider /> : null}
             {!ready || (activeId !== null && !session) ? (
               <div className={styles.loadingView}>
                 {isMobile ? <MobileHeader /> : null}
@@ -123,6 +126,7 @@ export const App = () => {
                 session={session}
                 streaming={streaming}
                 siderCollapsed={siderCollapsed}
+                showHeader={showChrome}
               />
             ) : (
               <Welcome />

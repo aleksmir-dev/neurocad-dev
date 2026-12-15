@@ -14,25 +14,29 @@ export const SessionView = ({
   session,
   streaming,
   siderCollapsed,
+  showHeader = true,
 }: {
   session: Session
   streaming: boolean
   siderCollapsed: boolean
+  showHeader?: boolean
 }) => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const title = session.title || t('untitledChat')
   return (
     <div className={styles.view}>
-      {isMobile ? (
-        <MobileHeader title={title} />
-      ) : (
-        <div className={styles.header}>
-          <div className={clsx(styles.title, siderCollapsed && styles.withCollapsedSider)}>
-            {title}
+      {showHeader ? (
+        isMobile ? (
+          <MobileHeader title={title} />
+        ) : (
+          <div className={styles.header}>
+            <div className={clsx(styles.title, siderCollapsed && styles.withCollapsedSider)}>
+              {title}
+            </div>
           </div>
-        </div>
-      )}
+        )
+      ) : null}
       <MessageList
         session={session}
         streaming={streaming}
