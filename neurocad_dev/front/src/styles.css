@@ -44,7 +44,7 @@ body,
 body {
   margin: 0;
   font-family: var(--font);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
@@ -144,7 +144,7 @@ textarea {
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 15.5px;
 }
 .nav-link:hover {
   background: var(--bg-hover);
@@ -175,7 +175,7 @@ textarea {
 
 .page-title {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.015em;
 }
@@ -203,7 +203,7 @@ textarea {
 }
 .card-title {
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: 16px;
 }
 .card-body {
   padding: 20px;
@@ -235,12 +235,12 @@ textarea {
   gap: 6px;
 }
 .label {
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text-muted);
 }
 .hint {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-faint);
 }
 .input,
@@ -315,7 +315,7 @@ textarea {
 }
 .btn-sm {
   padding: 5px 9px;
-  font-size: 12.5px;
+  font-size: 14px;
   border-radius: 6px;
 }
 .btn-block {
@@ -340,7 +340,7 @@ textarea {
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
   background: var(--bg-subtle);
-  font-size: 13px;
+  font-size: 15px;
 }
 .alert-error {
   background: var(--danger-soft);
@@ -369,7 +369,7 @@ textarea {
   gap: 5px;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 18px;
   border: 1px solid var(--line);
   background: var(--bg-subtle);
@@ -431,14 +431,14 @@ textarea {
 table.table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 15.5px;
   min-width: 640px;
 }
 .table th {
   text-align: left;
   font-weight: 500;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 14px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
   background: var(--bg-subtle);
@@ -492,7 +492,7 @@ table.table {
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .avatar {
@@ -504,7 +504,7 @@ table.table {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 15px;
   border: 1px solid #d9e5fb;
   flex: 0 0 auto;
 }
@@ -557,7 +557,7 @@ table.table {
   border-radius: 6px;
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 15px;
 }
 .tab.active {
   background: #fff;
@@ -601,7 +601,7 @@ table.table {
 .captcha-question {
   font-family: var(--font-mono);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 17px;
   letter-spacing: 0.02em;
 }
 
@@ -620,7 +620,7 @@ table.table {
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-lg);
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: 15px;
   display: flex;
   gap: 8px;
   align-items: flex-start;
@@ -681,7 +681,7 @@ table.table {
     grid-template-columns: 1fr;
   }
   .page-title {
-    font-size: 20px;
+    font-size: 22px;
   }
   .auth-card {
     padding: 22px 18px;
@@ -695,7 +695,7 @@ table.table {
   }
   /* dates stay visible on phones, with a small caption */
   .table tbody tr.user-row td[data-date] {
-    font-size: 12.5px;
+    font-size: 14px;
     grid-column: span 1;
   }
   .table tbody tr.user-row td[data-date]::before {
@@ -753,7 +753,7 @@ table.table {
   }
   .table tbody tr.user-row td[data-label="Роль"]::before {
     content: "Роль:";
-    font-size: 12px;
+    font-size: 13.5px;
     color: var(--text-muted);
   }
   .table tbody tr.user-row td[data-label="Статус"] .status-cell {
@@ -789,7 +789,7 @@ table.table {
   gap: 10px;
   margin: 4px 0 12px;
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: 13.5px;
 }
 .divider::before,
 .divider::after {
@@ -808,7 +808,7 @@ table.table {
   gap: 8px;
   padding: 8px 10px;
   min-height: 38px;
-  font-size: 13px;
+  font-size: 15px;
   overflow: hidden;
 }
 .social-btn .social-title {
@@ -867,7 +867,7 @@ table.table {
 }
 .social-error {
   margin: 10px 0 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--danger);
 }
 
@@ -889,11 +889,11 @@ table.table {
 .linked-text {
   min-width: 0;
   flex: 1;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.35;
 }
 .linked-text .faint {
-  font-size: 12px;
+  font-size: 13.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -915,7 +915,7 @@ table.table {
 .settings-hint {
   margin: 0;
   padding: 10px 16px 0;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--text-muted);
 }
@@ -935,7 +935,7 @@ table.table {
   background: none;
   padding: 0;
   font: inherit;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--accent);
   cursor: pointer;
 }
@@ -951,7 +951,7 @@ table.table {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 15px;
   cursor: pointer;
   padding: 2px 0;
 }
@@ -1081,7 +1081,7 @@ input.switch:focus-visible {
 
 .field-hint.origin {
   color: var(--text-faint);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 /* On phones the primary action sits in a fixed bar so it is always reachable. */
 @media (max-width: 760px) {
@@ -1097,7 +1097,7 @@ input.switch:focus-visible {
   border-radius: 4px;
   background: var(--bg-subtle);
   color: var(--text-faint);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.01em;
   vertical-align: 1px;
@@ -1127,7 +1127,7 @@ input.switch:focus-visible {
   border-radius: 6px;
   background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text-muted);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
@@ -1195,14 +1195,14 @@ input.switch:focus-visible {
   text-overflow: ellipsis;
 }
 .nav-card-meta {
-  font-size: 11.5px;
+  font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .nav-card-desc {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 .nav-card-actions {
@@ -1293,7 +1293,7 @@ input.switch:focus-visible {
   border-radius: 6px;
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -1313,7 +1313,7 @@ input.switch:focus-visible {
   white-space: nowrap;
 }
 .nav-child-meta {
-  font-size: 11px;
+  font-size: 12.5px;
 }
 
 /* ------------------------------------------------------ roles & rights */
@@ -1351,14 +1351,14 @@ input.switch:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 15px;
 }
 .role-item-code {
-  font-size: 11.5px;
+  font-size: 13px;
 }
 .role-code {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 13px;
 }
 .rights-table {
   display: flex;
@@ -1385,17 +1385,17 @@ input.switch:focus-visible {
 .rights-text {
   display: flex;
   flex-direction: column;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.3;
 }
 .rights-text .faint {
-  font-size: 11.5px;
+  font-size: 13px;
 }
 .rights-write {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
   white-space: nowrap;
   cursor: pointer;
@@ -1431,7 +1431,7 @@ input.switch:focus-visible {
   align-items: center;
   gap: 2px;
   margin: 4px 0 14px;
-  font-size: 13px;
+  font-size: 15px;
 }
 .crumb {
   border: 0;
@@ -1486,7 +1486,7 @@ input.switch:focus-visible {
   align-items: center;
   gap: 10px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .divider-label::before,
@@ -1538,7 +1538,7 @@ input.switch:focus-visible {
 .sidebar-link {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 10px; border-radius: var(--radius-sm);
-  color: var(--text-muted); font-size: 13.5px;
+  color: var(--text-muted); font-size: 15.5px;
 }
 .sidebar-link:hover { background: var(--bg-hover); color: var(--text); text-decoration: none; }
 .sidebar-link.active { background: var(--accent-soft); color: var(--accent); }
@@ -1568,7 +1568,7 @@ input.switch:focus-visible {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 12px; border-bottom: 1px solid var(--line); flex: none;
 }
-.chat-dock-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13.5px; }
+.chat-dock-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 15.5px; }
 .chat-dock-close { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-sm); }
 .chat-dock-close:hover { background: var(--bg-hover); color: inherit; }
 .chat-dock-body { flex: 1; min-height: 0; overflow: hidden; position: relative; }
@@ -1581,7 +1581,7 @@ input.switch:focus-visible {
 .app-footer { border-top: 1px solid var(--line); background: var(--bg-elevated); color: var(--text-muted); }
 .footer-inner {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 10px 20px; padding: 12px 20px; font-size: 12.5px; max-width: var(--maxw); margin: 0 auto;
+  gap: 10px 20px; padding: 12px 20px; font-size: 14px; max-width: var(--maxw); margin: 0 auto;
 }
 .footer-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .footer-link { color: var(--text-muted); }
@@ -1589,7 +1589,7 @@ input.switch:focus-visible {
 .footer-contact { white-space: nowrap; }
 
 .legal { max-width: 760px; }
-.legal h1 { font-size: 22px; margin: 0 0 8px; }
+.legal h1 { font-size: 24px; margin: 0 0 8px; }
 .legal p { color: var(--text-muted); }
 
 @media (max-width: 960px) {
