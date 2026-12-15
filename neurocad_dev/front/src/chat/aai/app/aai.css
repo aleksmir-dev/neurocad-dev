@@ -1,0 +1,336 @@
+/* src/app/aai.css — общие стили лендинга, блога и админ-панели.
+   Светлая/тёмная тема через prefers-color-scheme. */
+
+:root {
+  --aai-bg: #f6f7fb;
+  --aai-bg-elev: #ffffff;
+  --aai-bg-soft: #eef1f8;
+  --aai-border: #e3e7ef;
+  --aai-text: #16181d;
+  --aai-text-2: #5f6673;
+  --aai-text-3: #8b929e;
+  --aai-accent: #3b5bdb;
+  --aai-accent-2: #5c7cfa;
+  --aai-accent-soft: #e7ecff;
+  --aai-green: #0f9d58;
+  --aai-green-soft: #e3f6ec;
+  --aai-amber: #d97706;
+  --aai-amber-soft: #fef3e3;
+  --aai-red: #dc2626;
+  --aai-red-soft: #fdecec;
+  --aai-purple: #7c3aed;
+  --aai-purple-soft: #f0eaff;
+  --aai-radius: 14px;
+  --aai-radius-sm: 9px;
+  --aai-shadow: 0 1px 2px rgba(20, 25, 40, 0.04), 0 8px 24px rgba(20, 25, 40, 0.06);
+  --aai-shadow-lg: 0 12px 48px rgba(20, 25, 40, 0.12);
+  --aai-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html[data-aai-theme='dark'],
+body.dark {
+  --aai-bg: #101216;
+  --aai-bg-elev: #181b21;
+  --aai-bg-soft: #1f232b;
+  --aai-border: #2a2f39;
+  --aai-text: #eef0f4;
+  --aai-text-2: #a2a9b6;
+  --aai-text-3: #7a8190;
+  --aai-accent: #7b93ff;
+  --aai-accent-2: #9db0ff;
+  --aai-accent-soft: #1e2742;
+  --aai-green: #4ecf8b;
+  --aai-green-soft: #14261d;
+  --aai-amber: #f2b45c;
+  --aai-amber-soft: #2a2114;
+  --aai-red: #ff8080;
+  --aai-red-soft: #2c1818;
+  --aai-purple: #b28cff;
+  --aai-purple-soft: #221a33;
+  --aai-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.28);
+  --aai-shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.5);
+}
+
+* { box-sizing: border-box; }
+
+.aai-page {
+  min-height: 100vh;
+  background: var(--aai-bg);
+  color: var(--aai-text);
+  font-family: var(--aai-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+.aai-centered-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--aai-bg);
+  padding: 24px;
+}
+
+.aai-message-card {
+  background: var(--aai-bg-elev);
+  border: 1px solid var(--aai-border);
+  border-radius: var(--aai-radius);
+  padding: 40px;
+  max-width: 420px;
+  text-align: center;
+  box-shadow: var(--aai-shadow);
+}
+.aai-message-card h1 { font-size: 22px; margin: 0 0 10px; }
+.aai-message-card p { color: var(--aai-text-2); margin: 0 0 20px; line-height: 1.5; }
+
+.aai-spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--aai-border);
+  border-top-color: var(--aai-accent);
+  animation: aai-spin 0.8s linear infinite;
+}
+@keyframes aai-spin { to { transform: rotate(360deg); } }
+
+/* ——— Кнопки ——— */
+.aai-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--aai-radius-sm);
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.08s, box-shadow 0.15s;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.aai-btn:active { transform: scale(0.98); }
+.aai-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.aai-btn-primary { background: var(--aai-accent); color: #fff; }
+.aai-btn-primary:hover:not(:disabled) { background: var(--aai-accent-2); }
+.aai-btn-ghost { background: transparent; color: var(--aai-text-2); border-color: var(--aai-border); }
+.aai-btn-ghost:hover:not(:disabled) { background: var(--aai-bg-soft); color: var(--aai-text); }
+.aai-btn-soft { background: var(--aai-accent-soft); color: var(--aai-accent); }
+.aai-btn-soft:hover:not(:disabled) { filter: brightness(0.97); }
+.aai-btn-danger { background: var(--aai-red-soft); color: var(--aai-red); }
+.aai-btn-sm { padding: 6px 11px; font-size: 13px; }
+.aai-btn-lg { padding: 13px 26px; font-size: 16px; border-radius: 12px; }
+
+/* ——— Инпуты ——— */
+.aai-input, .aai-select, .aai-textarea {
+  width: 100%;
+  border: 1px solid var(--aai-border);
+  border-radius: var(--aai-radius-sm);
+  padding: 9px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  background: var(--aai-bg-elev);
+  color: var(--aai-text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.aai-input:focus, .aai-select:focus, .aai-textarea:focus {
+  border-color: var(--aai-accent);
+  box-shadow: 0 0 0 3px var(--aai-accent-soft);
+}
+.aai-textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+/* ——— Карточки и бейджи ——— */
+.aai-card {
+  background: var(--aai-bg-elev);
+  border: 1px solid var(--aai-border);
+  border-radius: var(--aai-radius);
+  box-shadow: var(--aai-shadow);
+}
+.aai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  /* статус не должен рваться на две строки («гот / ов») */
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.aai-badge-pro { background: var(--aai-green-soft); color: var(--aai-green); }
+.aai-badge-free { background: var(--aai-bg-soft); color: var(--aai-text-2); }
+.aai-badge-warn { background: var(--aai-amber-soft); color: var(--aai-amber); }
+.aai-badge-danger { background: var(--aai-red-soft); color: var(--aai-red); }
+.aai-badge-accent { background: var(--aai-accent-soft); color: var(--aai-accent); }
+.aai-badge-purple { background: var(--aai-purple-soft); color: var(--aai-purple); }
+
+/* ——— Утилиты ——— */
+.aai-row { display: flex; align-items: center; gap: 10px; }
+.aai-wrap { display: flex; flex-wrap: wrap; gap: 10px; }
+.aai-grow { flex: 1; min-width: 0; }
+.aai-muted { color: var(--aai-text-2); }
+.aai-small { font-size: 12.5px; }
+.aai-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+.aai-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aai-h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.4px; margin: 0; }
+.aai-h2 { font-size: 18px; font-weight: 650; margin: 0; }
+.aai-h3 { font-size: 15px; font-weight: 650; margin: 0; }
+.aai-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--aai-text-3);
+  font-size: 14px;
+}
+
+/* ——— Скелетон ——— */
+.aai-skeleton {
+  background: linear-gradient(90deg, var(--aai-bg-soft) 25%, var(--aai-border) 37%, var(--aai-bg-soft) 63%);
+  background-size: 400% 100%;
+  animation: aai-shimmer 1.3s ease infinite;
+  border-radius: 8px;
+  min-height: 14px;
+}
+@keyframes aai-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+
+/* ——— Скроллбар ——— */
+.aai-mono, .aai-truncate { word-break: break-word; }
+.aai-page ::-webkit-scrollbar { width: 10px; height: 10px; }
+.aai-page ::-webkit-scrollbar-thumb { background: var(--aai-border); border-radius: 6px; border: 2px solid var(--aai-bg); }
+.aai-page ::-webkit-scrollbar-thumb:hover { background: var(--aai-text-3); }
+
+/* ——— Графики ——— */
+.chart-wrap { display: flex; flex-direction: column; gap: 10px; }
+.chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11.5px; color: var(--aai-text-2); }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.chart-legend i.dashed { background: repeating-linear-gradient(90deg, var(--aai-text-3) 0 4px, transparent 4px 7px); }
+
+.barlist { display: flex; flex-direction: column; gap: 10px; }
+.barlist-row { display: grid; grid-template-columns: minmax(70px, 130px) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.barlist-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--aai-text-2); }
+.barlist-track { height: 8px; background: var(--aai-bg-soft); border-radius: 6px; overflow: hidden; }
+.barlist-fill { height: 100%; border-radius: 6px; transition: width 0.4s ease; }
+.barlist-value { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+
+.donut-wrap { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.donut-legend { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 130px; font-size: 13px; }
+.donut-legend-row { display: flex; align-items: center; gap: 8px; }
+.donut-legend-row i { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+
+.funnel { display: flex; flex-direction: column; gap: 10px; }
+.funnel-row { display: grid; grid-template-columns: 130px 1fr 52px; gap: 10px; align-items: center; font-size: 13px; }
+.funnel-label { color: var(--aai-text-2); }
+.funnel-bar-wrap { background: var(--aai-bg-soft); border-radius: 8px; overflow: hidden; }
+.funnel-bar {
+  background: linear-gradient(90deg, var(--aai-accent), var(--aai-purple));
+  color: #fff; font-size: 11.5px; font-weight: 600; padding: 6px 10px;
+  border-radius: 8px; min-width: 34px; transition: width 0.4s ease;
+}
+.funnel-rate { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--aai-text-2); }
+
+@media (max-width: 640px) {
+  .barlist { gap: 12px; }
+  .barlist-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "label value" "track track";
+    gap: 5px 10px;
+  }
+  .barlist-label { grid-area: label; font-size: 12.5px; }
+  .barlist-track { grid-area: track; height: 7px; }
+  .barlist-value { grid-area: value; font-size: 12px; }
+  .funnel-row { grid-template-columns: 90px 1fr 44px; }
+  .funnel-row .funnel-label { font-size: 12px; }
+}
+
+/* ===========================================================================
+   Экран «Агенты». Раскладка по требованию владельца:
+
+     +-------------------- ЛЕВАЯ ЧАСТЬ --------------------+--- ПРАВАЯ ---+
+     |  Заголовок                                         |              |
+     |  Блок «Прогресс к цели»                            |  АГЕНТ ЧАТА  |
+     |  Карточки: Директор | Конструктор                  |  на всю      |
+     |  Блок «План»                                       |  высоту      |
+     |  Задачи (шире)  |  Лента агентов                    |  экрана      |
+     +----------------------------------------------------+--------------+
+
+   Чат НЕ внутри нижней сетки — он отдельная колонка всей страницы.
+   =========================================================================== */
+
+.agents-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+}
+
+.agents-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.agents-side {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Низ левой части: задачи слева, лента справа от них */
+.agents-bottom-grid {
+  display: grid;
+  /* равные колонки: задачи и лента одной ширины */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  /* минимум только для ужатых экранов; в обычном режиме высоту задаёт
+     flex-родитель, иначе блок вылезает за панель */
+  min-height: 240px;
+}
+
+/* Панели занимают ровно свою ячейку сетки, содержимое прокручивается */
+.agents-bottom-grid > .agents-tasks,
+.agents-bottom-grid > .agents-feed {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Телефоны и планшеты: чат уходит под контент */
+@media (max-width: 1100px) {
+  .agents-layout {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .agents-main { overflow: visible; }
+  .agents-side { min-height: 460px; }
+}
+
+@media (max-width: 760px) {
+  .agents-bottom-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Таблица задач в панели «Агенты».
+   Раньше ширины колонок в сумме превышали 100% (36+58%+90+110+44),
+   из-за этого последняя колонка с кнопкой удаления вылезала за панель. */
+.agents-tasks-table {
+  table-layout: fixed;
+  width: 100%;
+}
+.agents-tasks-table th,
+.agents-tasks-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agents-tasks-table td:first-child,
+.agents-tasks-table th:first-child { width: 44px; text-align: right; }
+.agents-tasks-table th:nth-child(2) { width: auto; }
+.agents-tasks-table th:nth-child(3) { width: 92px; }
+.agents-tasks-table th:nth-child(4) { width: 104px; }
+.agents-tasks-table th:nth-child(5) { width: 40px; }

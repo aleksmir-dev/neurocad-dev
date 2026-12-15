@@ -7,9 +7,10 @@
 // виджет через `registerChatWidget` и панель покажет ОДИН чат на всех
 // экранах продукта. На узком экране панель открывается кнопкой (FAB).
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 
-export type ChatWidget = () => React.ReactNode;
+/** Компонент чата (принимает `{}` и рисует чат). */
+export type ChatWidget = ComponentType<Record<string, never>>;
 
 let chatWidget: ChatWidget | null = null;
 const listeners = new Set<() => void>();
@@ -21,11 +22,14 @@ export function registerChatWidget(widget: ChatWidget | null): void {
 }
 
 export function ChatDock() {
-  const [widget, setWidget] = useState<ChatWidget | null>(chatWidget);
+  // ВНИМАНИЕ: не передавать функцию-компонент напрямую в useState —
+  // React примет её за ленивый инициализатор и вызовет (JSX-объект вместо
+  // компонента → error #130). Оборачиваем в { current: ... }.
+  const [widget, setWidget] = useState<{ current: ChatWidget | null }>({ current: chatWidget });
   const [open, setOpen] = useState(() => localStorage.getItem("neurocad:chat-open") !== "0");
 
   useEffect(() => {
-    const notify = () => setWidget(() => chatWidget);
+    const notify = () => setWidget({ current: chatWidget });
     listeners.add(notify);
     notify();
     return () => {
@@ -37,7 +41,8 @@ export function ChatDock() {
     localStorage.setItem("neurocad:chat-open", open ? "1" : "0");
   }, [open]);
 
-  if (!widget) return null;
+  const current = widget.current;
+  if (!current) return null;
 
   if (!open) {
     return (
@@ -49,7 +54,7 @@ export function ChatDock() {
     );
   }
 
-  const Widget = widget;
+  const Widget = current;
   return (
     <aside className="chat-dock" aria-label="Ассистент">
       <header className="chat-dock-head">

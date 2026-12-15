@@ -1,0 +1,77 @@
+// neurocad_dev/front/src/chat/ChatDockWidget.tsx
+//
+// Виджет чата для правой панели (ChatDock): тот же порт assistent-ai.ru,
+// который живёт в «Ассистенте». Панель показывает ОДИН чат на всех экранах.
+//
+// Когда виджет регистрируется (registerChatWidget), Layout рисует его справа;
+// на узком экране панель открывается кнопкой.
+//
+// Ключ модели — на сервере: прокси /chat/anthropic/... подставляет ключ из
+// «Настройки → ИИ»; в браузер ключ не попадает.
+
+import { useEffect, useState } from "react";
+
+import { App as PortedChat } from "../chat/aai/app/App";
+import { useSettings } from "../chat/aai/services/settings.js";
+
+type ChatConfig = {
+  llm: { configured: boolean; model: string; base_url: string };
+  system_prompt: string;
+};
+
+export function ChatDockWidget() {
+  const [config, setConfig] = useState<ChatConfig | null>(null);
+  const [error, setError] = useState("");
+  const setSiderCollapsed = useSettings((s) => s.siderCollapsed);
+
+  // Панель справа — только чат: боковая панель портированного чата
+  // (новые чаты, «Тариф», «Настройки») здесь лишняя.
+  useEffect(() => {
+    if (!setSiderCollapsed) useSettings.setState({ siderCollapsed: true });
+  }, [setSiderCollapsed]);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/chat/config", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((data: ChatConfig) => {
+        if (!alive) return;
+        // подсказка роли: портированный чат читает её из window
+        (window as { __neurocadChatSystemPrompt__?: string }).__neurocadChatSystemPrompt__ =
+          data.system_prompt ?? "";
+        setConfig(data);
+        setError("");
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (error) {
+    return (
+      <div className="chat-dock-note">
+        Не удалось открыть ассистента: {error}
+      </div>
+    );
+  }
+  if (!config) {
+    return <div className="chat-dock-note">Готовим ассистента…</div>;
+  }
+  if (!config.llm.configured) {
+    return (
+      <div className="chat-dock-note">
+        Ключ модели не задан. Администратор вводит его в <b>Настройки → ИИ</b> — это
+        общий ключ, в браузер он не попадает.
+      </div>
+    );
+  }
+  return (
+    <div className="chat-dock-chat">
+      <PortedChat />
+    </div>
+  );
+}

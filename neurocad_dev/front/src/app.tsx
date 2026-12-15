@@ -14,10 +14,16 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 
 import { AppRoutes } from "./AppRoutes";
+import { registerChatWidget } from "./components/ChatDock";
+import { ChatDockWidget } from "./chat/ChatDockWidget";
 import { ToastProvider } from "./components/ui";
 import { AuthProvider } from "./lib/auth";
 import { installModule } from "./lib/modules";
 import "./styles.css";
+
+// Чат — часть оболочки (порт assistent-ai): панель справа на всех экранах.
+// Регистрируем виджет до рендера, чтобы ChatDock отрисовал его сразу.
+registerChatWidget(ChatDockWidget);
 
 /** Publish the registry call for screens and plugin bundles. */
 export function exposeRegistry(): void {

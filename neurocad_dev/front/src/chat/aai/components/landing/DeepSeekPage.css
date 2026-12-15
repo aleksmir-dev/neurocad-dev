@@ -1,0 +1,337 @@
+/* Посадочная страница /tokens — под рекламные запросы о токенах DeepSeek */
+
+.ds {
+  min-height: 100vh;
+  background: #fff;
+  color: #17202e;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.ds-head {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 20px 0;
+}
+
+.ds-logo {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #3b5bdb;
+  text-decoration: none;
+}
+
+.ds-main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+}
+
+.ds-h1 {
+  font-size: 34px;
+  line-height: 1.25;
+  font-weight: 800;
+  margin: 0 0 14px;
+  letter-spacing: -0.5px;
+}
+
+.ds-h1 span {
+  color: #3b5bdb;
+}
+
+.ds-sub {
+  font-size: 17px;
+  line-height: 1.6;
+  color: #4b5563;
+  margin: 0 0 26px;
+  max-width: 620px;
+}
+
+/* цена — главный блок, виден сразу */
+.ds-price {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 26px;
+  border-radius: 16px;
+  background: #f4f7ff;
+  border: 1px solid #dbe4ff;
+  margin-bottom: 22px;
+}
+
+.ds-price-num {
+  font-size: 42px;
+  font-weight: 800;
+  color: #3b5bdb;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ds-price-note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #4b5563;
+}
+
+.ds-cta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.ds-cta-bottom {
+  margin-top: 34px;
+}
+
+.ds-btn {
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 11px;
+  padding: 14px 26px;
+  border: 1px solid transparent;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.ds-btn:active {
+  transform: translateY(1px);
+}
+
+.ds-btn-main {
+  background: #3b5bdb;
+  color: #fff;
+}
+
+.ds-btn-main:hover {
+  background: #3450c4;
+}
+
+.ds-btn-ghost {
+  background: #fff;
+  color: #17202e;
+  border-color: #d6dbe6;
+}
+
+.ds-btn-ghost:hover {
+  border-color: #b8c2d4;
+}
+
+.ds-free {
+  font-size: 14px;
+  color: #6b7280;
+  margin: 0 0 34px;
+}
+
+/* три коротких факта */
+.ds-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 40px;
+}
+
+.ds-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 16px 18px;
+  border-radius: 13px;
+  background: #fafbfe;
+  border: 1px solid #eef1f7;
+}
+
+.ds-fact b {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.ds-fact span {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.ds-why,
+.ds-how {
+  margin-bottom: 36px;
+}
+
+.ds-why h2,
+.ds-how h2 {
+  font-size: 22px;
+  font-weight: 800;
+  margin: 0 0 14px;
+}
+
+.ds-why ul,
+.ds-how ol {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.ds-why li,
+.ds-how li {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #374151;
+  margin-bottom: 12px;
+}
+
+.ds-why li b {
+  color: #17202e;
+}
+
+.ds-note {
+  font-size: 14px;
+  color: #6b7280;
+  margin-top: 14px;
+}
+
+@media (max-width: 620px) {
+  .ds-h1 {
+    font-size: 26px;
+  }
+
+  .ds-price {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 18px 20px;
+  }
+
+  .ds-price-num {
+    font-size: 34px;
+  }
+
+  .ds-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .ds-btn {
+    width: 100%;
+  }
+
+  .ds-cta {
+    flex-direction: column;
+  }
+}
+
+/* Блок подарка на /tokens */
+.ds-gift {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 14px 18px;
+  border-radius: 13px;
+  background: #f4f7ff;
+  border: 1px solid #dbe4ff;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.ds-gift b {
+  font-size: 15px;
+  color: #2a41a8;
+}
+
+.ds-gift span {
+  color: #4b5563;
+}
+
+/* Содержательные блоки */
+.ds-block {
+  margin: 30px 0;
+}
+
+.ds-block h2 {
+  font-size: 21px;
+  font-weight: 800;
+  margin: 0 0 12px;
+}
+
+.ds-block ul,
+.ds-block ol {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.ds-block li {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #374151;
+  margin-bottom: 10px;
+}
+
+.ds-block p {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #374151;
+}
+
+.ds-block a {
+  color: #3b5bdb;
+}
+
+/* Сравнение: что было и что есть */
+.ds-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 24px 0;
+}
+
+.ds-col {
+  padding: 16px 18px;
+  border-radius: 13px;
+}
+
+.ds-col h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.ds-col ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.ds-col li {
+  font-size: 14.5px;
+  line-height: 1.6;
+  margin-bottom: 7px;
+}
+
+.ds-col-bad {
+  background: #fff4f4;
+  border: 1px solid #ffd5d5;
+}
+
+.ds-col-bad h3 {
+  color: #b42318;
+}
+
+.ds-col-bad li {
+  color: #5a3333;
+}
+
+.ds-col-good {
+  background: #f2f8f2;
+  border: 1px solid #d6ecda;
+}
+
+.ds-col-good h3 {
+  color: #2f6b3a;
+}
+
+.ds-col-good li {
+  color: #2f4a35;
+}
+
+@media (max-width: 620px) {
+  .ds-compare {
+    grid-template-columns: 1fr;
+  }
+}

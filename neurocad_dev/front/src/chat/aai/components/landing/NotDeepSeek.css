@@ -1,0 +1,116 @@
+/* Страница «Мы не DeepSeek»: разъяснение для обманутых мошенниками */
+
+.nd {
+  min-height: 100vh;
+  background: #fff;
+  color: #17202e;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.nd-head {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 20px 0;
+}
+
+.nd-logo {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #3b5bdb;
+  text-decoration: none;
+}
+
+.nd-main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 26px 20px 60px;
+}
+
+.nd-main h1 {
+  font-size: 32px;
+  font-weight: 800;
+  margin: 0 0 12px;
+  letter-spacing: -0.5px;
+}
+
+.nd-lead {
+  font-size: 17px;
+  line-height: 1.6;
+  color: #4b5563;
+  margin: 0 0 24px;
+}
+
+.nd-alert {
+  padding: 16px 18px;
+  border-radius: 13px;
+  background: #fff4f4;
+  border: 1px solid #ffd5d5;
+  margin-bottom: 28px;
+}
+
+.nd-alert b {
+  display: block;
+  font-size: 16px;
+  color: #b42318;
+  margin-bottom: 6px;
+}
+
+.nd-alert p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #5a3333;
+}
+
+.nd-main h2 {
+  font-size: 21px;
+  font-weight: 800;
+  margin: 30px 0 12px;
+}
+
+.nd-main ol,
+.nd-main ul {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.nd-main li {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #374151;
+  margin-bottom: 11px;
+}
+
+.nd-main code {
+  font-size: 14px;
+  background: #f3f4f6;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.nd-cta {
+  margin: 30px 0 12px;
+}
+
+.nd-btn {
+  display: inline-block;
+  padding: 13px 24px;
+  border-radius: 11px;
+  background: #3b5bdb;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.nd-note {
+  margin-top: 26px;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+@media (max-width: 620px) {
+  .nd-main h1 {
+    font-size: 25px;
+  }
+}

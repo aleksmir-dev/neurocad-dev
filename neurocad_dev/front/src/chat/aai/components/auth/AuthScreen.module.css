@@ -1,0 +1,348 @@
+/* src/components/auth/AuthScreen.module.css */
+
+.pageWrapper {
+  display: flex;
+  min-height: 100vh;
+  background: #f9f9f9;
+  font-family: system-ui, -apple-system, sans-serif;
+  /* Важно: разрешаем скролл внутри этого блока */
+  overflow-y: auto;
+}
+
+/* Left side (Description) */
+.heroSection {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 60px 80px;
+  background: #ffffff;
+  border-right: 1px solid #e5e5e5;
+}
+
+.heroTitle {
+  font-size: 48px;
+  font-weight: 800;
+  color: #1a1a1a;
+  margin: 0 0 16px 0;
+  letter-spacing: -1px;
+}
+
+.heroSubtitle {
+  font-size: 20px;
+  color: #666;
+  margin: 0 0 48px 0;
+  line-height: 1.5;
+}
+
+.featureList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.featureList li {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.featureIcon {
+  font-size: 24px;
+  background: #f0f4ff;
+  padding: 12px;
+  border-radius: 12px;
+  line-height: 1;
+}
+
+.featureList strong {
+  display: block;
+  font-size: 16px;
+  color: #1a1a1a;
+  margin-bottom: 4px;
+}
+
+.featureList p {
+  margin: 0;
+  font-size: 14px;
+  color: #666;
+  line-height: 1.4;
+}
+
+/* Right side (Form) */
+.formSection {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+}
+
+.card {
+  background: #ffffff;
+  padding: 40px;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+  width: 100%;
+  max-width: 400px;
+  border: 1px solid #e5e5e5;
+}
+
+.tabs {
+  display: flex;
+  background: #f0f0f0;
+  border-radius: 8px;
+  padding: 4px;
+  margin-bottom: 24px;
+}
+
+.tab {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #666;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab.active {
+  background: #ffffff;
+  color: #1a1a1a;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #1a1a1a;
+}
+
+.input:focus {
+  border-color: #4a6ee0;
+}
+
+.captchaRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.captchaQuestion {
+  font-weight: 600;
+  font-size: 16px;
+  color: #4a6ee0;
+  white-space: nowrap;
+}
+
+.checkboxLabel {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: #666;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.checkboxLabel input {
+  margin-top: 2px;
+  cursor: pointer;
+}
+
+.linkBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #4a6ee0;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  font-family: inherit;
+}
+
+.linkBtn:hover {
+  color: #3b5bce;
+}
+
+.submitBtn {
+  background: #4a6ee0;
+  color: white;
+  border: none;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+  margin-top: 8px;
+}
+
+.submitBtn:hover:not(:disabled) {
+  background: #3b5bce;
+}
+
+.submitBtn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.error {
+  background: #fee2e2;
+  color: #b91c1c;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.success {
+  background: #d1fae5;
+  color: #065f46;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.forgotLink {
+  display: block;
+  text-align: center;
+  margin-top: 16px;
+  color: #4a6ee0;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.forgotLink:hover {
+  text-decoration: underline;
+}
+
+/* Mobile devices */
+@media (max-width: 768px) {
+  .pageWrapper {
+    flex-direction: column;
+    height: 100vh;          /* Фиксируем высоту экрана */
+    overflow-y: auto;       /* Включаем скролл */
+    display: block;         /* Отключаем flex, чтобы блоки шли друг за другом */
+  }
+  .heroSection {
+    padding: 40px 20px;
+    border-right: none;
+    border-bottom: 1px solid #e5e5e5;
+  }
+  .heroTitle {
+    font-size: 32px;
+  }
+  .formSection {
+    padding: 20px 20px 60px 20px; /* Добавили отступ снизу */
+    display: block;
+  }
+  .card {
+    padding: 24px;
+  }
+}
+/* ——— Доработка: иконки, ссылки, подвал ——— */
+.featureIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  color: #4a6ee0;
+  flex-shrink: 0;
+}
+
+.backHome {
+  display: inline-flex;
+  width: fit-content;
+  align-self: flex-start;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #e5e5e5;
+  background: #fff;
+  color: #666;
+  border-radius: 20px;
+  padding: 6px 13px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  margin-bottom: 24px;
+  transition: color .15s, border-color .15s;
+}
+.backHome:hover { color: #1a1a1a; border-color: #ccc; }
+.backIcon { transform: rotate(90deg); }
+
+.forgotLink {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.footer { margin-top: 28px; padding-top: 18px; border-top: 1px solid #eee; }
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.footerLink {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12.5px;
+  color: #4a6ee0;
+  cursor: pointer;
+  text-decoration: none;
+}
+.footerLink:hover { text-decoration: underline; }
+.footerDot { color: #bbb; }
+.footerCopy { text-align: center; font-size: 11.5px; color: #999; margin-top: 10px; }
+
+@media (max-width: 768px) {
+  .heroSection { padding: 28px 20px; }
+  .heroSubtitle { font-size: 16px; margin-bottom: 26px; }
+  .featureList { gap: 16px; }
+  .backHome { margin-bottom: 18px; }
+}
+
+/* Пояснение: регистрация бесплатна, карта не нужна */
+.freeNote {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f2f8f2;
+  border: 1px solid #d6ecda;
+  color: #2f6b3a;
+  font-size: 13px;
+  line-height: 1.5;
+}

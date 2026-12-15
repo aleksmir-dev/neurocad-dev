@@ -32,6 +32,11 @@ function stripModuleGlob() {
 // same origin, so no CORS and no API base URL are needed in the bundle.
 export default defineConfig({
   plugins: [react(), stripModuleGlob()],
+  // Чат-порт assistent-ai читает базовый адрес модели из __API_ORIGIN__;
+  // в библиотеке чат живёт под /chat (прокси к DeepSeek).
+  define: {
+    __API_ORIGIN__: JSON.stringify("/chat"),
+  },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

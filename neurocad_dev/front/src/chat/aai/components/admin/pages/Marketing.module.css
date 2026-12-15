@@ -1,0 +1,14 @@
+/* src/components/admin/pages/Marketing.module.css */
+
+.chipsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+@media (max-width: 1100px) {
+  .chipsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .chipsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}

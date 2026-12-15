@@ -145,9 +145,11 @@ def create_app(
         # Imported here, not at module import: a project without the starter
         # must not even map its tables.
         from neurocad_dev.starter import build_starter_router
+        from neurocad_dev.starter.chat import build_chat_router
         from neurocad_dev.starter.models import ChatSession  # noqa: F401  (registers nc_chats)
 
         app.include_router(build_starter_router(manager))
+        app.include_router(build_chat_router(manager))
 
     @app.get("/health/databases", include_in_schema=False)
     async def databases_health(_admin: Any = Depends(manager.current_admin())) -> dict[str, Any]:

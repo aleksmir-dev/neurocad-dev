@@ -1,0 +1,59 @@
+// src/components/session/Welcome.tsx
+
+import { useIsMobile } from '../../app/viewport.js'
+import { useTranslate } from '../../i18n/index.js'
+import { ChatInput } from '../chatInput/ChatInput.js'
+import { MobileHeader } from './MobileHeader.js'
+import styles from './Welcome.module.css'
+
+/**
+ * Приветствие под источник перехода.
+ *
+ * Человек, пришедший с рекламы про ролевые или про лимиты DeepSeek,
+ * должен увидеть знакомую тему в первой строке — иначе он не понимает,
+ * «то ли это место», и уходит.
+ *
+ * Источник берём из пути, с которого открыли чат: лендинги пишут его
+ * в sessionStorage перед переходом, обычный /chat — ничего не пишет.
+ */
+const GREETINGS: Record<string, { ru: string; hint?: string }> = {
+  roleplay: {
+    ru: 'Здесь можно ролить: опишите героя, и история пойдёт сама.',
+    hint: 'Начните с карточки персонажа — кто он, где вы, что только что случилось.',
+  },
+  deepseek: {
+    ru: 'Здесь DeepSeek без дневных квот. Чем займёмся?',
+    hint: 'Можно загрузить PDF или продиктовать вопрос голосом.',
+  },
+}
+
+function readSource(): string {
+  try {
+    return sessionStorage.getItem('chatSource') || ''
+  } catch {
+    return ''
+  }
+}
+
+/** New conversation: greeting + input. Centered on desktop; input sticks to bottom on mobile */
+export const Welcome = () => {
+  const t = useTranslate()
+  const isMobile = useIsMobile()
+  const source = readSource()
+  const custom = GREETINGS[source]?.ru
+  const hint = GREETINGS[source]?.hint
+
+  return (
+    <div className={styles.container}>
+      {isMobile ? <MobileHeader /> : null}
+      <div className={styles.welcome}>
+        <div className={styles.greeting}>
+          {custom || t('welcomeMessageChat250808')}
+        </div>
+        {hint ? <div className={styles.hint}>{hint}</div> : null}
+        <ChatInput sessionId={null} />
+        {isMobile ? <div className={styles.caveat}>{t('contentCaveat')}</div> : null}
+      </div>
+    </div>
+  )
+}
