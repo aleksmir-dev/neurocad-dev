@@ -72,6 +72,12 @@ textarea {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Поле ввода чата: порт сам управляет фокусом (outline: none) — глобальная
+   синяя обводка рисовала линию поперёк тултипов кнопок строки ввода. */
+.chat-dock textarea:focus-visible,
+.chat-dock input:focus-visible {
+  outline: none;
+}
 
 ::selection {
   background: var(--accent-soft);

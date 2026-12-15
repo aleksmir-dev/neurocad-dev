@@ -15,17 +15,20 @@ const ENTER_DELAY = 100
 export const Tooltip = ({
   content,
   placement = 'top',
+  offset = 6,
   children,
 }: {
   content: ReactNode
   placement?: TooltipPlacement
+  /** Зазор между подсказкой и кнопкой (px). */
+  offset?: number
   children: ReactNode
 }) => {
   const isMobile = useIsMobile()
   const { open, setOpen, schedule, cancel } = useDelayedOpen()
   const { anchorRef, floatingRef, position } = useAnchoredPosition<HTMLSpanElement, HTMLDivElement>(
     open,
-    { side: placement, align: 'center', measureFirstChild: true, measureKey: content }
+    { side: placement, align: 'center', measureFirstChild: true, measureKey: content, offset }
   )
 
   useEffect(() => () => cancel(), [cancel])
