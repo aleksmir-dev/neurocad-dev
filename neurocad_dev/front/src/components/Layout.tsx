@@ -90,6 +90,7 @@ function sectionTitle(pathname: string): string {
 
 export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren & { "data-guest"?: boolean }) {
   const { user, config, isAdmin, logout } = useAuth();
+  const isGuestUser = !user;
   const navigate = useNavigate();
   const location = useLocation();
   const [drawer, setDrawer] = useState(false);
@@ -144,19 +145,27 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       }
     };
     if (inWebapp) {
-      return webappMenu
+      const mapped = webappMenu
         .filter((item) => !item.admin || isAdmin)
         .map((item) => ({
           to: item.key === "navigator" ? "/" : menuPath(item, webappNavId),
           label: item.title,
           icon: iconFor(item.icon),
           end: item.end,
+          key: item.key,
         }));
+      // «Навигатор» — всегда первым пунктом любого меню
+      const nav = mapped.filter((m) => m.key === "navigator");
+      const rest = mapped.filter((m) => m.key !== "navigator");
+      return [...nav, ...rest];
     }
     const items: MenuItem[] = [
       { to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
-      { to: "/modules", label: "Модули", icon: <IconModules size={16} /> },
     ];
+    // «Модули» — не для гостя (это служебный каталог модулей, только вошедшим)
+    if (!isGuestUser) {
+      items.push({ to: "/modules", label: "Модули", icon: <IconModules size={16} /> });
+    }
     if (isAdmin) {
       const base = webappNavId;
       items.push(
@@ -186,7 +195,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       return [{ ...nav }, rootItem, ...treeItems];
     }
     return items;
-  }, [isAdmin, inWebapp, webappMenu, webappNavId, catalogNavId, catalog]);
+  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog]);
 
   const title = sectionTitle(location.pathname);
 
