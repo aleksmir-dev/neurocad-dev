@@ -8,6 +8,7 @@ import { Card, Loading } from "./components/ui";
 import { AdminOverviewPage, AdminUsersPage } from "./pages/AdminPages";
 import { AdminSettingsPage } from "./pages/SettingsPage";
 import { AdminRolesPage } from "./pages/AdminRolesPage";
+import { ModulesPage } from "./pages/ModulesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/PasswordPages";
@@ -98,6 +99,7 @@ export function AppRoutes() {
         }
       >
         <Route path="core/:module/:navId" element={<ModuleHostPage />} />
+        <Route path="modules" element={<ModulesPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route
           path="overview"

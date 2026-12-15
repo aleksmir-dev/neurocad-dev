@@ -24,6 +24,7 @@ import {
   prepareDraftMessage,
 } from './drafts.js'
 import { createLatestReminder } from './latestReminder.js'
+import { htmlPagePrompt, htmlPageTools, runHtmlTool } from './htmlTools.js'
 import {
   applyEvent,
   canContinueReply,
@@ -982,6 +983,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   }
   streamFlushes.set(sessionId, flush)
 
+  let toolRounds = 0
+  const extraMessages: Parameters<typeof toRequestMessages> extends never ? never : import('../api/types.js').MessageParam[] = []
   try {
     for (let attempt = 0; ; attempt += 1) {
       /** Error before attachment completion is upload failure, request not yet sent */
@@ -1004,22 +1007,52 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           initial.thinking ?? false,
           latestReminder
         )
+        const messagesForRound = [...messages, ...extraMessages]
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
             model: initial.model ?? MODEL,
-            system: serverSystemPrompt() ?? SYSTEM_PROMPT,
-            messages,
+            system: (serverSystemPrompt() ?? SYSTEM_PROMPT) + htmlPagePrompt(),
+            messages: messagesForRound,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
             safety_check: SAFETY_CHECK,
-            tools: serverTools(initial.search ?? false),
+            tools: [...serverTools(initial.search ?? false), ...htmlPageTools()],
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal
         )
         const blockIndexes = new Map<number, number>()
+        // клиентские инструменты (модуль «HTML-страница»): собираем вызовы tool_use.
+        // input приходит частями в input_json_delta (индекс блока → текст).
+        const clientCalls: { id: string; name: string; input: Record<string, unknown> }[] = []
+        const clientByIndex = new Map<number, { call: (typeof clientCalls)[number]; raw: string }>()
         for await (const event of events) {
           receivedContent ||= event.type === 'content_block_start'
+          if (
+            event.type === 'content_block_start' &&
+            event.content_block.type === 'tool_use' &&
+            ['html_page_get', 'html_page_set', 'html_page_append'].includes(event.content_block.name)
+          ) {
+            const call = {
+              id: event.content_block.id,
+              name: event.content_block.name,
+              input: (event.content_block.input ?? {}) as Record<string, unknown>,
+            }
+            clientCalls.push(call)
+            clientByIndex.set(event.index, { call, raw: '' })
+          } else if (event.type === 'content_block_delta' && event.delta.type === 'input_json_delta') {
+            const entry = clientByIndex.get(event.index)
+            if (entry) entry.raw += event.delta.partial_json
+          } else if (event.type === 'content_block_stop') {
+            const entry = clientByIndex.get(event.index)
+            if (entry && entry.raw.trim()) {
+              try {
+                entry.call.input = JSON.parse(entry.raw) as Record<string, unknown>
+              } catch {
+                /* оставляем начальный input */
+              }
+            }
+          }
           if (
             event.type === 'message_delta' &&
             (event.delta.stop_reason === 'end_turn' || event.delta.stop_reason === 'max_tokens') &&
@@ -1038,6 +1071,31 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           } else {
             frame ||= requestAnimationFrame(flush)
           }
+        }
+        // Tool-loop для клиентских инструментов: выполнили — отправляем результат модели ещё раз.
+        if (clientCalls.length && reply.stopReason === 'tool_use' && toolRounds < 6) {
+          toolRounds += 1
+          const results = []
+          for (const call of clientCalls) {
+            const res = await runHtmlTool(call.name, { ...call.input, _toolUseId: call.id })
+            results.push({
+              type: 'tool_result' as const,
+              tool_use_id: res.tool_use_id,
+              content: res.content,
+              ...(res.is_error ? { is_error: true } : {}),
+            })
+          }
+          extraMessages.push(
+            { role: 'assistant', content: clientCalls.map((c) => ({ type: 'tool_use' as const, id: c.id, name: c.name, input: c.input })) },
+            { role: 'user', content: results },
+          )
+          // страница могла измениться — экран HTML-страницы перечитает iframe
+          try {
+            window.dispatchEvent(new CustomEvent('neurocad:htmlpage-changed'))
+          } catch {
+            /* ssr/tests */
+          }
+          continue
         }
         reply = settleReply(reply, 'done', Date.now())
         break

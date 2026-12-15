@@ -1,0 +1,106 @@
+// neurocad_dev/front/src/pages/HtmlPageScreen.tsx
+//
+// Экран модуля «HTML-страница» (/core/htmlpage/<navId>).
+//
+// Редактора у модуля нет: страницу создаёт и правит ассистент из чата
+// (инструменты html_page_get / html_page_set / html_page_append через
+// /htmlpage/tools/call). Экран только ПОКАЗЫВАЕТ страницу в iframe —
+// содержимое приходит с того же origin из /htmlpage/render/{navId}.
+
+import { useCallback, useEffect, useState } from "react";
+
+import { api, type NavNode } from "@/lib/api";
+import { Alert, Button, Card, CardBody, Loading } from "@/components/ui";
+import { IconRefresh } from "@/components/icons";
+import { errorText, useAsync } from "@/lib/hooks";
+import { defineModule, type ModuleEntryProps } from "@/lib/modules";
+
+function HtmlPageView({ navId }: ModuleEntryProps) {
+  const [node, setNode] = useState<NavNode | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const { loading } = useAsync(async () => {
+    try {
+      const next = await api.navNode(navId);
+      setNode(next);
+      setError(null);
+    } catch (err) {
+      setError(errorText(err));
+    }
+    return true;
+  }, [navId]);
+
+  // Открытая карточка HTML-страницы — контекст для инструментов чата:
+  // пока экран смонтирован, ассистент знает nav_id и получает html_page_*.
+  useEffect(() => {
+    (globalThis as { __neurocadHtmlNavId__?: number | null }).__neurocadHtmlNavId__ = navId;
+    return () => {
+      (globalThis as { __neurocadHtmlNavId__?: number | null }).__neurocadHtmlNavId__ = null;
+    };
+  }, [navId]);
+
+  // После ответа ассистента страница могла измениться — обновляем iframe
+  // при возврате фокуса в окно (LLM правит из чата справа).
+  const refresh = useCallback(() => setTick((v) => v + 1), []);
+  useEffect(() => {
+    const onFocus = () => refresh();
+    const onChanged = () => refresh();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("neurocad:htmlpage-changed", onChanged);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("neurocad:htmlpage-changed", onChanged);
+    };
+  }, [refresh]);
+
+  return (
+    <div className="page htmlpage-screen">
+      <div className="page-head page-head--slim">
+        <h1 className="page-title">{node?.name ?? "HTML-страница"}</h1>
+        <div className="page-head-actions">
+          <Button variant="ghost" size="sm" className="btn-icon" onClick={refresh} title="Обновить" aria-label="Обновить">
+            <IconRefresh size={15} />
+          </Button>
+        </div>
+      </div>
+
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {loading && !node && !error ? (
+        <Card>
+          <CardBody>
+            <Loading label="Загрузка страницы…" />
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {node || !error ? (
+        <Card className="htmlpage-card">
+          <CardBody className="htmlpage-frame-wrap">
+            <iframe
+              key={tick}
+              className="htmlpage-frame"
+              title={node?.name ?? "HTML-страница"}
+              src={`/htmlpage/render/${navId}?t=${tick}`}
+              sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+            />
+          </CardBody>
+        </Card>
+      ) : null}
+
+      <p className="muted htmlpage-hint">
+        Страница редактируется ассистентом в чате: напишите, например, «создай HTML-страницу с заголовком и таблицей».
+      </p>
+    </div>
+  );
+};
+
+/** Регистрируем экран для маршрута /core/htmlpage/:navId. */
+export const HtmlPageScreenModule = defineModule({
+  name: "htmlpage",
+  title: "HTML-страница",
+  pages: {
+    "/core/htmlpage/:navId": (props) => <HtmlPageView {...props} />,
+  },
+});
+
+export { HtmlPageView };

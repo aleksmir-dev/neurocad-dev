@@ -179,6 +179,28 @@ export interface ModuleInfo {
   isPresent: boolean;
 }
 
+export interface MenuResponse {
+  items: { key: string; title: string; path: string; icon?: string }[];
+  admin: { key: string; title: string; path: string; icon?: string }[];
+}
+
+/** HTML-страница модуля «HTML-страница» (данные в nc_e<nav_id>_pages). */
+export interface HtmlPageData {
+  module: string;
+  navId: number;
+  id: string;
+  title: string;
+  html: string;
+  exists: boolean;
+  updatedAt?: string | null;
+}
+
+export interface HtmlPageSummary {
+  id: string;
+  title: string;
+  updatedAt?: string | null;
+}
+
 export interface TrashItem extends NavNode {
   restorable: boolean;
   parentName: string | null;
@@ -318,10 +340,10 @@ export const call = <T>(method: string, path: string, opts: { query?: Query; bod
   request<T>(method, path, opts);
 
 const get = <T>(path: string, query?: Query) => request<T>("GET", path, { query });
-const post = <T>(path: string, body?: unknown) => request<T>("POST", path, { body });
+const post = <T>(path: string, body?: unknown, query?: Query) => request<T>("POST", path, { body, query });
 const patch = <T>(path: string, body?: unknown) => request<T>("PATCH", path, { body });
-const put = <T>(path: string, body?: unknown) => request<T>("PUT", path, { body });
-const del = <T>(path: string) => request<T>("DELETE", path);
+const put = <T>(path: string, body?: unknown, query?: Query) => request<T>("PUT", path, { body, query });
+const del = <T>(path: string, query?: Query) => request<T>("DELETE", path, { query });
 
 export interface Credentials {
   username?: string;
@@ -444,6 +466,19 @@ export const api = {
   navDomainCaddy: (id: number) => post<Record<string, unknown>>(`/nav/${id}/domain/caddy`),
   navDomains: () => get<NavDomainInfo[]>("/nav/domains"),
   navDomainsStatus: () => get<Record<string, unknown>>("/nav/domains/status"),
+
+  // ---- menu (модули, доступные пользователю) ---------------------------
+  menu: () => get<MenuResponse>("/api/menu"),
+
+  // ---- модуль «HTML-страница» ------------------------------------------
+  htmlPageList: (navId: number) =>
+    get<{ pages: HtmlPageSummary[] }>("/htmlpage/pages", { nav_id: navId }),
+  htmlPageGet: (navId: number, pageId = "index") =>
+    get<HtmlPageData>("/htmlpage/page", { nav_id: navId, page_id: pageId }),
+  htmlPagePut: (navId: number, body: { title?: string; html: string }, pageId = "index") =>
+    put<HtmlPageData>("/htmlpage/page", body, { nav_id: navId, page_id: pageId }),
+  htmlPageToolCall: (body: { name: string; input: Record<string, unknown>; nav_id?: number | null }) =>
+    post<{ result: Record<string, unknown> }>("/htmlpage/tools/call", body),
 
   // ---- module catalogue and roles (superadmin) -------------------------
   coreModules: () => get<ModuleInfo[]>("/core/modules"),

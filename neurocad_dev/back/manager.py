@@ -24,6 +24,7 @@ from typing import Any
 from alembic.config import Config
 from fastapi import Depends, Request, Response
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.admin.service import AdminService
@@ -183,10 +184,54 @@ class AuthManager:
             await self.auth_service(session).ensure_preset_users(created)
             await RoleService(session).ensure_system_roles()
             await self._ensure_tree(session)
+            await self._ensure_builtin_modules(session)
         if created is not None:
             logger.info("Superadmin %s created", created.email)
         for root, package in self.module_roots.items():
             await self.sync_modules(root, package)
+
+    async def _ensure_builtin_modules(self, session: Any) -> None:
+        """Встроенные модули библиотеки — строки в ``nc_modules`` (идемпотентно).
+
+        Сейчас это «HTML-страница» (``htmlpage``): модуль поставляется с
+        библиотекой, поэтому в каталоге модулей он есть всегда, даже когда
+        проект не приносит своих ``app/core``. Свои модули проект синкает
+        через ``auto_discover``.
+        """
+        from neurocad_dev.back.nav.models import NavModule, utcnow
+        from neurocad_dev.htmlpage import router as html_router
+
+        name = html_router.MODULE_NAME
+        now = utcnow()
+
+        async def _upsert() -> None:
+            row = (await session.execute(select(NavModule).where(NavModule.name == name))).scalar_one_or_none()
+            if row is None:
+                session.add(
+                    NavModule(
+                        name=name,
+                        title=html_router.TITLE,
+                        version=html_router.VERSION,
+                        description=html_router.DESCRIPTION,
+                        is_present=True,
+                        last_synced_at=now,
+                    )
+                )
+            else:
+                row.title = html_router.TITLE or row.title
+                row.version = html_router.VERSION or row.version
+                row.description = html_router.DESCRIPTION or row.description
+                row.is_present = True
+                row.last_synced_at = now
+            await session.commit()
+
+        try:
+            await _upsert()
+        except IntegrityError:
+            # два воркера стартуют одновременно: второй упирается в UNIQUE(name) —
+            # откатываемся и просто обновляем уже вставленную строку
+            await session.rollback()
+            await _upsert()
 
     async def _ensure_tree(self, session: Any) -> None:
         """Предопределённое дерево: папка «Пользователи» и папка каждого пользователя."""

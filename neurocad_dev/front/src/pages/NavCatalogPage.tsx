@@ -13,7 +13,7 @@
 // whose role may read the module, read-only for any visitor.
 // A guest sees only the shared space and gets no switch at all.
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { api, isCard, isFolder } from "@/lib/api";
 import type { NavCardType, NavDomainInfo, NavFolder, NavNode, NavSpace, TrashItem } from "@/lib/api";
@@ -58,6 +58,7 @@ export function NavCatalogPage() {
   const { config, isAdmin } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   /** folders opened so far, top level first */
   const [trail, setTrail] = useState<Crumb[]>([]);
   const [space, setSpace] = useState<NavSpace>("personal");
@@ -67,6 +68,16 @@ export function NavCatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // «Создать карточку» со страницы «Модули»: { createModule: "htmlpage" }
+  const [defaultModule, setDefaultModule] = useState<string | null>(null);
+  useEffect(() => {
+    const st = (location.state ?? null) as { createModule?: string } | null;
+    if (st?.createModule) {
+      setCreating(true);
+      setDefaultModule(st.createModule);
+      navigate("/", { replace: true, state: null });
+    }
+  }, [location.state, navigate]);
   const [bin, setBin] = useState<TrashItem[] | null>(null);
   // домен ветки (п.13): какой узел редактируем
   const [domainFor, setDomainFor] = useState<NavNode | null>(null);
@@ -252,6 +263,7 @@ export function NavCatalogPage() {
       {creating && space === "personal" ? (
         <CreateEntry
           modules={config?.modules ?? []}
+          defaultModule={defaultModule}
           inFolder={current}
           onCancel={() => setCreating(false)}
           onCreated={async () => {
@@ -643,18 +655,22 @@ function MoveSelect({
 
 function CreateEntry({
   modules,
+  defaultModule,
   inFolder,
   onCancel,
   onCreated,
 }: {
   modules: { name: string; title: string }[];
+  defaultModule?: string | null;
   inFolder: Crumb | null;
   onCancel: () => void;
   onCreated: () => Promise<void>;
 }) {
   const [name, setName] = useState("");
   const [cardType, setCardType] = useState<NavCardType>("card");
-  const [module, setModule] = useState<string>(modules[0]?.name ?? "");
+  const [module, setModule] = useState<string>(
+    defaultModule && modules.some((m) => m.name === defaultModule) ? defaultModule : (modules[0]?.name ?? ""),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

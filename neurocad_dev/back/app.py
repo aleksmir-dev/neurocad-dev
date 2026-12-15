@@ -140,6 +140,14 @@ def create_app(
     app.include_router(build_nav_router(manager))
     app.include_router(build_profile_router(manager))
     app.include_router(build_admin_router(manager))
+    # Встроенный модуль библиотеки «HTML-страница»: страницу создаёт и правит
+    # LLM из чата (инструменты /htmlpage/tools/*), экран — /core/htmlpage/<navId>.
+    from neurocad_dev.htmlpage import build_router as build_htmlpage_router
+    from neurocad_dev.htmlpage import router as htmlpage_router
+    from neurocad_dev.back.nav.service import register_module_document
+
+    app.include_router(build_htmlpage_router(manager))
+    register_module_document(htmlpage_router.MODULE_NAME, htmlpage_router)
 
     if starter:
         # Imported here, not at module import: a project without the starter

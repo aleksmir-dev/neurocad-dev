@@ -155,6 +155,15 @@ export const IconGrid = (p: P) => (
   </svg>
 );
 
+/** «Модули»: стопка слоёв-кубиков (модули платформы). */
+export const IconModules = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3.5 3.5 8 12 12.5 20.5 8z" />
+    <path d="M3.5 12 12 16.5 20.5 12" />
+    <path d="M3.5 16 12 20.5 20.5 16" />
+  </svg>
+);
+
 export const IconUndo = (p: P) => (
   <svg {...base(p)}>
     <path d="M4 10h9a5 5 0 0 1 0 10h-3" />

@@ -19,6 +19,8 @@ import { ChatDockWidget } from "./chat/ChatDockWidget";
 import { ToastProvider } from "./components/ui";
 import { AuthProvider } from "./lib/auth";
 import { installModule } from "./lib/modules";
+// Экран встроенного модуля «HTML-страница» (/core/htmlpage/:navId).
+import "./pages/HtmlPageScreen";
 import "./styles.css";
 
 // Чат — часть оболочки (порт assistent-ai): панель справа на всех экранах.

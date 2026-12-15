@@ -19,6 +19,7 @@ import { Avatar, Badge } from "./ui";
 import {
   IconGrid,
   IconKey,
+  IconModules,
   IconLogout,
   IconShield,
   IconSliders,
@@ -42,6 +43,7 @@ type MenuItem = { to: string; label: string; icon: React.ReactNode; end?: boolea
 /** Заголовок раздела в шапке — по адресу (VS Code: заголовок активной вкладки). */
 function sectionTitle(pathname: string): string {
   if (pathname === "/" || pathname === "") return "Навигатор";
+  if (pathname.startsWith("/modules")) return "Модули";
   if (pathname.startsWith("/overview")) return "Обзор";
   if (pathname.startsWith("/users")) return "Пользователи";
   if (pathname.startsWith("/roles")) return "Роли";
@@ -50,6 +52,7 @@ function sectionTitle(pathname: string): string {
   const core = /^\/core\/([^/]+)\//.exec(pathname);
   if (core) {
     const name = decodeURIComponent(core[1]);
+    if (name === "htmlpage") return "HTML-страница";
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
   if (pathname.startsWith("/legal/")) return "Документы";
@@ -74,7 +77,10 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   }
 
   const menu = useMemo<MenuItem[]>(() => {
-    const items: MenuItem[] = [{ to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true }];
+    const items: MenuItem[] = [
+      { to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
+      { to: "/modules", label: "Модули", icon: <IconModules size={16} /> },
+    ];
     if (isAdmin) {
       items.push(
         { to: "/overview", label: "Обзор", icon: <IconShield size={16} />, end: true },
