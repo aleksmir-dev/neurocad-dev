@@ -85,7 +85,7 @@ textarea {
   height: 100dvh;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   background:
     radial-gradient(1200px 400px at 50% -200px, #eef4fd 0%, transparent 70%),
     var(--bg);
@@ -174,6 +174,23 @@ textarea {
   color: var(--accent);
 }
 
+/* Кнопка «Чат» в шапке: открывает/закрывает панель ассистента. */
+.topbar-chat {
+  margin-left: auto;
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--bg-elevated);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.topbar-chat:hover { border-color: var(--accent); color: var(--accent); }
+.topbar-chat.is-open { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.topbar-chat + .topbar-user { margin-left: 8px; }
+
 .topbar-user {
   display: flex;
   align-items: center;
@@ -189,7 +206,7 @@ textarea {
   max-width: none;
   min-height: 0;
   overflow-y: auto;
-  padding: 22px 20px 32px;
+  padding: 10px 12px 12px;
 }
 .main > .page,
 .main > .stack,
@@ -665,17 +682,23 @@ table.table {
     padding: 20px 14px 48px;
   }
   .topbar {
-    height: auto;
-    flex-wrap: wrap;
+    height: var(--header-h);
+    flex-wrap: nowrap;
     gap: 8px;
-    padding: 8px 14px 0;
+    padding: 0 10px;
   }
   .brand {
+    order: 0;
+    flex: none;
+  }
+  .topbar-title {
     order: 1;
-    flex: 1;
+  }
+  .topbar-chat {
+    order: 2;
   }
   .topbar-user {
-    order: 2;
+    order: 3;
     margin-left: 0;
     padding-left: 0;
     border-left: 0;
@@ -1137,6 +1160,7 @@ input.switch:focus-visible {
 /* ------------------------------------------------------- nav catalogue */
 .segmented {
   display: inline-flex;
+  margin-bottom: 6px;
   gap: 2px;
   padding: 3px;
   margin-bottom: 16px;
@@ -1260,12 +1284,17 @@ input.switch:focus-visible {
    class before it existed — hence the "floating" buttons. */
 .page-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
+  min-height: 0;
 }
+.page-head:empty,
+.page-head > div:empty { display: none; }
+.page-head--bare { margin-bottom: 6px; justify-content: flex-end; }
+.page-head--bare .page-head-actions { margin-left: auto; }
 .page-head .page-title {
   margin: 0;
 }
@@ -1456,8 +1485,8 @@ input.switch:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  margin: 4px 0 14px;
-  font-size: 15px;
+  margin: 0 0 8px;
+  font-size: 14px;
 }
 .crumb {
   border: 0;
@@ -1608,13 +1637,13 @@ input.switch:focus-visible {
   justify-content: center; box-shadow: var(--shadow-lg); cursor: pointer; z-index: 40;
 }
 
-/* Statusbar внизу окна (VS Code): контекст страницы слева,
-   © / правовые ссылки / контакты — справа. Всегда на виду. */
+/* Statusbar — тонкая строка контекста над подвалом (как в VS Code).
+   Отдельный виджет; не совмещён с подвалом. */
 .app-statusbar {
   display: flex; align-items: center; gap: 10px;
-  min-height: 28px; padding: 3px 14px;
+  min-height: 24px; padding: 2px 12px;
   border-top: 1px solid var(--line);
-  background: var(--bg-elevated);
+  background: var(--bg);
   color: var(--text-muted);
   font-size: 12.5px;
   line-height: 1.4;
@@ -1625,12 +1654,33 @@ input.switch:focus-visible {
   min-width: 0; overflow: hidden; text-overflow: ellipsis;
   color: var(--text-muted);
 }
-.statusbar-sep { flex: 1 1 auto; min-width: 0; }
+
+/* Подвал по законодательству РФ: © бренд, правовые ссылки-«шарики», контакты. */
+.app-footer {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
 .footer-copy { flex: none; }
-.footer-links { display: flex; align-items: center; gap: 4px 14px; flex: none; }
-.footer-link { color: var(--text-muted); }
-.footer-link:hover { color: var(--text); }
-.footer-contact { flex: none; white-space: nowrap; color: var(--text-muted); }
+.footer-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.footer-link {
+  display: inline-flex; align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.footer-link:hover { color: var(--text); border-color: var(--text-faint); text-decoration: none; }
+.footer-contact { flex: none; color: var(--text-muted); white-space: nowrap; }
 .footer-contact:hover { color: var(--text); }
 
 .legal { max-width: 760px; }
@@ -1651,22 +1701,24 @@ input.switch:focus-visible {
     position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100vw);
     max-width: none; height: auto; z-index: 50; box-shadow: var(--shadow-lg);
   }
+  /* на узком экране кнопка «Чат» в шапке заменяет FAB */
+  .chat-fab { display: none; }
 }
 @media (max-width: 760px) {
-  .topbar { height: var(--header-h); flex-wrap: nowrap; padding: 0 12px; gap: 10px; }
-  .topbar-title { font-size: 14px; padding-left: 10px; }
-  .app-statusbar {
-    flex-wrap: nowrap; gap: 8px; padding: 4px 12px;
-    white-space: nowrap; overflow: hidden; font-size: 12px;
-  }
-  .statusbar-sep { display: none; }
-  .statusbar-context { flex: 1 1 auto; min-width: 0; }
-  .footer-copy { display: none; }
-  .footer-links {
-    flex: none; gap: 0 10px; max-width: 58vw; overflow-x: auto; scrollbar-width: none;
-  }
-  .footer-links::-webkit-scrollbar { display: none; }
+  .topbar { height: var(--header-h); flex-wrap: nowrap; padding: 0 10px; gap: 8px; }
+  .topbar-title { font-size: 14px; padding-left: 10px; flex: 1 1 auto; min-width: 0; }
+  .topbar-chat { padding: 3px 11px; font-size: 12.5px; }
+  .topbar-user .hide-sm { display: none; }
+  .app-statusbar { min-height: 22px; padding: 2px 10px; font-size: 11.5px; }
+  .app-footer { padding: 5px 10px; gap: 4px 8px; font-size: 11.5px; }
+  .footer-link { font-size: 11px; padding: 1px 8px; }
   .footer-contact { display: none; }
+  .footer-copy { flex-basis: 100%; }
+  .main { padding: 8px 10px 10px; }
+  .page-head { margin-bottom: 6px; }
+  .crumbs { margin-bottom: 6px; font-size: 13px; }
+  /* на мобильном кнопка «Чат» в шапке заменяет круглый FAB */
+  .chat-fab { display: none; }
 }
 
 .legal-text { white-space: pre-wrap; line-height: 1.65; }

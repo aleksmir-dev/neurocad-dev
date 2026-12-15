@@ -166,10 +166,12 @@ export function NavCatalogPage() {
 
   return (
     <div className="page">
-      <header className="page-head">
-        <div>
-          {current ? <h1 className="page-title">{current.name}</h1> : null}
-        </div>
+      <header className={`page-head${current ? "" : " page-head--bare"}`}>
+        {current ? (
+          <div>
+            <h1 className="page-title">{current.name}</h1>
+          </div>
+        ) : null}
         <div className="page-head-actions">
           {space === "personal" ? (
             <Button variant="primary" onClick={() => setCreating((v) => !v)}>
@@ -227,6 +229,7 @@ export function NavCatalogPage() {
         </div>
       ) : null}
 
+      {trail.length > 0 ? (
       <nav className="crumbs" aria-label="Путь">
         <button type="button" className="crumb" onClick={() => setTrail([])}>
           Навигатор
@@ -248,6 +251,7 @@ export function NavCatalogPage() {
           </span>
         ))}
       </nav>
+      ) : null}
 
       {error ? (
         <div style={{ marginBottom: 14 }}>

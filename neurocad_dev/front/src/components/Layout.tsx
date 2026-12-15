@@ -8,10 +8,11 @@
 // Заголовок раздела живёт в шапке (по маршруту), а подсказки страниц
 // (пространство, права, количество) — в строке контекста статусбара.
 
-import { useMemo, useState, type PropsWithChildren } from "react";
+import { useEffect, useMemo, useState, type PropsWithChildren } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
+import { setChatDockOpen, subscribeChatDock, chatDockOpen } from "@/lib/chatdock";
 import { StatusProvider } from "@/lib/status";
 import { Avatar, Badge } from "./ui";
 import {
@@ -22,7 +23,7 @@ import {
   IconSliders,
   IconUsers,
 } from "./icons";
-import { AppFooter } from "./Footer";
+import { AppFooter, StatusBar } from "./Footer";
 import { ChatDock } from "./ChatDock";
 
 function BrandMark() {
@@ -60,6 +61,8 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   const location = useLocation();
   const [drawer, setDrawer] = useState(false);
   const [status, setStatus] = useState("");
+  const [chatOpen, setChatOpen] = useState(chatDockOpen);
+  useEffect(() => subscribeChatDock(setChatOpen), []);
 
   async function doLogout() {
     await logout();
@@ -104,6 +107,18 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
               {title}
             </span>
           ) : null}
+
+          {/* Кнопка «Чат»: открывает/закрывает панель ассистента справа.
+              На мобильном заменяет круглую кнопку (FAB). */}
+          <button
+            type="button"
+            className={`btn btn-sm topbar-chat${chatOpen ? " is-open" : ""}`}
+            onClick={() => setChatDockOpen(!chatOpen)}
+            aria-pressed={chatOpen}
+            title={chatOpen ? "Свернуть чат" : "Открыть чат"}
+          >
+            Чат
+          </button>
 
           {user ? (
             <div className="topbar-user">
@@ -160,7 +175,8 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           </div>
         </div>
 
-        <AppFooter status={status} />
+        <StatusBar text={status} />
+        <AppFooter />
       </div>
     </StatusProvider>
   );

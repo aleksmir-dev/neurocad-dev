@@ -1,29 +1,36 @@
 // neurocad_dev/front/src/components/Footer.tsx
 //
-// Нижняя полоса оболочки (statusbar, как в VS Code): слева — строка контекста
-// текущей страницы (её пишет страница через useStatusLine), справа — подвал
-// по законодательству РФ: копирайт/бренд, правовые ссылки и контакты.
-//
-// Полоса всегда видна в окне: shell занимает ровно высоту окна, скроллится
-// только содержимое (.main), а не страница.
+// Два нижних виджета оболочки (как в VS Code):
+//   • StatusBar — тонкая строка контекста текущей страницы (useStatusLine);
+//   • AppFooter — подвал по законодательству РФ: © бренд, правовые ссылки
+//     «шариками» (chips, переносятся на узком экране), контакты.
+// Оба всегда видны: shell занимает ровно высоту окна, скроллится только .main.
 
 import { Link } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
 import { legalLinks } from "@/lib/legal";
 
-export function AppFooter({ status }: { status?: string }) {
+/** Строка статуса над подвалом: контекст страницы. */
+export function StatusBar({ text }: { text?: string }) {
+  return (
+    <div className="app-statusbar" role="status" aria-live="polite" aria-label="Статус">
+      <span className="statusbar-context" title={text || undefined}>
+        {text || ""}
+      </span>
+    </div>
+  );
+}
+
+/** Подвал: копирайт, правовые ссылки-«шарики», контакты. */
+export function AppFooter() {
   const { config } = useAuth();
   const year = new Date().getFullYear();
   const title = config?.appTitle ?? "neurocad-dev";
   const links = legalLinks();
 
   return (
-    <footer className="app-statusbar" role="contentinfo" aria-label="Статус и документы">
-      <span className="statusbar-context" title={status || undefined}>
-        {status || ""}
-      </span>
-      <span className="statusbar-sep" aria-hidden />
+    <footer className="app-footer" role="contentinfo">
       <span className="footer-copy">
         © {year} {title}
       </span>
