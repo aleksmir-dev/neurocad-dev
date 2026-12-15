@@ -23,6 +23,7 @@ from typing import Any
 
 from alembic.config import Config
 from fastapi import Depends, Request, Response
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.admin.service import AdminService
@@ -179,11 +180,21 @@ class AuthManager:
             await self.database.create_all(Base.metadata)
         async with self.database.session() as session:
             created = await self.auth_service(session).ensure_superadmin()
+            await self.auth_service(session).ensure_preset_users(created)
             await RoleService(session).ensure_system_roles()
+            await self._ensure_tree(session)
         if created is not None:
             logger.info("Superadmin %s created", created.email)
         for root, package in self.module_roots.items():
             await self.sync_modules(root, package)
+
+    async def _ensure_tree(self, session: Any) -> None:
+        """Предопределённое дерево: папка «Пользователи» и папка каждого пользователя."""
+        svc = self.nav_service(session)
+        await svc.ensure_system_tree()
+        users = (await session.execute(select(User).order_by(User.id))).scalars().all()
+        for user in users:
+            await svc.ensure_user_folder(user)
 
     async def sync_modules(self, root: Path | str, package: str) -> list[str]:
         """Register every module folder in ``nc_modules`` (idempotent)."""

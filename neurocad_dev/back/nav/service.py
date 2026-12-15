@@ -36,6 +36,7 @@ from neurocad_dev.back.nav.models import (
     ROLE_GUEST,
     NavModule,
     NavNode,
+    NavRoleAccess,
     nav_place_key,
     utcnow,
 )
@@ -107,6 +108,8 @@ def serialise(node: NavNode, *, access: Access | None = None, children: list[Nav
         "icon": node.icon,
         "sort_order": node.sort_order,
         "is_shared": node.is_shared,
+        "is_system": bool(getattr(node, "is_system", False)),
+        "system_key": getattr(node, "system_key", None),
         "shared_root_id": node.shared_root_id,
         "config": json.loads(node.config) if node.config else {},
         "created_at": node.created_at,
@@ -144,9 +147,15 @@ class NavService:
         if space == SPACE_SHARED:
             rows = await self._shared_rows(viewer)
         elif not viewer.is_authenticated:
-            rows = []  # a guest has no personal space at all
+            # гость: своё ему не нужно, но карточки, открытые роли guest, показываем
+            rows = await self._role_granted_rows(viewer)
         else:
             rows = await self._own_rows(viewer)
+            seen = {row.id for row in rows}
+            for extra in await self._role_granted_rows(viewer):
+                if extra.id not in seen:
+                    seen.add(extra.id)
+                    rows.append(extra)
 
         modules = await self.visible_modules(viewer)
         allowed = [row for row in rows if self._module_readable(row, modules, viewer)]
@@ -161,6 +170,39 @@ class NavService:
                 )
             )
         return out
+
+    async def _role_granted_rows(self, viewer: Viewer) -> list[NavNode]:
+        """Карточки, открытые роли зрителя (``nc_nav_roles``) — корнем.
+
+        Показываем сам узел-получатель приглашения (если его родитель не
+        открыт той же роли — иначе он придёт как потомок родителя).
+        """
+        if not viewer.role:
+            return []
+        grants = (
+            await self.session.execute(
+                select(NavRoleAccess).where(
+                    NavRoleAccess.role_code == viewer.role, NavRoleAccess.can_read.is_(True)
+                )
+            )
+        ).scalars().all()
+        if not grants:
+            return []
+        node_ids = [grant.node_id for grant in grants]
+        nodes = (
+            await self.session.execute(
+                select(NavNode).where(NavNode.id.in_(node_ids), NavNode.is_delete.is_(False))
+            )
+        ).scalars().all()
+        by_id = {node.id: node for node in nodes}
+        granted_ids = set(node_ids)
+        roots: list[NavNode] = []
+        for node in nodes:
+            # если родитель тоже открыт роли — узел придёт через него
+            if node.parent_id in granted_ids and node.parent_id in by_id:
+                continue
+            roots.append(node)
+        return roots
 
     async def children(self, row: NavNode, viewer: Viewer) -> list[dict[str, Any]]:
         """Readable, not-deleted children of a card (one level)."""
@@ -180,6 +222,10 @@ class NavService:
                 continue
             out.append(serialise(kid, access=access))
         return out
+
+    async def children_of(self, row: NavNode, viewer: Viewer) -> list[dict[str, Any]]:
+        """Как ``children``, но плюс дети, открытые роли зрителя (для корней-папок)."""
+        return await self.children(row, viewer)
 
     async def available_modules(self, viewer: Viewer) -> list[dict[str, Any]]:
         """Modules this viewer may use (``[{name, title, ui_path, icon}]``).
@@ -298,28 +344,103 @@ class NavService:
         chain.reverse()
         return chain
 
+    async def _role_on_card(self, row: NavNode, role: str) -> tuple[bool, bool] | None:
+        """Права роли на карточку (и её предков): ``(can_read, can_write)`` или None.
+
+        «Любой карточке можно разрешить роль»: строка ``nc_nav_roles`` на
+        узле открывает его роли, а права наследуются вниз по ветке — берём
+        ближайшего предка (сам узел, потом родитель…) с выдачей роли.
+        """
+        cursor: NavNode | None = row
+        seen: set[int] = set()
+        while cursor is not None and cursor.id not in seen:
+            seen.add(cursor.id)
+            grant = (
+                await self.session.execute(
+                    select(NavRoleAccess).where(
+                        NavRoleAccess.node_id == cursor.id, NavRoleAccess.role_code == role
+                    )
+                )
+            ).scalar_one_or_none()
+            if grant is not None:
+                return bool(grant.can_read), bool(grant.can_write)
+            if cursor.parent_id is None:
+                break
+            cursor = await self.session.get(NavNode, cursor.parent_id)
+        return None
+
+    async def _visible_by_role(self, row: NavNode, viewer: Viewer) -> tuple[bool, bool] | None:
+        """Ближайшая выдача роли на карточку для роли зрителя (None — нет)."""
+        if not viewer.role:
+            return None
+        return await self._role_on_card(row, viewer.role)
+
     async def access(self, row: NavNode, viewer: Viewer) -> Access:
         """Read/edit rights on one node.
 
-        * own paper tree — the owner reads and edits;
-        * shared subtree — readable when the role may read the module, never
-          editable by a visitor (only the owner edits, and the owner of a
-          shared subtree is a superadmin);
-        * a plain superadmin — everything.
+        * суперадмин — всё;
+        * владелец — читает и редактирует своё;
+        * общая ветка — читается, если роль может читать модуль;
+        * карточка, открытая по роли (``nc_nav_roles``, наследуется вниз) —
+          читается этой ролью; запись — если выданы ``can_write``;
+        * иначе — нет доступа.
         """
+        if viewer.is_superadmin:
+            return Access(can_read=True, can_write=True, is_owner=True, is_superadmin=True)
+
         is_owner = viewer.user_id is not None and row.user_id == viewer.user_id
         is_public = row.shared_root_id is not None
-        writable = await self.roles.can_access(viewer.role, row.module, write=True)
+        granted = await self._visible_by_role(row, viewer)
 
-        if not is_public and not is_owner:
-            return Access(can_read=False, can_write=False, is_owner=False, is_superadmin=viewer.is_superadmin)
-        if is_public and not is_owner and not viewer.is_superadmin:
+        if is_owner:
+            writable = await self.roles.can_access(viewer.role, row.module, write=True)
+            return Access(can_read=True, can_write=writable, is_owner=True, is_superadmin=False)
+        if is_public:
             readable = await self.roles.can_access(viewer.role, row.module)
-            return Access(can_read=readable, can_write=False, is_owner=False, is_superadmin=False)
-        return Access(can_read=True, can_write=writable, is_owner=is_owner, is_superadmin=viewer.is_superadmin)
+            can_write = bool(granted and granted[1])
+            return Access(can_read=readable or bool(granted and granted[0]), can_write=can_write,
+                          is_owner=False, is_superadmin=False)
+        if granted is not None and granted[0]:
+            # роль на карточке: модуль ещё должен быть ей доступен (права роли
+            # на модуль), иначе карточку не открыть — но сам узел виден
+            module_ok = await self.roles.can_access(viewer.role, row.module) if row.module else True
+            return Access(can_read=module_ok, can_write=bool(granted[1]) and module_ok,
+                          is_owner=False, is_superadmin=False)
+        return Access(can_read=False, can_write=False, is_owner=False, is_superadmin=False)
 
     async def _own_rows(self, viewer: Viewer) -> list[NavNode]:
-        """Top-level cards of the personal space (children come with their parent)."""
+        """Корни «личного пространства» зрителя.
+
+        Дерево одно на проект: корень — у суперадмина (его ``parent_id = NULL``),
+        в его корне лежит папка «Пользователи», внутри неё — папка пользователя
+        (``system_key = user:<id>``), которая и есть корень дерева этого
+        пользователя. Поэтому:
+
+        * суперадмин видит корни всего дерева (``parent_id = NULL``);
+        * обычный пользователь видит свою папку (одним корнем), а всё её
+          содержимое приходит с ней;
+        * если папки пользователя ещё нет (старые данные) — его собственные
+          корни, как раньше.
+        """
+        if viewer.is_superadmin:
+            stmt = select(NavNode).where(
+                NavNode.is_delete.is_(False),
+                NavNode.shared_root_id.is_(None),
+                NavNode.parent_id.is_(None),
+            )
+            return list((await self.session.execute(stmt)).scalars().all())
+
+        folder = (
+            await self.session.execute(
+                select(NavNode).where(
+                    NavNode.system_key == f"{self.USER_KEY}{viewer.user_id}",
+                    NavNode.is_delete.is_(False),
+                )
+            )
+        ).scalar_one_or_none()
+        if folder is not None:
+            return [folder]
+
         stmt = select(NavNode).where(
             NavNode.user_id == viewer.user_id,
             NavNode.is_delete.is_(False),
@@ -412,6 +533,13 @@ class NavService:
 
     async def update(self, viewer: Viewer, nav_id: int, **fields: Any) -> dict[str, Any]:
         node = await self._require(nav_id)
+        if node.is_system:
+            allowed = {"sort_order"}
+            touching = {k for k, v in fields.items() if v is not None}
+            if touching - allowed:
+                raise ForbiddenAction(
+                    "Системную папку нельзя переименовать, перенести или удалить", code="system_node"
+                )
         access = await self.access(node, viewer)
         if not access.can_edit:
             raise ForbiddenAction(
@@ -444,6 +572,8 @@ class NavService:
     async def delete(self, viewer: Viewer, nav_id: int) -> None:
         """Soft delete of the node and everything below it."""
         node = await self._require(nav_id)
+        if node.is_system:
+            raise ForbiddenAction("Системную папку удалить нельзя", code="system_node")
         access = await self.access(node, viewer)
         if not access.can_edit:
             raise ForbiddenAction("Общие карточки нельзя удалять", code="read_only")
@@ -533,6 +663,171 @@ class NavService:
         return serialise(node, access=await self.access(node, viewer))
 
     # ---- helpers -------------------------------------------------------
+
+    # ---- системные узлы: «Пользователи» и папка пользователя -----------
+
+    #: ключ предопределённой папки «Пользователи» (в корне дерева суперадмина)
+    USERS_KEY = "users"
+    #: префикс ключа личной папки пользователя (``user:<id>``)
+    USER_KEY = "user:"
+
+    async def _system_node(self, key: str) -> NavNode | None:
+        return (
+            await self.session.execute(
+                select(NavNode).where(NavNode.system_key == key, NavNode.is_delete.is_(False))
+            )
+        ).scalar_one_or_none()
+
+    async def ensure_system_tree(self) -> NavNode | None:
+        """Создать предопределённое дерево: папку «Пользователи» в корне суперадмина.
+
+        Одно дерево на проект: корень — у суперадмина (``parent_id = NULL``),
+        в корне лежит неудаляемая папка «Пользователи» (``system_key = users``),
+        внутри неё при регистрации появляется папка пользователя.
+        """
+        admin = (
+            await self.session.execute(select(User).where(User.role == ROLE_ADMIN).order_by(User.id))
+        ).scalars().first()
+        if admin is None:
+            return None
+        folder = await self._system_node(self.USERS_KEY)
+        if folder is not None:
+            return folder
+        folder = NavNode(
+            user_id=admin.id,
+            parent_id=None,
+            module=None,
+            card_type=CARD_TYPE_FOLDER,
+            name="Пользователи",
+            icon="users",
+            sort_order=-1000,
+            is_system=True,
+            system_key=self.USERS_KEY,
+        )
+        folder.place_key = nav_place_key(None)
+        self.session.add(folder)
+        try:
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            return await self._system_node(self.USERS_KEY)
+        await self.session.refresh(folder)
+        return folder
+
+    async def ensure_user_folder(self, user: User) -> NavNode:
+        """Личная папка пользователя внутри «Пользователи» — корень его дерева.
+
+        Имя уникальное среди пользователей: ``username`` (если занято — с
+        суффиксом). Папка помечена ``is_system``: её нельзя удалить/перенести.
+        """
+        key = f"{self.USER_KEY}{user.id}"
+        folder = await self._system_node(key)
+        if folder is not None:
+            return folder
+        users = await self.ensure_system_tree()
+        parent_id = users.id if users is not None else None
+        name = await self._unique_child_name(parent_id, (user.username or f"user{user.id}")[:128])
+        folder = NavNode(
+            user_id=user.id,
+            parent_id=parent_id,
+            module=None,
+            card_type=CARD_TYPE_FOLDER,
+            name=name,
+            icon="user",
+            sort_order=user.id,
+            is_system=True,
+            system_key=key,
+        )
+        folder.place_key = nav_place_key(parent_id)
+        self.session.add(folder)
+        try:
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            existing = await self._system_node(key)
+            if existing is not None:
+                return existing
+            raise
+        await self.session.refresh(folder)
+        return folder
+
+    async def _unique_child_name(self, parent_id: int | None, base: str) -> str:
+        """Имя папки, свободное среди детей ``parent_id`` (уникальность в дереве)."""
+        stmt = select(NavNode.name).where(
+            NavNode.is_delete.is_(False),
+            NavNode.parent_id.is_(None) if parent_id is None else NavNode.parent_id == parent_id,
+        )
+        taken = set((await self.session.execute(stmt)).scalars().all())
+        if base not in taken:
+            return base
+        for n in range(2, 1000):
+            candidate = f"{base[:120]}_{n}"
+            if candidate not in taken:
+                return candidate
+        return f"{base[:110]}_{int(__import__('time').time())}"
+
+    # ---- права роли на карточку -----------------------------------------
+
+    async def card_roles(self, nav_id: int, viewer: Viewer) -> list[dict[str, Any]]:
+        """Список ролей, которым открыта карточка (владелец или суперадмин)."""
+        node = await self._require(nav_id)
+        access = await self.access(node, viewer)
+        if not (access.can_edit or viewer.is_superadmin):
+            raise ForbiddenAction("Нет прав видеть роли этой карточки", code="read_only")
+        rows = (
+            await self.session.execute(select(NavRoleAccess).where(NavRoleAccess.node_id == nav_id))
+        ).scalars().all()
+        return [
+            {"role": row.role_code, "can_read": row.can_read, "can_write": row.can_write}
+            for row in rows
+        ]
+
+    async def set_card_role(
+        self, viewer: Viewer, nav_id: int, role_code: str, *, can_read: bool = True, can_write: bool = False
+    ) -> dict[str, Any]:
+        """Разрешить роль на карточке (или обновить её права)."""
+        node = await self._require(nav_id)
+        access = await self.access(node, viewer)
+        if not (access.can_edit or viewer.is_superadmin):
+            raise ForbiddenAction("Открывать карточку ролям может владелец", code="read_only")
+        code = (role_code or "").strip().lower()
+        if not code:
+            raise ValidationFailed("Укажите роль", code="role_required")
+        if code == ROLE_ADMIN:
+            raise ValidationFailed("Администратору доступ и так открыт", code="role_admin")
+        role = await self.roles.role(code)
+        if role is None and code not in ("user", "guest"):
+            raise ValidationFailed("Неизвестная роль", code="invalid_role")
+        if not can_read:
+            can_write = False
+        grant = (
+            await self.session.execute(
+                select(NavRoleAccess).where(NavRoleAccess.node_id == nav_id, NavRoleAccess.role_code == code)
+            )
+        ).scalar_one_or_none()
+        if grant is None:
+            grant = NavRoleAccess(node_id=nav_id, role_code=code)
+            self.session.add(grant)
+        grant.can_read = bool(can_read)
+        grant.can_write = bool(can_write) and bool(can_read)
+        await self.session.commit()
+        return {"role": code, "can_read": grant.can_read, "can_write": grant.can_write}
+
+    async def remove_card_role(self, viewer: Viewer, nav_id: int, role_code: str) -> None:
+        node = await self._require(nav_id)
+        access = await self.access(node, viewer)
+        if not (access.can_edit or viewer.is_superadmin):
+            raise ForbiddenAction("Закрывать карточку от ролей может владелец", code="read_only")
+        grant = (
+            await self.session.execute(
+                select(NavRoleAccess).where(
+                    NavRoleAccess.node_id == nav_id, NavRoleAccess.role_code == (role_code or "").strip().lower()
+                )
+            )
+        ).scalar_one_or_none()
+        if grant is not None:
+            await self.session.delete(grant)
+            await self.session.commit()
 
     async def _require(self, nav_id: int) -> NavNode:
         node = await self.session.get(NavNode, nav_id)

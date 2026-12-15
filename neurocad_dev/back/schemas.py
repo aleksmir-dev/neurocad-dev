@@ -230,6 +230,9 @@ class NavNodeOut(BaseModel):
     icon: str | None = None
     sort_order: int
     is_shared: bool
+    #: системный узел (папка «Пользователи», папка пользователя) — не удаляется
+    is_system: bool = False
+    system_key: str | None = None
     shared_root_id: int | None = None
     config: dict[str, Any] = Field(default_factory=dict)
     can_edit: bool = False
@@ -284,6 +287,14 @@ class NavFolderOut(BaseModel):
     id: int
     name: str
     depth: int
+
+
+class NavCardRoleIn(BaseModel):
+    """Роль, которой открывается карточка-экземпляр."""
+
+    role: str = Field(min_length=1, max_length=32)
+    can_read: bool = True
+    can_write: bool = False
 
 
 class NavShareIn(BaseModel):

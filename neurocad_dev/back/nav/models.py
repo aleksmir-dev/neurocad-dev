@@ -34,6 +34,7 @@ __all__ = [
     "NavNode",
     "Role",
     "RoleModule",
+    "NavRoleAccess",
     "ROLE_ADMIN",
     "ROLE_USER",
     "ROLE_GUEST",
@@ -149,6 +150,11 @@ class NavNode(TimestampMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     #: part of the uniqueness of sibling names, see :func:`nav_place_key`
     place_key: Mapped[str] = mapped_column(String(32), default=nav_place_key(None), nullable=False)
+    #: системный узел: предопределённая папка «Пользователи» и папка самого
+    #: пользователя — их нельзя удалять и переносить (``system_key``: ``users``
+    #: или ``user:<id>``)
+    is_system: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    system_key: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
     #: domain that opens this branch as the root of a site (see module "generator");
     #: ``domain_status``: pending (ждём TXT) / verified (подтверждён)
     domain: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
@@ -194,6 +200,34 @@ class Role(TimestampMixin, Base):
     rights: Mapped[list["RoleModule"]] = relationship(
         back_populates="role", cascade="all, delete-orphan", lazy="selectin"
     )
+
+
+class NavRoleAccess(Base):
+    """Права роли на конкретную карточку-экземпляр (узел дерева).
+
+    «Любой карточке можно разрешить роль»: строка (``node_id``, ``role_code``)
+    открывает этот экземпляр роли — пользователи роли видят карточку и могут
+    её открыть (``can_read``) / изменить данные (``can_write``). Права
+    наследуются вниз по ветке.
+
+    ``role_code`` — код роли (``admin``/``user``/``guest`` или своя роль):
+    хранится кодом, а не id, чтобы пережить пересоздание роли и совпадать
+    с ``nc_users.role``.
+    """
+
+    __tablename__ = "nc_nav_roles"
+    __table_args__ = (
+        UniqueConstraint("node_id", "role_code", name="uq_nc_nav_roles_node_role"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    node_id: Mapped[int] = mapped_column(
+        BIGINT_COMPAT, ForeignKey("nc_nav.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    role_code: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    can_read: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    can_write: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
 
 class RoleModule(Base):

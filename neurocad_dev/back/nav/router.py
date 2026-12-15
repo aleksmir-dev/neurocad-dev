@@ -43,6 +43,7 @@ from neurocad_dev.back.schemas import (
     NavCreateIn,
     NavFolderOut,
     NavMoveIn,
+    NavCardRoleIn,
     NavShareIn,
     NavTreeOut,
     NavUpdateIn,
@@ -161,6 +162,37 @@ def build_router(manager: AuthManager) -> APIRouter:
         svc: NavService = Depends(nav),  # noqa: B008
     ) -> dict[str, Any]:
         return await svc.restore(who, nav_id)
+
+    @router.get("/nav/{nav_id}/roles")
+    async def card_roles(
+        nav_id: int,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        svc: NavService = Depends(nav),  # noqa: B008
+    ) -> list[dict[str, Any]]:
+        """Роли, которым открыта карточка (владелец или суперадмин)."""
+        return await svc.card_roles(nav_id, who)
+
+    @router.put("/nav/{nav_id}/roles")
+    async def card_role_set(
+        nav_id: int,
+        payload: NavCardRoleIn,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        svc: NavService = Depends(nav),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Разрешить роль на карточке: usuario этой роли видит экземпляр."""
+        return await svc.set_card_role(
+            who, nav_id, payload.role, can_read=payload.can_read, can_write=payload.can_write
+        )
+
+    @router.delete("/nav/{nav_id}/roles/{role_code}")
+    async def card_role_remove(
+        nav_id: int,
+        role_code: str,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        svc: NavService = Depends(nav),  # noqa: B008
+    ) -> dict[str, Any]:
+        await svc.remove_card_role(who, nav_id, role_code)
+        return {"status": "ok"}
 
     @router.post("/nav/{nav_id}/share")
     async def share(

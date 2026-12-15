@@ -394,6 +394,10 @@ class AuthService:
             display_name=(display_name or "").strip() or None,
             verified=verified,
         )
+        # дерево одно: у нового пользователя появляется его папка-корень
+        from neurocad_dev.back.nav.service import NavService
+
+        await NavService(self.session).ensure_user_folder(user)
         result: MailResult | None = None
         if not verified:
             result = await self._send_verification(user)
@@ -493,12 +497,46 @@ class AuthService:
             role="admin",
             is_verified=True,
             is_active=True,
+            is_preset=True,
         )
         user.profile = Profile(display_name="Администратор")
         self.session.add(user)
         await self.session.commit()
         await self.session.refresh(user)
         return user
+
+    async def ensure_preset_users(self, admin: User | None = None) -> None:
+        """Предустановленные пользователи: ``admin`` (помечен) и ``guest``.
+
+        ``guest`` — запись-«заглушка»: без пароля, вход с неё запрещён
+        (роль ``guest``), но она нужна как владелец корня гостевого
+        пространства и как «неудаляемый пользователь» по ТЗ.
+        """
+        admin_user = admin
+        if admin_user is None:
+            admin_user = (
+                await self.session.execute(select(User).where(User.role == "admin").order_by(User.id))
+            ).scalars().first()
+        if admin_user is not None and not admin_user.is_preset:
+            admin_user.is_preset = True
+        guest = (
+            await self.session.execute(select(User).where(User.username == "guest"))
+        ).scalar_one_or_none()
+        if guest is None:
+            guest = User(
+                email="guest@neurocad.local",
+                username="guest",
+                password_hash=None,
+                role="guest",
+                is_verified=True,
+                is_active=True,
+                is_preset=True,
+            )
+            guest.profile = Profile(display_name="Гость")
+            self.session.add(guest)
+        elif not guest.is_preset:
+            guest.is_preset = True
+        await self.session.commit()
 
     # ------------------------------------------------------------------
     # helpers

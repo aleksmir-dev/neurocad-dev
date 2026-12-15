@@ -124,5 +124,7 @@ def user_public(user: User) -> dict[str, Any]:
 
 
 def user_admin(user: User) -> dict[str, Any]:
-    """Same shape as :func:`user_public` (kept separate for future growth)."""
-    return user_public(user)
+    """Same shape as :func:`user_public` + признак предустановленного."""
+    data = user_public(user)
+    data["is_preset"] = bool(getattr(user, "is_preset", False))
+    return data

@@ -145,6 +145,9 @@ class AdminService:
         user = await self.users.create(
             email=email, username=username, password=password, role=role, verified=True
         )
+        from neurocad_dev.back.nav.service import NavService
+
+        await NavService(self.session).ensure_user_folder(user)
         return user_admin(user)
 
     async def update_user(
@@ -164,6 +167,11 @@ class AdminService:
             if is_active is False:
                 raise ForbiddenAction("Нельзя заблокировать себя", code="self_block")
 
+        if user.is_preset and (role is not None or is_active is not None):
+            raise ForbiddenAction(
+                "Предустановленному пользователю нельзя сменить роль или заблокировать его",
+                code="preset_user",
+            )
         if role is not None:
             role = await self._checked_role(role)
             if user.role == "admin" and role != "admin" and await self._is_last_active_admin(user):
@@ -182,6 +190,8 @@ class AdminService:
 
     async def delete_user(self, actor: User, user_id: int) -> None:
         user = await self.users.require(user_id)
+        if user.is_preset:
+            raise ForbiddenAction("Это предустановленный пользователь — удалить нельзя", code="preset_user")
         if user.id == actor.id:
             raise ForbiddenAction("Нельзя удалить свой аккаунт из админки", code="self_delete")
         if user.role == "admin" and await self._is_last_active_admin(user):
