@@ -10,22 +10,25 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, type NavNode } from "@/lib/api";
-import { Alert, Button, Card, CardBody, Loading } from "@/components/ui";
+import { Alert, Button, Card, CardBody, Empty, Loading } from "@/components/ui";
 import { IconRefresh } from "@/components/icons";
-import { errorText, useAsync } from "@/lib/hooks";
+import { errorText, isForbidden, useAsync } from "@/lib/hooks";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
 
 function HtmlPageView({ navId }: ModuleEntryProps) {
   const [node, setNode] = useState<NavNode | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
   const [tick, setTick] = useState(0);
   const { loading } = useAsync(async () => {
     try {
       const next = await api.navNode(navId);
       setNode(next);
       setError(null);
+      setDenied(false);
     } catch (err) {
-      setError(errorText(err));
+      if (isForbidden(err)) setDenied(true);
+      else setError(errorText(err));
     }
     return true;
   }, [navId]);
@@ -64,8 +67,15 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
         </div>
       </div>
 
+      {denied ? (
+        <Card>
+          <CardBody>
+            <Empty title="Нет доступа к этому разделу" description="Раздел закрыт для вас. Войдите под пользователем, которому он открыт." />
+          </CardBody>
+        </Card>
+      ) : null}
       {error ? <Alert kind="error">{error}</Alert> : null}
-      {loading && !node && !error ? (
+      {loading && !node && !error && !denied ? (
         <Card>
           <CardBody>
             <Loading label="Загрузка страницы…" />
@@ -73,7 +83,7 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
         </Card>
       ) : null}
 
-      {node || !error ? (
+      {!denied && (node || !error) ? (
         <Card className="htmlpage-card">
           <CardBody className="htmlpage-frame-wrap">
             <iframe

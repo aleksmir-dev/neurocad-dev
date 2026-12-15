@@ -2,6 +2,7 @@
 
 // Values saved here beat .env; secrets are write-only (server shows has_value).
 import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { api } from "@/lib/api";
 import type { SettingDefinition, SettingsPayload } from "@/lib/api";
@@ -24,7 +25,84 @@ const PROVIDER_HINT: Record<string, string> = {
     "MAX: укажите токен бота и @username. Вход работает в мини-приложении MAX (initData проверяется на сервере).",
 };
 
+/** Стартовая карточка экземпляра webapp (что открывается на "/" его домена). */
+function WebappLandingCard({ navId }: { navId: number }) {
+  const toast = useToast();
+  const [data, setData] = useState<{
+    landingNavId: number | null;
+    cards: { id: number; name: string; module: string; depth: number }[];
+    canEdit: boolean;
+  } | null>(null);
+  const [value, setValue] = useState<string>("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .webappLanding(navId)
+      .then((d) => {
+        setData(d);
+        setValue(d.landingNavId ? String(d.landingNavId) : "");
+      })
+      .catch((err) => setError(errorText(err)));
+  }, [navId]);
+
+  if (error) return <Alert kind="error">{error}</Alert>;
+  if (!data) return <Loading label="Загрузка…" />;
+  if (!data.canEdit) return null;
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.webappSetLanding(navId, value ? Number(value) : null);
+      setValue(res.landingNavId ? String(res.landingNavId) : "");
+      toast("Стартовая карточка сохранена", "success");
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="settings-card">
+      <CardHeader title="Стартовая карточка" />
+      <CardBody className="stack-sm">
+        <p className="settings-hint" style={{ margin: 0 }}>
+          Что открывать на «/» домена этого приложения (гостю и пользователям). Например, «Каталог страниц»
+          — тогда сразу откроется он. Пусто — Навигатор. Если у гостя нет доступа к карточке, он увидит
+          «Нет доступа к этому разделу».
+        </p>
+        <div className="row wrap" style={{ gap: 8, alignItems: "center" }}>
+          <select
+            className="input"
+            style={{ minWidth: 280 }}
+            value={value}
+            disabled={busy}
+            onChange={(e) => setValue(e.target.value)}
+          >
+            <option value="">— Навигатор (по умолчанию) —</option>
+            {data.cards.map((c) => (
+              <option key={c.id} value={String(c.id)}>
+                {"· ".repeat(c.depth)}
+                {c.name} ({c.module})
+              </option>
+            ))}
+          </select>
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => void save()}>
+            Сохранить
+          </Button>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
 export function AdminSettingsPage() {
+  const location = useLocation();
+  const webappMatch = /^\/core\/webapp\/(\d+)\/settings/.exec(location.pathname);
+  const webappNavId = webappMatch ? Number(webappMatch[1]) : null;
   const toast = useToast();
   const { reloadConfig } = useAuth();
   const [data, setData] = useState<SettingsPayload | null>(null);
@@ -128,6 +206,12 @@ export function AdminSettingsPage() {
       {error ? (
         <div style={{ marginBottom: 14 }}>
           <Alert kind="error">{error}</Alert>
+        </div>
+      ) : null}
+
+      {webappNavId !== null ? (
+        <div style={{ marginBottom: 12 }}>
+          <WebappLandingCard navId={webappNavId} />
         </div>
       ) : null}
 

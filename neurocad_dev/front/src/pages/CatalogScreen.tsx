@@ -14,7 +14,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/lib/api";
 import { Alert, Button, Card, CardBody, CardHeader, Empty, Loading } from "@/components/ui";
 import { IconRefresh } from "@/components/icons";
-import { errorText } from "@/lib/hooks";
+import { errorText, isForbidden } from "@/lib/hooks";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
 import {
   flattenCatalog,
@@ -27,8 +27,11 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
   const pageNavId = Number(params.pageNavId ?? 0) || null;
   const [title, setTitle] = useState("");
   const [tree, setTree] = useState<CatalogBranch[]>([]);
+  const [canWrite, setCanWrite] = useState(false);
+  const [defaultPage, setDefaultPage] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
   const [tick, setTick] = useState(0);
 
   const load = useCallback(async () => {
@@ -36,16 +39,25 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
       const data = await api.catalogMenu(navId);
       setTitle(data.title || "");
       setTree(data.tree?.items ?? []);
+      setCanWrite(Boolean(data.canWrite));
+      setDefaultPage(data.defaultNavId ?? data.tree?.defaultNavId ?? null);
       setError(null);
+      setDenied(false);
       setCatalogSidebar({
         navId,
         title: data.title || "Каталог",
-        canWrite: Boolean(data.can_write),
+        canWrite: Boolean(data.canWrite),
         tree: data.tree?.items ?? [],
       });
     } catch (err) {
-      setError(errorText(err));
+      if (isForbidden(err)) {
+        setDenied(true);
+        setError(null);
+      } else {
+        setError(errorText(err));
+      }
       setTree([]);
+      setCatalogSidebar(null);
     } finally {
       setLoading(false);
     }
@@ -86,10 +98,23 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
     };
   }, [refresh]);
 
+  const setDefaultPageAction = useCallback(
+    async (id: number | null) => {
+      try {
+        await api.catalogSetDefault(navId, id);
+        setDefaultPage(id);
+      } catch (err) {
+        setError(errorText(err));
+      }
+    },
+    [navId],
+  );
+
   // первая страница дерева — открываем её, если в адресе ещё нет страницы
   const flat = useMemo(() => flattenCatalog(tree), [tree]);
   const firstPage = flat.find((b) => b.navId);
-  const activePage = pageNavId ?? firstPage?.navId ?? null;
+  // страница по умолчанию: из адреса → заданная в свойствах каталога → первая в дереве
+  const activePage = pageNavId ?? defaultPage ?? firstPage?.navId ?? null;
 
   // ассистент может править и страницу каталога (html_page_*): контекст = открытая страница
   useEffect(() => {
@@ -109,14 +134,42 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
       <div className="page-head page-head--slim">
         <h1 className="page-title">{title || "Каталог страниц"}</h1>
         <div className="page-head-actions">
+          {canWrite && flat.filter((b) => b.navId).length > 0 ? (
+            <label className="row" style={{ gap: 6, alignItems: "center", fontSize: 13 }}>
+              <span className="muted">По умолчанию:</span>
+              <select
+                className="input"
+                style={{ height: 30, padding: "0 8px", fontSize: 13 }}
+                value={defaultPage ? String(defaultPage) : ""}
+                onChange={(e) => void setDefaultPageAction(e.target.value ? Number(e.target.value) : null)}
+                title="Какая страница открывается при входе в каталог"
+              >
+                <option value="">первая в дереве</option>
+                {flat
+                  .filter((b) => b.navId)
+                  .map((b) => (
+                    <option key={b.navId} value={String(b.navId)}>
+                      {b.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          ) : null}
           <Button variant="ghost" size="sm" className="btn-icon" onClick={refresh} title="Обновить" aria-label="Обновить">
             <IconRefresh size={15} />
           </Button>
         </div>
       </div>
 
+      {denied ? (
+        <Card>
+          <CardBody>
+            <Empty title="Нет доступа к этому разделу" description="Раздел закрыт для вас. Войдите под пользователем, которому он открыт." />
+          </CardBody>
+        </Card>
+      ) : null}
       {error ? <Alert kind="error">{error}</Alert> : null}
-      {loading ? (
+      {!denied && loading ? (
         <Card>
           <CardBody>
             <Loading label="Загрузка каталога…" />
@@ -124,7 +177,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         </Card>
       ) : null}
 
-      {!loading && !error && flat.length === 0 ? (
+      {!denied && !loading && !error && flat.length === 0 ? (
         <Card>
           <CardBody>
             <Empty
@@ -135,7 +188,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         </Card>
       ) : null}
 
-      {!loading && activePage ? (
+      {!denied && !loading && activePage ? (
         <Card className="htmlpage-card">
           <CardHeader
             title={activeBranch?.title || "Страница"}
@@ -157,7 +210,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         </Card>
       ) : null}
 
-      {!loading && flat.length > 0 && !activePage ? (
+      {!denied && !loading && flat.length > 0 && !activePage ? (
         <Card>
           <CardBody className="stack-sm">
             <div className="muted">Выберите страницу в дереве каталога слева (или попросите ассистента добавить страницы).</div>

@@ -115,6 +115,12 @@ class AuthSettings(BaseSettings):
     # --- urls ----------------------------------------------------------
     base_url: str = Field(default="", validation_alias="BASE_URL")
 
+    # --- приложения (экземпляры webapp) --------------------------------
+    #: по умолчанию выключено: каркас — одно приложение (корневой webapp),
+    #: модуль webapp не предлагается для карточек и не принимается сервером.
+    #: Включается владельцем установки в .env.
+    app_provider: bool = Field(default=False, validation_alias="APP_PROVIDER")
+
     # --- rate limits (attempts / window seconds) -----------------------
     login_rate_limit: int = Field(default=10, validation_alias="AUTH_LOGIN_RATE_LIMIT")
     login_rate_window: int = Field(default=300, validation_alias="AUTH_LOGIN_RATE_WINDOW")

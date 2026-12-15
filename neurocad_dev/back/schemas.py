@@ -257,6 +257,9 @@ class NavTreeOut(BaseModel):
     root_id: int | None = None
     #: имя корня-сайта (для webapp-домена: имя экземпляра)
     root_name: str | None = None
+    #: стартовая карточка экземпляра webapp (что открывать на "/" домена)
+    landing_nav_id: int | None = None
+    landing_module: str | None = None
 
 
 class NavCreateIn(BaseModel):

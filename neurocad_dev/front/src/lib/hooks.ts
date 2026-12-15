@@ -34,6 +34,11 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   return { data, error, loading, reload: run, setData };
 }
 
+/** Ошибка доступа (403/404 от сервера): раздел закрыт для текущего зрителя. */
+export function isForbidden(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 403 || err.status === 404);
+}
+
 export function errorText(err: unknown): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof Error) return err.message;

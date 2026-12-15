@@ -149,8 +149,11 @@ def is_webapp_instance_id(nav_id: int | None) -> bool:
 class NavService:
     """Reads and mutates the tree, enforcing ownership and sharing rules."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, *, app_provider: bool = False) -> None:
         self.session = session
+        #: создание экземпляров webapp (дочерних приложений) разрешено? По
+        #: умолчанию нет — MIT-каркас обслуживает одно корневое приложение.
+        self.app_provider = bool(app_provider)
         self.roles = RoleService(session)
 
     # ---- reading ------------------------------------------------------
@@ -271,6 +274,9 @@ class NavService:
         out: list[dict[str, Any]] = []
         for row in rows:
             if not (viewer.is_superadmin or row.name in visible):
+                continue
+            if row.name == WEBAPP_MODULE and not self.app_provider:
+                # модуль webapp не предлагается для карточек (каркас — одно приложение)
                 continue
             item: dict[str, Any] = {"name": row.name, "title": row.title or row.name}
             meta = _module_meta(row.name)
@@ -618,6 +624,9 @@ class NavService:
             raise ValidationFailed("Для карточки выберите модуль", code="module_required")
 
         if module is not None:
+            if module == WEBAPP_MODULE and not self.app_provider:
+                # как будто модуля нет: каркас — одно приложение
+                raise ValidationFailed("Модуль не установлен", code="module_missing")
             if not await self.roles.can_access(viewer.role, module):
                 raise ForbiddenAction("Нет доступа к этому модулю", code="module_forbidden")
             entry = (await self.session.execute(select(NavModule).where(NavModule.name == module))).scalar_one_or_none()

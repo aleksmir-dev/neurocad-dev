@@ -31,6 +31,18 @@ function HomeRoute() {
   );
 }
 
+/** Экран модуля (карточка): открыт и гостю — доступ решает сервер
+ *  («Нет доступа к этому разделу» если карточка не открыта гостю). */
+function CoreRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <Splash />;
+  return (
+    <Layout data-guest={!user || undefined}>
+      <ModuleHostPage />
+    </Layout>
+  );
+}
+
 function Splash() {
   return (
     <div className="auth-wrap">
@@ -98,8 +110,6 @@ export function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route path="core/:module/:navId" element={<ModuleHostPage />} />
-        <Route path="core/:module/:navId/*" element={<ModuleHostPage />} />
         <Route path="modules" element={<ModulesPage />} />
         {/* Экземпляр webapp: системные разделы живут внутри него: /core/webapp/<navId>/users|roles|settings|profile (/core/webapp/0/... — корневой) */}
         <Route
@@ -145,9 +155,9 @@ export function AppRoutes() {
         }
       />
       <Route path="/" element={<HomeRoute />} />
-      {/* a card opened from the shared catalogue while signed out */}
-      <Route path="/core/:module/:navId" element={<ModuleHostPage />} />
-      <Route path="/core/:module/:navId/*" element={<ModuleHostPage />} />
+      {/* экраны модулей-карточек: открыты и гостю; доступ проверяет сервер */}
+      <Route path="/core/:module/:navId" element={<CoreRoute />} />
+      <Route path="/core/:module/:navId/*" element={<CoreRoute />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

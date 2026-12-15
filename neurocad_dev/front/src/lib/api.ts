@@ -158,6 +158,10 @@ export interface NavTree {
   /** домен ветки, если каталог открыт по Host (п.13) */
   domain?: string | null;
   rootId?: number | null;
+  rootName?: string | null;
+  /** стартовая карточка экземпляра webapp: что открывать на "/" его домена */
+  landingNavId?: number | null;
+  landingModule?: string | null;
 }
 
 export interface NavDomainInfo {
@@ -491,16 +495,39 @@ export const api = {
 
   // ---- модуль «Каталог страниц» ----------------------------------------
   catalogMenu: (navId: number) =>
-    get<{ nav_id: number; title: string; can_write: boolean; tree: { items: CatalogBranch[] } }>(
-      "/catalog/menu",
+    get<{
+      navId: number;
+      title: string;
+      canWrite: boolean;
+      tree: { items: CatalogBranch[]; defaultNavId?: number };
+      defaultNavId?: number | null;
+    }>("/catalog/menu", { nav_id: navId }),
+  catalogTree: (navId: number) =>
+    get<{ navId: number; title: string; tree: { items: CatalogBranch[] }; defaultNavId?: number | null }>(
+      "/catalog/tree",
       { nav_id: navId },
     ),
-  catalogTree: (navId: number) =>
-    get<{ nav_id: number; title: string; tree: { items: CatalogBranch[] } }>("/catalog/tree", { nav_id: navId }),
+  catalogSetDefault: (navId: number, pageNavId: number | null) =>
+    put<{ ok: boolean; defaultNavId: number | null }>("/catalog/default", { page_nav_id: pageNavId }, { nav_id: navId }),
   catalogSaveTree: (navId: number, items: CatalogBranch[], title?: string) =>
     put<{ ok: boolean }>("/catalog/tree", { items }, { nav_id: navId, title }),
   catalogToolCall: (navId: number, body: { name: string; input: Record<string, unknown> }) =>
     post<{ result: Record<string, unknown> }>("/catalog/tools/call", { ...body, nav_id: navId }),
+
+  // ---- webapp: стартовая карточка экземпляра ----------------------------
+  webappLanding: (navId: number) =>
+    get<{
+      navId: number;
+      landingNavId: number | null;
+      landingModule: string | null;
+      cards: { id: number; name: string; module: string; depth: number }[];
+      canEdit: boolean;
+    }>("/webapp/landing", { nav_id: navId }),
+  webappSetLanding: (navId: number, landingNavId: number | null) =>
+    put<{ ok: boolean; landingNavId: number | null; landingModule: string | null }>("/webapp/landing", {
+      navId,
+      landingNavId,
+    }),
 
   // ---- module catalogue and roles (superadmin) -------------------------
   coreModules: () => get<ModuleInfo[]>("/core/modules"),

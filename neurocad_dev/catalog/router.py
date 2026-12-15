@@ -98,7 +98,15 @@ def _normalise_tree(tree: Any) -> dict[str, Any]:
             out.append(node)
         return out
 
-    return {"items": clean(tree["items"])}
+    out: dict[str, Any] = {"items": clean(tree["items"])}
+    # страница по умолчанию (какая открывается, если выбрана карточка каталога)
+    default_id = tree.get("default_nav_id")
+    if default_id is not None:
+        try:
+            out["default_nav_id"] = int(default_id)
+        except (TypeError, ValueError):
+            pass
+    return out
 
 
 def _find(items: list[dict[str, Any]], nav_id: int) -> tuple[list[dict[str, Any]], int] | None:
@@ -112,6 +120,21 @@ def _find(items: list[dict[str, Any]], nav_id: int) -> tuple[list[dict[str, Any]
             if found is not None:
                 return found
     return None
+
+
+def _all_nav_ids(items: list[dict[str, Any]]) -> set[int]:
+    ids: set[int] = set()
+    for item in items:
+        if isinstance(item.get("nav_id"), int):
+            ids.add(item["nav_id"])
+        kids = item.get("children")
+        if isinstance(kids, list):
+            ids |= _all_nav_ids(kids)
+    return ids
+
+
+class DefaultPageIn(BaseModel):
+    page_nav_id: int | None = None
 
 
 class TreeIn(BaseModel):
@@ -307,6 +330,15 @@ def _tool_specs() -> list[dict[str, Any]]:
             },
         },
         {
+            "name": "catalog_set_default",
+            "description": "Задать страницу каталога по умолчанию (которая откроется при входе в каталог).",
+            "input_schema": {
+                "type": "object",
+                "properties": {"page_nav_id": {"type": "integer", "description": "nav_id страницы из дерева"}},
+                "required": ["page_nav_id"],
+            },
+        },
+        {
             "name": "catalog_remove",
             "description": "Убрать ветку из дерева каталога (сама карточка htmlpage остаётся в навигаторе).",
             "input_schema": {
@@ -350,6 +382,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             "title": title,
             "can_write": bool(access.can_write),
             "tree": row["tree"],
+            "default_nav_id": row["tree"].get("default_nav_id"),
         }
 
     @router.get("/tree")
@@ -360,7 +393,12 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         node, _ = await _access(request, session, nav_id)
         row = await _get_row(session, nav_id)
-        return {"nav_id": nav_id, "title": row["title"] or node.name, "tree": row["tree"]}
+        return {
+            "nav_id": nav_id,
+            "title": row["title"] or node.name,
+            "tree": row["tree"],
+            "default_nav_id": row["tree"].get("default_nav_id"),
+        }
 
     @router.put("/tree")
     async def put_tree(
@@ -375,6 +413,28 @@ def build_router(manager: AuthManager) -> APIRouter:
             raise HTTPException(status_code=403, detail="Нет права изменять каталог")
         saved = await _put_row(session, nav_id, title, {"items": payload.items})
         return {"ok": True, **saved}
+
+    @router.put("/default")
+    async def put_default(
+        payload: DefaultPageIn,
+        request: Request,
+        nav_id: int = Query(...),
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Страница каталога по умолчанию (открывается, когда выбрана карточка каталога)."""
+        _, access = await _access(request, session, nav_id)
+        if not access.can_write:
+            raise HTTPException(status_code=403, detail="Нет права изменять каталог")
+        row = await _get_row(session, nav_id)
+        tree = dict(row["tree"])
+        if payload.page_nav_id is None:
+            tree.pop("default_nav_id", None)
+        else:
+            if int(payload.page_nav_id) not in _all_nav_ids(tree["items"]):
+                raise HTTPException(status_code=400, detail="Страницы нет в дереве каталога")
+            tree["default_nav_id"] = int(payload.page_nav_id)
+        saved = await _put_row(session, nav_id, None, tree)
+        return {"ok": True, "default_nav_id": saved["tree"].get("default_nav_id"), "tree": saved["tree"]}
 
     # ---- инструменты LLM ------------------------------------------------
 
@@ -472,6 +532,14 @@ def build_router(manager: AuthManager) -> APIRouter:
                 items.append(branch)
             saved = await _put_row(session, nav_id, None, {"items": items})
             return {"result": {"moved": True, "tree": saved["tree"]}}
+
+        if payload.name == "catalog_set_default":
+            page_nav_id = int(args.get("page_nav_id") or 0)
+            if page_nav_id not in _all_nav_ids(items):
+                raise HTTPException(status_code=400, detail="Страницы нет в дереве каталога")
+            tree = {"items": items, "default_nav_id": page_nav_id}
+            saved = await _put_row(session, nav_id, None, tree)
+            return {"result": {"default_nav_id": page_nav_id, "tree": saved["tree"]}}
 
         if payload.name == "catalog_remove":
             target_id = int(args.get("nav_id") or 0)

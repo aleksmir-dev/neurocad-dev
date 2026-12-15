@@ -104,6 +104,11 @@ export function NavCatalogPage() {
         return;
       }
       const tree = await api.navTree(wanted);
+      // домен экземпляра webapp: на "/" открываем стартовую карточку (если задана)
+      if (tree.landingNavId && tree.landingModule) {
+        navigate(`/core/${tree.landingModule}/${tree.landingNavId}`, { replace: true });
+        return;
+      }
       setItems(tree.items);
       setSpaces(tree.spaces);
       setIsGuest(tree.isGuest);

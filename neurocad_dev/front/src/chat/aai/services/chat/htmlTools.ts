@@ -94,6 +94,15 @@ export function catalogTools(): ClientToolDef[] {
       },
     },
     {
+      name: 'catalog_set_default',
+      description: 'Задать страницу каталога по умолчанию (которая откроется при входе в каталог).',
+      input_schema: {
+        type: 'object',
+        properties: { page_nav_id: { type: 'integer', description: 'nav_id страницы из дерева' } },
+        required: ['page_nav_id'],
+      },
+    },
+    {
       name: 'catalog_remove',
       description: 'Убрать ветку из дерева каталога (карточка htmlpage остаётся в навигаторе).',
       input_schema: { type: 'object', properties: { nav_id: { type: 'integer' } }, required: ['nav_id'] },
@@ -173,7 +182,7 @@ export type ToolResult = { tool_use_id: string; name: string; content: string; i
 /** Исполнить вызов клиентского инструмента на сервере модуля. */
 const CATALOG_TOOLS = [
   'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page',
-  'catalog_link_page', 'catalog_move', 'catalog_remove',
+  'catalog_link_page', 'catalog_move', 'catalog_remove', 'catalog_set_default',
 ]
 
 export async function runHtmlTool(name: string, input: Record<string, unknown>): Promise<ToolResult> {

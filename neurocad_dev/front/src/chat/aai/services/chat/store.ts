@@ -1031,7 +1031,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           if (
             event.type === 'content_block_start' &&
             event.content_block.type === 'tool_use' &&
-            [...['html_page_get', 'html_page_set', 'html_page_append'], 'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page', 'catalog_link_page', 'catalog_move', 'catalog_remove'].includes(event.content_block.name)
+            [...['html_page_get', 'html_page_set', 'html_page_append'], 'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page', 'catalog_link_page', 'catalog_move', 'catalog_remove', 'catalog_set_default'].includes(event.content_block.name)
           ) {
             const call = {
               id: event.content_block.id,

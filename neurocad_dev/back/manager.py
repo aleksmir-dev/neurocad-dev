@@ -92,7 +92,7 @@ class AuthManager:
         return AdminService(self.settings, session, nav_id)
 
     def nav_service(self, session: AsyncSession) -> NavService:
-        return NavService(session)
+        return NavService(session, app_provider=bool(self.settings.app_provider))
 
     def role_service(self, session: AsyncSession, nav_id: int = 0) -> RoleService:
         return RoleService(session, nav_id)

@@ -152,7 +152,7 @@ def create_app(
 
     app.include_router(build_htmlpage_router(manager))
     register_module_document(htmlpage_router.MODULE_NAME, htmlpage_router)
-    app.include_router(build_webapp_router())
+    app.include_router(build_webapp_router(manager))
     register_module_document(webapp_router.MODULE_NAME, webapp_router)
     app.include_router(build_catalog_router(manager))
     register_module_document(catalog_router.MODULE_NAME, catalog_router)

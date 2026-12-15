@@ -91,6 +91,9 @@ def build_router(manager: AuthManager) -> APIRouter:
             if getattr(branch, "module", None) == "webapp":
                 node = await svc.node(branch.id, who)
                 items = list(node.get("children") or [])
+                from neurocad_dev.webapp.module import landing_nav_id as _webapp_landing
+
+                landing_id, landing_module = await _webapp_landing(session, branch.id)
                 return {
                     "space": "shared",
                     "spaces": list(who.spaces),
@@ -99,6 +102,8 @@ def build_router(manager: AuthManager) -> APIRouter:
                     "domain": branch.domain,
                     "root_id": branch.id,
                     "root_name": branch.name,
+                    "landing_nav_id": landing_id,
+                    "landing_module": landing_module,
                 }
             items = [await svc.node(branch.id, who)]
             return {
@@ -110,11 +115,17 @@ def build_router(manager: AuthManager) -> APIRouter:
                 "root_id": branch.id,
             }
         items = await svc.tree(who, space)
+        # корневой webapp (домен сайта): стартовая карточка из его настроек
+        from neurocad_dev.webapp.module import landing_nav_id as _webapp_landing
+
+        landing_id, landing_module = await _webapp_landing(session, 0)
         return {
             "space": space if space in who.spaces else who.spaces[0],
             "spaces": list(who.spaces),
             "is_guest": not who.is_authenticated,
             "items": items,
+            "landing_nav_id": landing_id,
+            "landing_module": landing_module,
         }
 
     @router.post("/nav", status_code=201)
@@ -238,6 +249,8 @@ def build_router(manager: AuthManager) -> APIRouter:
         """
         node = await session.get(domain_svc.NavNode, nav_id)
         if node is None or node.is_delete:
+            raise domain_svc.NotFound("Ветка не найдена")
+        if getattr(node, "module", None) == "webapp" and not manager.settings.app_provider:
             raise domain_svc.NotFound("Ветка не найдена")
         if not who.is_superadmin and node.user_id != who.user_id:
             raise domain_svc.ForbiddenAction("Домен привязывает владелец", code="not_owner")
@@ -413,6 +426,8 @@ def build_router(manager: AuthManager) -> APIRouter:
         rows = (await session.execute(select(NavModule).order_by(NavModule.name))).scalars().all()
         out: list[ModuleOut] = []
         for row in rows:
+            if row.name == WEBAPP and not manager.settings.app_provider:
+                continue  # не показываем модуль webapp, пока провайдер выключен
             meta = _module_meta(row.name)
             out.append(
                 ModuleOut(
