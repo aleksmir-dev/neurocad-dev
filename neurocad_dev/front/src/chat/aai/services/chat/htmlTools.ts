@@ -24,6 +24,83 @@ export function activeHtmlNavId(): number | null {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+/** id открытого каталога страниц (ставит CatalogScreen; 0/null — нет). */
+export function activeCatalogNavId(): number | null {
+  const raw = (globalThis as { __neurocadCatalogNavId__?: number | null }).__neurocadCatalogNavId__
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** Инструменты агента «Каталог страниц» (когда открыт экран каталога). */
+export function catalogTools(): ClientToolDef[] {
+  if (activeCatalogNavId() === null) return []
+  return [
+    {
+      name: 'catalog_get_tree',
+      description: 'Прочитать дерево каталога страниц (JSON {"items": [{title, nav_id, children}]}).',
+      input_schema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'catalog_set_tree',
+      description:
+        'Заменить дерево каталога целиком. items — ветки {title, nav_id?, children?}; nav_id — карточка модуля htmlpage.',
+      input_schema: {
+        type: 'object',
+        properties: { items: { type: 'array', description: 'Ветки дерева', items: { type: 'object' } } },
+        required: ['items'],
+      },
+    },
+    {
+      name: 'catalog_from_folder',
+      description:
+        'Построить каталог из папки навигатора: для каждой карточки папки создать карточку htmlpage и включить в дерево (вложенные папки — вложенные ветки). Если folder_id не задан — из папки, где лежит каталог.',
+      input_schema: {
+        type: 'object',
+        properties: { folder_id: { type: 'integer', description: 'ID папки навигатора' } },
+      },
+    },
+    {
+      name: 'catalog_add_page',
+      description: 'Создать новую карточку «HTML-страница» и добавить её в дерево каталога.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Название страницы' },
+          parent_nav_id: { type: 'integer', description: 'Ветка-родитель в дереве (nav_id)' },
+        },
+        required: ['title'],
+      },
+    },
+    {
+      name: 'catalog_link_page',
+      description: 'Добавить в дерево каталога существующую карточку «HTML-страница» (по её nav_id).',
+      input_schema: {
+        type: 'object',
+        properties: {
+          page_nav_id: { type: 'integer', description: 'nav_id карточки htmlpage' },
+          title: { type: 'string', description: 'Подпись в дереве' },
+          parent_nav_id: { type: 'integer', description: 'Ветка-родитель в дереве' },
+        },
+        required: ['page_nav_id'],
+      },
+    },
+    {
+      name: 'catalog_move',
+      description: 'Перенести ветку дерева (по nav_id) в родитель parent_nav_id (пусто — в корень).',
+      input_schema: {
+        type: 'object',
+        properties: { nav_id: { type: 'integer' }, parent_nav_id: { type: 'integer' } },
+        required: ['nav_id'],
+      },
+    },
+    {
+      name: 'catalog_remove',
+      description: 'Убрать ветку из дерева каталога (карточка htmlpage остаётся в навигаторе).',
+      input_schema: { type: 'object', properties: { nav_id: { type: 'integer' } }, required: ['nav_id'] },
+    },
+  ]
+}
+
 export function htmlPageTools(): ClientToolDef[] {
   if (activeHtmlNavId() === null) return []
   return [
@@ -78,14 +155,70 @@ export function htmlPagePrompt(): string {
   )
 }
 
+/** Системная подсказка агента каталога (когда открыт экран каталога). */
+export function catalogPrompt(): string {
+  if (activeCatalogNavId() === null) return ''
+  return (
+    '\n\nСейчас пользователь открыл карточку модуля «Каталог страниц». ' +
+    'Дерево каталога правишь инструментами catalog_* (catalog_get_tree, catalog_set_tree, catalog_from_folder, ' +
+    'catalog_add_page, catalog_link_page, catalog_move, catalog_remove). ' +
+    'Страницы каталога — карточки «HTML-страница» (ссылки по nav_id); их контент создаёшь и правишь html_page_set/append ' +
+    '(сейчас открыта страница — html_page_* работают по ней; для другой страницы сначала открой её). ' +
+    'Не проси пользователя править дерево руками — делай сам и коротко отчитывайся.'
+  )
+}
+
 export type ToolResult = { tool_use_id: string; name: string; content: string; is_error?: boolean }
 
 /** Исполнить вызов клиентского инструмента на сервере модуля. */
+const CATALOG_TOOLS = [
+  'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page',
+  'catalog_link_page', 'catalog_move', 'catalog_remove',
+]
+
 export async function runHtmlTool(name: string, input: Record<string, unknown>): Promise<ToolResult> {
-  const navId = activeHtmlNavId()
   const toolUseId = String((input as { _toolUseId?: string })._toolUseId ?? '')
   const clean: Record<string, unknown> = { ...input }
   delete clean._toolUseId
+
+  if (CATALOG_TOOLS.includes(name)) {
+    const catId = activeCatalogNavId()
+    if (catId === null) {
+      return { tool_use_id: toolUseId, name, content: JSON.stringify({ error: 'Каталог не открыт' }), is_error: true }
+    }
+    try {
+      const res = await fetch('/catalog/tools/call', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ name, input: clean, nav_id: catId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        return {
+          tool_use_id: toolUseId,
+          name,
+          content: JSON.stringify({ error: (data as { detail?: string }).detail ?? `HTTP ${res.status}` }),
+          is_error: true,
+        }
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('neurocad:catalog-changed'))
+      } catch {
+        /* ignore */
+      }
+      return { tool_use_id: toolUseId, name, content: JSON.stringify((data as { result?: unknown }).result ?? {}) }
+    } catch (err) {
+      return {
+        tool_use_id: toolUseId,
+        name,
+        content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+        is_error: true,
+      }
+    }
+  }
+
+  const navId = activeHtmlNavId()
   if (navId === null || !['html_page_get', 'html_page_set', 'html_page_append'].includes(name)) {
     return {
       tool_use_id: toolUseId,

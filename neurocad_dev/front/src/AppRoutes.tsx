@@ -99,6 +99,7 @@ export function AppRoutes() {
         }
       >
         <Route path="core/:module/:navId" element={<ModuleHostPage />} />
+        <Route path="core/:module/:navId/*" element={<ModuleHostPage />} />
         <Route path="modules" element={<ModulesPage />} />
         {/* Экземпляр webapp: системные разделы живут внутри него: /core/webapp/<navId>/users|roles|settings|profile (/core/webapp/0/... — корневой) */}
         <Route
@@ -146,6 +147,7 @@ export function AppRoutes() {
       <Route path="/" element={<HomeRoute />} />
       {/* a card opened from the shared catalogue while signed out */}
       <Route path="/core/:module/:navId" element={<ModuleHostPage />} />
+      <Route path="/core/:module/:navId/*" element={<ModuleHostPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

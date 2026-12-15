@@ -1,0 +1,191 @@
+// neurocad_dev/front/src/pages/CatalogScreen.tsx
+//
+// Экран модуля «Каталог страниц» (/core/catalog/<navId>[/page/<pageNavId>]).
+//
+// Каталог — дерево-оглавление, ссылающееся на карточки «HTML-страница».
+// Ручного редактора дерева нет: дерево правит агент (LLM в чате) инструментами
+// catalog_* ; экран показывает выбранную страницу (iframe htmlpage) и
+// публикует дерево в сайдбар (Layout перехватывает левое меню: «Навигатор» +
+// пункт-название каталога с деревом страниц).
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+import { api } from "@/lib/api";
+import { Alert, Button, Card, CardBody, CardHeader, Empty, Loading } from "@/components/ui";
+import { IconRefresh } from "@/components/icons";
+import { errorText } from "@/lib/hooks";
+import { defineModule, type ModuleEntryProps } from "@/lib/modules";
+import {
+  flattenCatalog,
+  setCatalogSidebar,
+  type CatalogBranch,
+} from "@/lib/catalog";
+
+function CatalogView({ navId, params }: ModuleEntryProps) {
+  const navigate = useNavigate();
+  const pageNavId = Number(params.pageNavId ?? 0) || null;
+  const [title, setTitle] = useState("");
+  const [tree, setTree] = useState<CatalogBranch[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api.catalogMenu(navId);
+      setTitle(data.title || "");
+      setTree(data.tree?.items ?? []);
+      setError(null);
+      setCatalogSidebar({
+        navId,
+        title: data.title || "Каталог",
+        canWrite: Boolean(data.can_write),
+        tree: data.tree?.items ?? [],
+      });
+    } catch (err) {
+      setError(errorText(err));
+      setTree([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [navId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // выйдя с экрана каталога — снимаем перехват меню
+  useEffect(() => {
+    return () => setCatalogSidebar(null);
+  }, []);
+
+  // открытая страница каталога — контекст инструментов чата (catalog_* + html_page_*)
+  useEffect(() => {
+    (globalThis as { __neurocadCatalogNavId__?: number | null }).__neurocadCatalogNavId__ = navId;
+    return () => {
+      (globalThis as { __neurocadCatalogNavId__?: number | null }).__neurocadCatalogNavId__ = null;
+    };
+  }, [navId]);
+
+  // ассистент правит каталог/страницу в чате — перечитываем дерево и iframe
+  const refresh = useCallback(() => {
+    setTick((v) => v + 1);
+    void load();
+  }, [load]);
+  useEffect(() => {
+    const onFocus = () => refresh();
+    const onChanged = () => refresh();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("neurocad:htmlpage-changed", onChanged);
+    window.addEventListener("neurocad:catalog-changed", onChanged);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("neurocad:htmlpage-changed", onChanged);
+      window.removeEventListener("neurocad:catalog-changed", onChanged);
+    };
+  }, [refresh]);
+
+  // первая страница дерева — открываем её, если в адресе ещё нет страницы
+  const flat = useMemo(() => flattenCatalog(tree), [tree]);
+  const firstPage = flat.find((b) => b.navId);
+  const activePage = pageNavId ?? firstPage?.navId ?? null;
+
+  // ассистент может править и страницу каталога (html_page_*): контекст = открытая страница
+  useEffect(() => {
+    (globalThis as { __neurocadHtmlNavId__?: number | null }).__neurocadHtmlNavId__ = activePage ?? null;
+    return () => {
+      (globalThis as { __neurocadHtmlNavId__?: number | null }).__neurocadHtmlNavId__ = null;
+    };
+  }, [activePage]);
+  const activeBranch = flat.find((b) => b.navId === activePage);
+  const openPage = useCallback(
+    (id: number) => navigate(`/core/catalog/${navId}/page/${id}`),
+    [navigate, navId],
+  );
+
+  return (
+    <div className="page htmlpage-screen">
+      <div className="page-head page-head--slim">
+        <h1 className="page-title">{title || "Каталог страниц"}</h1>
+        <div className="page-head-actions">
+          <Button variant="ghost" size="sm" className="btn-icon" onClick={refresh} title="Обновить" aria-label="Обновить">
+            <IconRefresh size={15} />
+          </Button>
+        </div>
+      </div>
+
+      {error ? <Alert kind="error">{error}</Alert> : null}
+      {loading ? (
+        <Card>
+          <CardBody>
+            <Loading label="Загрузка каталога…" />
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {!loading && !error && flat.length === 0 ? (
+        <Card>
+          <CardBody>
+            <Empty
+              title="Каталог пуст"
+              description="Попросите ассистента в чате: «создай каталог страниц из папки …» или «добавь страницу …»."
+            />
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {!loading && activePage ? (
+        <Card className="htmlpage-card">
+          <CardHeader
+            title={activeBranch?.title || "Страница"}
+            aside={
+              <Link className="btn btn-sm" to={`/core/htmlpage/${activePage}`}>
+                Открыть карточку
+              </Link>
+            }
+          />
+          <CardBody className="htmlpage-frame-wrap">
+            <iframe
+              key={`${activePage}-${tick}`}
+              className="htmlpage-frame"
+              title={activeBranch?.title || "Страница"}
+              src={`/htmlpage/render/${activePage}?t=${tick}`}
+              sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+            />
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {!loading && flat.length > 0 && !activePage ? (
+        <Card>
+          <CardBody className="stack-sm">
+            <div className="muted">Выберите страницу в дереве каталога слева (или попросите ассистента добавить страницы).</div>
+            {flat
+              .filter((b) => b.navId)
+              .map((b) => (
+                <Button key={b.navId} size="sm" onClick={() => openPage(b.navId as number)}>
+                  {b.title}
+                </Button>
+              ))}
+          </CardBody>
+        </Card>
+      ) : null}
+
+      <p className="muted htmlpage-hint">
+        Дерево каталога правится ассистентом в чате (например, «создай каталог из папки Документация»).
+      </p>
+    </div>
+  );
+}
+
+export const CatalogScreenModule = defineModule({
+  name: "catalog",
+  title: "Каталог страниц",
+  pages: {
+    "/core/catalog/:navId": (props) => <CatalogView {...props} />,
+    "/core/catalog/:navId/page/:pageNavId": (props) => <CatalogView {...props} />,
+  },
+});
+
+export { CatalogView };

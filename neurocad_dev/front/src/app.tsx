@@ -23,6 +23,8 @@ import { installModule } from "./lib/modules";
 import "./pages/HtmlPageScreen";
 // Экран модуля «WebApp»: карточка-экземпляр (/core/webapp/:navId).
 import "./pages/WebappScreen";
+// Экран модуля «Каталог страниц» (/core/catalog/:navId[/page/:pageNavId]).
+import "./pages/CatalogScreen";
 import "./styles.css";
 
 // Чат — часть оболочки (порт assistent-ai): панель справа на всех экранах.

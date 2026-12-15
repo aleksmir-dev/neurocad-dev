@@ -24,7 +24,7 @@ import {
   prepareDraftMessage,
 } from './drafts.js'
 import { createLatestReminder } from './latestReminder.js'
-import { htmlPagePrompt, htmlPageTools, runHtmlTool } from './htmlTools.js'
+import { catalogPrompt, catalogTools, htmlPagePrompt, htmlPageTools, runHtmlTool } from './htmlTools.js'
 import {
   applyEvent,
   canContinueReply,
@@ -1012,11 +1012,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           useSettings.getState().apiKey ?? '',
           {
             model: initial.model ?? MODEL,
-            system: (serverSystemPrompt() ?? SYSTEM_PROMPT) + htmlPagePrompt(),
+            system: (serverSystemPrompt() ?? SYSTEM_PROMPT) + htmlPagePrompt() + catalogPrompt(),
             messages: messagesForRound,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
             safety_check: SAFETY_CHECK,
-            tools: [...serverTools(initial.search ?? false), ...htmlPageTools()],
+            tools: [...serverTools(initial.search ?? false), ...htmlPageTools(), ...catalogTools()],
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal
@@ -1031,7 +1031,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           if (
             event.type === 'content_block_start' &&
             event.content_block.type === 'tool_use' &&
-            ['html_page_get', 'html_page_set', 'html_page_append'].includes(event.content_block.name)
+            [...['html_page_get', 'html_page_set', 'html_page_append'], 'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page', 'catalog_link_page', 'catalog_move', 'catalog_remove'].includes(event.content_block.name)
           ) {
             const call = {
               id: event.content_block.id,
@@ -1089,9 +1089,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             { role: 'assistant', content: clientCalls.map((c) => ({ type: 'tool_use' as const, id: c.id, name: c.name, input: c.input })) },
             { role: 'user', content: results },
           )
-          // страница могла измениться — экран HTML-страницы перечитает iframe
+          // страница/дерево могли измениться — экраны перечитают iframe/дерево
           try {
             window.dispatchEvent(new CustomEvent('neurocad:htmlpage-changed'))
+            if (clientCalls.some((c) => c.name.startsWith('catalog_'))) {
+              window.dispatchEvent(new CustomEvent('neurocad:catalog-changed'))
+            }
           } catch {
             /* ssr/tests */
           }

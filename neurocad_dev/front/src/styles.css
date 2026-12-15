@@ -1773,3 +1773,11 @@ input.switch:focus-visible {
 .htmlpage-frame-wrap { padding: 0 !important; overflow: hidden; border-radius: inherit; }
 .htmlpage-frame { width: 100%; height: 100%; min-height: 480px; border: 0; background: #fff; }
 .htmlpage-hint { margin: 8px 2px 0; font-size: 12.5px; }
+
+/* ---- каталог страниц: дерево в сайдбаре -------------------------------- */
+.sidebar-tree-link { font-size: 14px; padding-top: 5px; padding-bottom: 5px; }
+.sidebar-tree-mark {
+  display: inline-block; width: 8px; height: 8px; flex: none;
+  border-radius: 2px; border: 1px solid var(--text-faint); background: transparent;
+}
+.sidebar-tree-link.active .sidebar-tree-mark { border-color: var(--accent); background: var(--accent); }

@@ -185,6 +185,12 @@ export interface MenuResponse {
 }
 
 /** HTML-страница модуля «HTML-страница» (данные в nc_e<nav_id>_pages). */
+export interface CatalogBranch {
+  title: string;
+  navId?: number;
+  children?: CatalogBranch[];
+}
+
 export interface HtmlPageData {
   module: string;
   navId: number;
@@ -482,6 +488,19 @@ export const api = {
     put<HtmlPageData>("/htmlpage/page", body, { nav_id: navId, page_id: pageId }),
   htmlPageToolCall: (body: { name: string; input: Record<string, unknown>; nav_id?: number | null }) =>
     post<{ result: Record<string, unknown> }>("/htmlpage/tools/call", body),
+
+  // ---- модуль «Каталог страниц» ----------------------------------------
+  catalogMenu: (navId: number) =>
+    get<{ nav_id: number; title: string; can_write: boolean; tree: { items: CatalogBranch[] } }>(
+      "/catalog/menu",
+      { nav_id: navId },
+    ),
+  catalogTree: (navId: number) =>
+    get<{ nav_id: number; title: string; tree: { items: CatalogBranch[] } }>("/catalog/tree", { nav_id: navId }),
+  catalogSaveTree: (navId: number, items: CatalogBranch[], title?: string) =>
+    put<{ ok: boolean }>("/catalog/tree", { items }, { nav_id: navId, title }),
+  catalogToolCall: (navId: number, body: { name: string; input: Record<string, unknown> }) =>
+    post<{ result: Record<string, unknown> }>("/catalog/tools/call", { ...body, nav_id: navId }),
 
   // ---- module catalogue and roles (superadmin) -------------------------
   coreModules: () => get<ModuleInfo[]>("/core/modules"),

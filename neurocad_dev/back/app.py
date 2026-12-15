@@ -146,12 +146,16 @@ def create_app(
     from neurocad_dev.htmlpage import router as htmlpage_router
     from neurocad_dev.webapp import build_router as build_webapp_router
     from neurocad_dev.webapp import module as webapp_router
+    from neurocad_dev.catalog import build_router as build_catalog_router
+    from neurocad_dev.catalog import router as catalog_router
     from neurocad_dev.back.nav.service import register_module_document
 
     app.include_router(build_htmlpage_router(manager))
     register_module_document(htmlpage_router.MODULE_NAME, htmlpage_router)
     app.include_router(build_webapp_router())
     register_module_document(webapp_router.MODULE_NAME, webapp_router)
+    app.include_router(build_catalog_router(manager))
+    register_module_document(catalog_router.MODULE_NAME, catalog_router)
 
     if starter:
         # Imported here, not at module import: a project without the starter

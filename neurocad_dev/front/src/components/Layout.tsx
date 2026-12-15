@@ -16,6 +16,14 @@ import { chatDockOpen, subscribeChatDock, toggleChatDock } from "@/lib/chatdock"
 import { StatusProvider } from "@/lib/status";
 import { useSidebarLayout } from "@/lib/layoutPrefs";
 import {
+  catalogNavIdFromPath,
+  catalogSidebar,
+  flattenCatalog,
+  subscribeCatalogSidebar,
+  type CatalogBranch,
+  type CatalogSidebar,
+} from "@/lib/catalog";
+import {
   activeWebappNavId,
   loadWebappMenu,
   menuPath,
@@ -45,7 +53,7 @@ function BrandMark() {
   );
 }
 
-type MenuItem = { to: string; label: string; icon: React.ReactNode; end?: boolean };
+type MenuItem = { to: string; label: string; icon: React.ReactNode; end?: boolean; absolute?: boolean; depth?: number };
 
 /** Заголовок раздела в шапке — по адресу (VS Code: заголовок активной вкладки). */
 function sectionTitle(pathname: string): string {
@@ -72,6 +80,8 @@ function sectionTitle(pathname: string): string {
   if (core) {
     const name = decodeURIComponent(core[1]);
     if (name === "htmlpage") return "HTML-страница";
+    if (name === "catalog") return "Каталог страниц";
+    if (name === "webapp") return "WebApp";
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
   if (pathname.startsWith("/legal/")) return "Документы";
@@ -115,6 +125,12 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     return /^\/core\/webapp\/\d+/.test(location.pathname);
   }, [location.pathname]);
 
+  // Экран каталога страниц перехватывает левое меню: «Навигатор» +
+  // пункт-название каталога с деревом страниц этого экземпляра.
+  const catalogNavId = catalogNavIdFromPath(location.pathname);
+  const [catalog, setCatalog] = useState<CatalogSidebar>(() => catalogSidebar());
+  useEffect(() => subscribeCatalogSidebar(setCatalog), []);
+
   const menu = useMemo<MenuItem[]>(() => {
     const iconFor = (key?: string) => {
       switch (key) {
@@ -150,8 +166,27 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         { to: menuPath({ key: "settings", title: "Настройки", path: "/core/webapp/:navId/settings" }, base), label: "Настройки", icon: <IconSliders size={16} /> },
       );
     }
+    if (catalogNavId !== null) {
+      // перехват меню каталогом: «Навигатор» + пункт-название каталога и дерево
+      const nav: MenuItem = { to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true };
+      if (!catalog) return [nav];
+      const rootItem: MenuItem = {
+        to: `/core/catalog/${catalog.navId}`,
+        label: catalog.title || "Каталог",
+        icon: <IconModules size={16} />,
+        absolute: true,
+      };
+      const treeItems: MenuItem[] = flattenCatalog(catalog.tree).map((b) => ({
+        to: b.navId ? `/core/catalog/${catalog.navId}/page/${b.navId}` : `/core/catalog/${catalog.navId}`,
+        label: b.title,
+        icon: <span className="sidebar-tree-mark" aria-hidden />,
+        absolute: true,
+        depth: b.depth,
+      } as MenuItem & { depth?: number }));
+      return [{ ...nav }, rootItem, ...treeItems];
+    }
     return items;
-  }, [isAdmin, inWebapp, webappMenu, webappNavId]);
+  }, [isAdmin, inWebapp, webappMenu, webappNavId, catalogNavId, catalog]);
 
   const title = sectionTitle(location.pathname);
 
@@ -234,10 +269,11 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
             <nav className="sidebar-nav">
               {menu.map((item) => (
                 <NavLink
-                  key={item.to}
+                  key={item.to + item.label}
                   to={item.to}
-                  end={item.end}
-                  className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+                  end={item.absolute ? false : item.end}
+                  className={({ isActive }) => `sidebar-link${isActive || (item.absolute && location.pathname === item.to) ? " active" : ""}${item.absolute ? " sidebar-tree-link" : ""}`}
+                  style={item.depth ? { paddingLeft: 10 + item.depth * 14 } : undefined}
                   onClick={() => setDrawer(false)}
                 >
                   {item.icon}
