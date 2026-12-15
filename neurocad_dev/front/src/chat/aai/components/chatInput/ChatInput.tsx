@@ -52,6 +52,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
+  // Гость: /chat/config вернул role=guest; ChatDockWidget кладёт флаг в window.
+  const isChatGuest = (globalThis as { __neurocadChatGuest__?: boolean }).__neurocadChatGuest__ === true
   const thinking = useSettings((state) => state.thinking)
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
@@ -135,7 +137,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // Attachments in queue, uploading, or failed remain in input; can only send after all upload successfully
   const canSend = !importingHistory && !streaming && voice.status === 'idle' && draftReady
 
-  const [drawing, setDrawing] = useState(false)
 
   const send = () => {
     if (
@@ -207,7 +208,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       </div>
       <div className={styles.functionRow}>
-        {/* Deep thinking / smart search toggles, tooltip above button */}
+        {/* Deep thinking / smart search toggles, tooltip above button.
+            Гостю не показываем: эти режимы требуют права на выбор модели. */}
+        {!isChatGuest ? (
         <div ref={togglesRef} className={styles.toggles}>
           <Tooltip content={t('deactivatedThinkTooltip')}>
             <button
@@ -233,46 +236,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               <span className={styles.toggleLabel}>{t('search')}</span>
             </button>
           </Tooltip>
-          {/* Рисование: Берём текст из поля и просим сервер нарисовать
-              картинку. Открываем результат в новой вкладке — там же
-              можно сохранить PNG. */}
-          <Tooltip content="Нарисовать картинку">
-            <button
-              type="button"
-              className={styles.toggle}
-              aria-label="Нарисовать картинку"
-              onClick={() => {
-                const text = getDraft(sessionId).text.trim()
-                if (!text) {
-                  alert('Сначала напишите, что нарисовать')
-                  return
-                }
-                setDrawing(true)
-                fetch('/api/draw', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  credentials: 'include',
-                  body: JSON.stringify({ prompt: text }),
-                })
-                  .then(async res => {
-                    if (!res.ok) {
-                      const d = await res.json().catch(() => ({}))
-                      throw new Error(d.detail || 'Не получилось нарисовать')
-                    }
-                    return res.blob()
-                  })
-                  .then(blob => {
-                    const url = URL.createObjectURL(blob)
-                    window.open(url, '_blank', 'noopener')
-                  })
-                  .catch(e => alert(String(e.message || e)))
-                  .finally(() => setDrawing(false))
-              }}
-            >
-              {drawing ? '…' : '🎨'}
-            </button>
-          </Tooltip>
         </div>
+        ) : null}
         <div className={styles.right}>
           <VoiceButton
             status={voice.status}

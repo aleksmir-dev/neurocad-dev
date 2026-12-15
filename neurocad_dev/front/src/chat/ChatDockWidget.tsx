@@ -18,6 +18,7 @@ import { useSettings } from "../chat/aai/services/settings.js";
 type ChatConfig = {
   llm: { configured: boolean; model: string; base_url: string };
   system_prompt: string;
+  user?: { id: number; username: string; role: string };
 };
 
 export function ChatDockWidget() {
@@ -52,6 +53,9 @@ export function ChatDockWidget() {
         // подсказка роли: портированный чат читает её из window
         (window as { __neurocadChatSystemPrompt__?: string }).__neurocadChatSystemPrompt__ =
           data.system_prompt ?? "";
+        // гость (без входа): в панели прячем режимы «мышление/поиск»
+        (window as { __neurocadChatGuest__?: boolean }).__neurocadChatGuest__ =
+          !data.user || data.user.role === "guest" || data.user.id === 0;
         setConfig(data);
         setError("");
       })
