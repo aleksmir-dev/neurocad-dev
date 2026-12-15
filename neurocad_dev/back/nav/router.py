@@ -27,6 +27,7 @@ decides what a visitor may do inside.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -65,8 +66,12 @@ def build_router(manager: AuthManager) -> APIRouter:
     def nav(session: AsyncSession = Depends(manager.get_session)) -> NavService:  # noqa: B008
         return manager.nav_service(session)
 
-    def roles(session: AsyncSession = Depends(manager.get_session)) -> RoleService:  # noqa: B008
-        return manager.role_service(session)
+    async def roles(
+        request: Request,
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> RoleService:
+        nav_id = await manager.request_nav_id(session, request)
+        return manager.role_service(session, nav_id)
 
     # ---- tree ---------------------------------------------------------
 
@@ -81,6 +86,20 @@ def build_router(manager: AuthManager) -> APIRouter:
         """Каталог; если запрос пришёл на домен ветки — корнем становится она."""
         branch = await domain_svc.resolve_branch(session, domain_svc.host_of(request))
         if branch is not None:
+            # Домен экземпляра webapp — «сайт»: его навигатор = дети этой карточки
+            # (сама карточка webapp — корень сайта, а не пункт списка).
+            if getattr(branch, "module", None) == "webapp":
+                node = await svc.node(branch.id, who)
+                items = list(node.get("children") or [])
+                return {
+                    "space": "shared",
+                    "spaces": list(who.spaces),
+                    "is_guest": not who.is_authenticated,
+                    "items": items,
+                    "domain": branch.domain,
+                    "root_id": branch.id,
+                    "root_name": branch.name,
+                }
             items = [await svc.node(branch.id, who)]
             return {
                 "space": "shared",
@@ -204,6 +223,65 @@ def build_router(manager: AuthManager) -> APIRouter:
         removed = await domain_svc.caddy_remove(session, manager, node) if node.domain else None
         await domain_svc.clear_domain(session, node)
         return {"ok": True, "caddy": removed}
+
+    @router.post("/nav/{nav_id}/domain/free")
+    async def domain_free(
+        nav_id: int,
+        request: Request,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Бесплатный домен 3-го уровня для экземпляра webapp: <username>.<апекс>.
+
+        Апекс — домен сайта (Host запроса без www/порта) или ``caddy.apex``.
+        Домен сразу подтверждён (wildcard Caddy) и применяется в Caddy.
+        """
+        node = await session.get(domain_svc.NavNode, nav_id)
+        if node is None or node.is_delete:
+            raise domain_svc.NotFound("Ветка не найдена")
+        if not who.is_superadmin and node.user_id != who.user_id:
+            raise domain_svc.ForbiddenAction("Домен привязывает владелец", code="not_owner")
+        host = (request.headers.get("host") or "").split(":")[0].strip().lower()
+        if host.startswith("www."):
+            host = host[4:]
+        apex = host
+        if apex in ("", "127.0.0.1", "localhost") or apex.count(".") < 1:
+            from neurocad_dev.back.social.settings_store import SettingsStore
+
+            apex = str(await SettingsStore(session, manager.settings).get("caddy.apex") or "").strip().lower()
+        if not apex:
+            raise domain_svc.ValidationFailed("Не удалось определить домен сайта (апекс)", code="apex_missing")
+        owner = await session.get(User, node.user_id)
+        label = ((owner.username if owner else "") or "app").lower()
+        label = "".join(ch if ch.isalnum() or ch == "-" else "-" for ch in label).strip("-") or "app"
+        candidate = f"{label}.{apex}"
+        n = 2
+        while True:
+            taken = (
+                await session.execute(
+                    select(domain_svc.NavNode.id).where(
+                        domain_svc.NavNode.domain == candidate, domain_svc.NavNode.id != node.id
+                    )
+                )
+            ).scalar_one_or_none()
+            if taken is None:
+                break
+            candidate = f"{label}-{n}.{apex}"
+            n += 1
+        node.domain = candidate
+        node.domain_status = "verified"
+        node.domain_token = node.domain_token or ""
+        node.domain_checked_at = datetime.now(UTC)
+        await session.commit()
+        caddy = None
+        try:
+            caddy = await domain_svc.caddy_apply(session, manager, node)
+        except Exception as exc:  # noqa: BLE001 - домен уже привязан, Caddy — best effort
+            caddy = {"error": str(exc)}
+        result = domain_svc.domain_info(node)
+        result["nav_id"] = node.id
+        result["caddy"] = caddy
+        return result
 
     @router.post("/nav/{nav_id}/domain/check")
     async def domain_check(

@@ -60,8 +60,9 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
     settings = manager.settings
     router = APIRouter(tags=["starter"])
 
-    def svc(session: AsyncSession) -> AuthService:
-        return manager.auth_service(session)
+    async def svc(session: AsyncSession, request: Request | None = None) -> AuthService:
+        nav_id = await manager.request_nav_id(session, request) if request is not None else 0
+        return manager.auth_service(session, nav_id)
 
     async def me(request: Request, session: AsyncSession) -> User | None:
         return await manager.resolve_user(session, request)
@@ -126,7 +127,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         # Form body parsed by hand: the forms post urlencoded fields.
         form = await request.form()
         try:
-            info = await svc(session).login(
+            info = await (await svc(session, request)).login(
                 str(form.get("username") or ""),
                 str(form.get("password") or ""),
                 remember=True,
@@ -149,7 +150,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         # part so the account is complete (the UI never shows it).
         username = await _free_username(session, email)
         try:
-            await svc(session).register(
+            await (await svc(session, request)).register(
                 email=email,
                 username=username,
                 password=str(form.get("password") or ""),
@@ -201,7 +202,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         body = await _form_or_json(request)
         keep = session_id_from_token(manager.token_from_request(request), settings.secret_key)
         try:
-            await svc(session).change_password(
+            await (await svc(session, request)).change_password(
                 user,
                 str(body.get("current_password") or body.get("old_password") or ""),
                 str(body.get("new_password") or body.get("newPassword") or ""),
@@ -218,7 +219,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
     ) -> Any:
         body = await _form_or_json(request)
         try:
-            await svc(session).request_password_reset(
+            await (await svc(session, request)).request_password_reset(
                 str(body.get("email") or ""),
                 ip=client_ip(request),
                 captcha_id=str(body.get("captcha_id") or "") or None,
@@ -236,7 +237,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
     ) -> Any:
         body = await _form_or_json(request)
         try:
-            await svc(session).reset_password(
+            await (await svc(session, request)).reset_password(
                 str(body.get("token") or ""),
                 str(body.get("password") or body.get("new_password") or ""),
             )
@@ -251,7 +252,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
     ) -> Any:
         body = await _form_or_json(request)
         try:
-            await svc(session).verify_email(str(body.get("token") or ""))
+            await (await svc(session, request)).verify_email(str(body.get("token") or ""))
         except AuthError as exc:
             return _json_error(exc.status_code, exc.message)
         return {"status": "ok"}

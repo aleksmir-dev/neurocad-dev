@@ -70,10 +70,13 @@ class AuthService:
         captcha: CaptchaService,
         mailer: Mailer,
         limiter: RateLimiter,
+        nav_id: int = 0,
     ) -> None:
         self.settings = settings
         self.session = session
-        self.users = UserRepository(session)
+        #: экземпляр webapp, чьи пользователи обслуживаются (0 — корневой)
+        self.nav_id = int(nav_id)
+        self.users = UserRepository(session, self.nav_id)
         self.captcha = captcha
         self.mailer = mailer
         self.limiter = limiter
@@ -175,6 +178,7 @@ class AuthService:
             UserSession(
                 id=sid,
                 user_id=user.id,
+                nav_id=self.nav_id,
                 user_agent=(user_agent or "")[:255] or None,
                 ip=ip,
                 provider=provider,
@@ -208,6 +212,9 @@ class AuthService:
             return None
         user = await self.users.by_id(row.user_id)
         if user is None or not user.is_active:
+            return None
+        # сессия/пользователь принадлежат своему экземпляру webapp
+        if int(getattr(user, "nav_id", 0) or 0) != int(self.nav_id):
             return None
         return user
 

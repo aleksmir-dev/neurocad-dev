@@ -45,8 +45,9 @@ def build_router(manager: AuthManager) -> APIRouter:
     router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-    def svc(session: AsyncSession) -> AuthService:
-        return manager.auth_service(session)
+    async def svc(session: AsyncSession, request: Request | None = None) -> AuthService:
+        nav_id = await manager.request_nav_id(session, request) if request is not None else 0
+        return manager.auth_service(session, nav_id)
 
     def current_sid(request: Request) -> str | None:
         return session_id_from_token(manager.token_from_request(request), settings.secret_key)
@@ -98,7 +99,7 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     @router.post("/login")
     async def login(payload: LoginIn, request: Request, response: Response, session: AsyncSession = Depends(manager.get_session)) -> dict[str, Any]:
-        info = await svc(session).login(
+        info = await (await svc(session, request)).login(
             payload.identifier,
             payload.password,
             remember=payload.remember,
@@ -120,7 +121,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         provider = get_registry().get(name)
         if provider is None or not provider.enabled():
             raise NotFound("Этот способ входа не подключён", code="provider_not_found")
-        info = await svc(session).login_with_provider(
+        info = await (await svc(session, request)).login_with_provider(
             provider,
             payload.payload,
             remember=payload.remember,
@@ -132,7 +133,7 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     @router.post("/logout", response_model=SimpleOk)
     async def logout(request: Request, response: Response, session: AsyncSession = Depends(manager.get_session)) -> SimpleOk:
-        await svc(session).logout(current_sid(request))
+        await (await svc(session, request)).logout(current_sid(request))
         manager.clear_session_cookie(response)
         return SimpleOk(message="Вы вышли из системы")
 
@@ -144,7 +145,7 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     @router.post("/register", response_model=RegisterOut)
     async def register(payload: RegisterIn, request: Request, session: AsyncSession = Depends(manager.get_session)) -> RegisterOut:
-        user, mail = await svc(session).register(
+        user, mail = await (await svc(session, request)).register(
             email=payload.email,
             username=payload.username,
             password=payload.password,
@@ -171,18 +172,18 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     @router.post("/resend-verification", response_model=SimpleOk)
     async def resend_verification(payload: EmailOnlyIn, request: Request, session: AsyncSession = Depends(manager.get_session)) -> SimpleOk:
-        await svc(session).resend_verification(payload.email, ip=client_ip(request))
+        await (await svc(session, request)).resend_verification(payload.email, ip=client_ip(request))
         return SimpleOk(message="Если аккаунт существует и не подтверждён, письмо отправлено.")
 
     @router.post("/verify-email")
-    async def verify_email(payload: VerifyEmailIn, session: AsyncSession = Depends(manager.get_session)) -> dict[str, Any]:
-        return user_public(await svc(session).verify_email(payload.token))
+    async def verify_email(payload: VerifyEmailIn, request: Request, session: AsyncSession = Depends(manager.get_session)) -> dict[str, Any]:
+        return user_public(await (await svc(session, request)).verify_email(payload.token))
 
     # ---- passwords ----------------------------------------------------
 
     @router.post("/password/forgot", response_model=SimpleOk)
     async def forgot(payload: ForgotPasswordIn, request: Request, session: AsyncSession = Depends(manager.get_session)) -> SimpleOk:
-        await svc(session).request_password_reset(
+        await (await svc(session, request)).request_password_reset(
             payload.email,
             ip=client_ip(request),
             captcha_id=payload.captcha_id,
@@ -194,15 +195,15 @@ def build_router(manager: AuthManager) -> APIRouter:
         )
 
     @router.post("/password/reset", response_model=SimpleOk)
-    async def reset(payload: ResetPasswordIn, session: AsyncSession = Depends(manager.get_session)) -> SimpleOk:
-        await svc(session).reset_password(payload.token, payload.password)
+    async def reset(payload: ResetPasswordIn, request: Request, session: AsyncSession = Depends(manager.get_session)) -> SimpleOk:
+        await (await svc(session, request)).reset_password(payload.token, payload.password)
         return SimpleOk(message="Пароль обновлён. Войдите с новым паролем.")
 
     @router.post("/password/change", response_model=SimpleOk)
     async def change(
         payload: ChangePasswordIn, request: Request, user: User = Depends(manager.current_user()), session: AsyncSession = Depends(manager.get_session)
     ) -> SimpleOk:
-        await svc(session).change_password(
+        await (await svc(session, request)).change_password(
             user, payload.current_password, payload.new_password, keep_sid=current_sid(request)
         )
         return SimpleOk(message="Пароль изменён")

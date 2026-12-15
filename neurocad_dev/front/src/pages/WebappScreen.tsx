@@ -31,7 +31,22 @@ function WebappView({ navId }: ModuleEntryProps) {
     return true;
   }, [navId]);
 
+  const [busy, setBusy] = useState(false);
   const domain = node?.domain && node.domainStatus === "verified" ? `https://${node.domain}` : null;
+
+  async function takeFreeDomain() {
+    if (!node) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.navDomainFree(node.id);
+      setNode(await api.navNode(node.id));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="page">
@@ -58,13 +73,18 @@ function WebappView({ navId }: ModuleEntryProps) {
           />
           <CardBody className="stack-sm">
             {node.description ? <div className="muted">{node.description}</div> : null}
-            <div>
+            <div className="row wrap" style={{ gap: 8 }}>
               {domain ? (
                 <a href={domain} className="btn btn-sm" target="_blank" rel="noreferrer">
                   Открыть {node.domain}
                 </a>
               ) : (
-                <span className="muted">Домен не привязан — привяжите домен ветки (п.13).</span>
+                <>
+                  <span className="muted">Домен не привязан.</span>
+                  <Button size="sm" variant="primary" disabled={busy} onClick={() => void takeFreeDomain()}>
+                    {busy ? "Привязываем…" : "Получить бесплатный домен"}
+                  </Button>
+                </>
               )}
             </div>
             {isAdmin ? (

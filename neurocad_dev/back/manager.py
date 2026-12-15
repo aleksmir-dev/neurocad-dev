@@ -78,19 +78,24 @@ class AuthManager:
 
     # ---- services ----------------------------------------------------
 
-    def auth_service(self, session: AsyncSession) -> AuthService:
+    def auth_service(self, session: AsyncSession, nav_id: int = 0) -> AuthService:
         return AuthService(
-            self.settings, session, captcha=self.captcha, mailer=self.mailer, limiter=self.limiter
+            self.settings,
+            session,
+            captcha=self.captcha,
+            mailer=self.mailer,
+            limiter=self.limiter,
+            nav_id=nav_id,
         )
 
-    def admin_service(self, session: AsyncSession) -> AdminService:
-        return AdminService(self.settings, session)
+    def admin_service(self, session: AsyncSession, nav_id: int = 0) -> AdminService:
+        return AdminService(self.settings, session, nav_id)
 
     def nav_service(self, session: AsyncSession) -> NavService:
         return NavService(session)
 
-    def role_service(self, session: AsyncSession) -> RoleService:
-        return RoleService(session)
+    def role_service(self, session: AsyncSession, nav_id: int = 0) -> RoleService:
+        return RoleService(session, nav_id)
 
     # ---- token <-> user ---------------------------------------------
 
@@ -103,8 +108,25 @@ class AuthManager:
             return header[7:].strip() or None
         return None
 
+    async def request_nav_id(self, session: AsyncSession, request: Request) -> int:
+        """Экземпляр webapp, к которому относится запрос.
+
+        ``Host`` → карточка webapp с подтверждённым доменом (её ``id`` = nav_id);
+        иначе корневой webapp (``ROOT_NAV_ID = 0``).
+        """
+        host = (request.headers.get("host") or "").split(":")[0].strip().lower()
+        if not host or host in ("127.0.0.1", "localhost"):
+            return 0
+        from neurocad_dev.back.nav.domains import get_node_by_domain
+
+        node = await get_node_by_domain(session, host)
+        if node is not None and getattr(node, "module", None) == "webapp":
+            return int(node.id)
+        return 0
+
     async def resolve_user(self, session: AsyncSession, request: Request) -> User | None:
-        service = self.auth_service(session)
+        nav_id = await self.request_nav_id(session, request)
+        service = self.auth_service(session, nav_id)
         cookie = request.cookies.get(self.settings.cookie_name)
         if cookie:
             user = await service.resolve_token(cookie)

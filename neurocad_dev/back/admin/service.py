@@ -34,10 +34,12 @@ _STATUSES = ("active", "blocked", "unverified")
 
 
 class AdminService:
-    def __init__(self, settings: AuthSettings, session: AsyncSession) -> None:
+    def __init__(self, settings: AuthSettings, session: AsyncSession, nav_id: int = 0) -> None:
         self.settings = settings
         self.session = session
-        self.users = UserRepository(session)
+        #: экземпляр webapp (0 — корневой): его пользователи и есть предмет админки
+        self.nav_id = int(nav_id)
+        self.users = UserRepository(session, self.nav_id)
 
     # ---- statistics ---------------------------------------------------
 
@@ -50,11 +52,13 @@ class AdminService:
                     func.coalesce(func.sum(func.cast(User.is_active, Integer)), 0),
                     func.coalesce(func.sum(func.cast(User.is_verified, Integer)), 0),
                     func.coalesce(func.sum(func.cast(User.role == "admin", Integer)), 0),
-                )
+                ).where(User.nav_id == self.nav_id)
             )
         ).one()
         new7d = (
-            await self.session.execute(select(func.count(User.id)).where(User.created_at >= week_ago))
+            await self.session.execute(
+                select(func.count(User.id)).where(User.created_at >= week_ago, User.nav_id == self.nav_id)
+            )
         ).scalar_one()
         social = (await self.session.execute(select(func.count(Identity.id)))).scalar_one()
         total, active, verified, admins = row
@@ -81,7 +85,7 @@ class AdminService:
         limit = max(1, min(limit, 200))
         offset = max(0, offset)
 
-        filters = []
+        filters: list[Any] = [User.nav_id == self.nav_id]
         joined = False
         if search.strip():
             like = f"%{search.strip().lower()}%"

@@ -121,8 +121,13 @@ async def set_domain(session: AsyncSession, node: NavNode, domain: str) -> NavNo
     ).scalar_one_or_none()
     if taken is not None:
         raise Conflict("Этот домен уже привязан к другой ветке", code="domain_taken")
-    if node.card_type not in ("folder", "link") and node.parent_id is not None:
-        raise ValidationFailed("Домен привязывается к папке (или к корню каталога)", code="domain_not_folder")
+    # Домен привязывается к папке (ветка-сайт, п.13) или к карточке webapp
+    # (модуль webapp — «приложение», домен открывает его экосистему).
+    webapp_card = getattr(node, "module", None) == "webapp"
+    if not webapp_card and node.card_type not in ("folder", "link") and node.parent_id is not None:
+        raise ValidationFailed(
+            "Домен привязывается к папке, карточке webapp или к корню каталога", code="domain_not_folder"
+        )
     node.domain = host
     node.domain_status = "pending"
     node.domain_token = secrets.token_urlsafe(24)

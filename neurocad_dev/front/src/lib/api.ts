@@ -463,6 +463,9 @@ export const api = {
   navDomainClear: (id: number) =>
     del<{ ok: boolean; caddy?: Record<string, unknown> }>(`/nav/${id}/domain`),
   navDomainCheck: (id: number) => post<NavDomainInfo>(`/nav/${id}/domain/check`),
+  /** Бесплатный домен 3-го уровня для карточки webapp: <username>.<апекс>. */
+  navDomainFree: (id: number) =>
+    post<NavDomainInfo & { caddy?: Record<string, unknown> }>(`/nav/${id}/domain/free`),
   navDomainCaddy: (id: number) => post<Record<string, unknown>>(`/nav/${id}/domain/caddy`),
   navDomains: () => get<NavDomainInfo[]>("/nav/domains"),
   navDomainsStatus: () => get<Record<string, unknown>>("/nav/domains/status"),

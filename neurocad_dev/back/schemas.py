@@ -255,6 +255,8 @@ class NavTreeOut(BaseModel):
     #: домен ветки, если каталог открыт по Host (п.13)
     domain: str | None = None
     root_id: int | None = None
+    #: имя корня-сайта (для webapp-домена: имя экземпляра)
+    root_name: str | None = None
 
 
 class NavCreateIn(BaseModel):

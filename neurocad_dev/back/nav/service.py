@@ -233,7 +233,7 @@ class NavService:
         Навигаторэкземпляра webapp непрозрачен для родителя: в его дети-
         карточки не заходим — открыть webapp можно только войдя в него.
         """
-        if is_webapp(row):
+        if is_webapp(row) and not self._inside_webapp(row, viewer):
             return []
         stmt = (
             select(NavNode)
@@ -352,7 +352,7 @@ class NavService:
         access = await self.access(row, viewer)
         if not access.can_read:
             raise NotFound("Карточка не найдена")
-        if is_webapp(row):
+        if is_webapp(row) and not self._inside_webapp(row, viewer):
             data = serialise(row, access=access, children=[])
             data["opaque"] = True
             return data
@@ -446,16 +446,22 @@ class NavService:
             cursor = await self.session.get(NavNode, cursor.parent_id)
         return None
 
+    def _inside_webapp(self, webapp: NavNode, viewer: Viewer) -> bool:
+        """Зритель — «свой» для этого webapp: его пользователь (``User.nav_id``).
+
+        Суперадмин корня (nav_id=0) НЕ «свой» для чужого (дочернего) webapp:
+        в экосистему дочернего webapp можно попасть только её пользователем.
+        """
+        return viewer.user_nav_id is not None and int(viewer.user_nav_id) == int(webapp.id)
+
     async def _webapp_allows(self, row: NavNode, viewer: Viewer) -> bool:
         """Можно ли зрителю работать с узлом внутри дочернего webapp.
 
         Навигатор дочернего webapp непрозрачен для родителя: данные и
         карточки экземпляра видны только пользователям этого webapp
-        (``User.nav_id == webapp.id``) и суперадмину платформы.
+        (``User.nav_id == webapp.id``). Суперадмин корня сюда не допущен.
         Корневой webapp (ROOT_NAV_ID=0) — обычное дерево, без ограничений.
         """
-        if viewer.is_superadmin:
-            return True
         webapp = await self._webapp_of(row)
         if webapp is None:
             return True  # корневой webapp (0)
@@ -621,8 +627,6 @@ class NavService:
         parent: NavNode | None = None
         if parent_id is not None:
             parent = await self._require_parent(parent_id, viewer)
-            if parent.user_id != viewer.user_id:
-                raise ForbiddenAction("Нельзя добавить карточку в чужое дерево", code="not_your_tree")
 
         if sort_order is None:
             sort_order = await self._next_sort(viewer.user_id, parent.id if parent else None)
@@ -641,6 +645,9 @@ class NavService:
         node.place_key = nav_place_key(node.parent_id)
         self.session.add(node)
         await self._flush_unique(node)
+        if is_webapp(node):
+            # новый экземпляр webapp — свои системные роли (admin/user/guest)
+            await RoleService(self.session, node.id).ensure_system_roles()
         return serialise(node, access=await self.access(node, viewer))
 
     async def update(self, viewer: Viewer, nav_id: int, **fields: Any) -> dict[str, Any]:
@@ -1010,6 +1017,10 @@ class NavService:
         cannot hold children — that is what folders are for.
         """
         parent = await self._require(parent_id)
+        # Карточка webapp — «корень сайта» для своих пользователей (экземпляр):
+        # они (и суперадмин) могут создавать внутри неё карточки-разделы.
+        if is_webapp(parent) and self._inside_webapp(parent, viewer):
+            return parent
         if parent.user_id != viewer.user_id:
             raise ForbiddenAction("Нельзя добавить карточку в чужое дерево", code="not_your_tree")
         if parent.card_type not in (CARD_TYPE_FOLDER, "link"):
