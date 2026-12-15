@@ -54,11 +54,13 @@ _CARD_TYPES = CARD_TYPES
 class Viewer:
     """Who is looking: a user, or a guest without a session."""
 
-    __slots__ = ("is_authenticated", "role", "user", "user_id")
+    __slots__ = ("is_authenticated", "role", "user", "user_id", "user_nav_id")
 
     def __init__(self, user: User | None = None, *, role: str = ROLE_GUEST) -> None:
         self.user = user
         self.user_id = user.id if user is not None else None
+        #: экземпляр webapp, которому принадлежит пользователь (0 — корень)
+        self.user_nav_id = getattr(user, "nav_id", 0) if user is not None else None
         self.is_authenticated = user is not None
         self.role = (user.role if user is not None else role) or ROLE_GUEST
 
@@ -92,7 +94,7 @@ def _module_meta(name: str) -> dict[str, Any]:
     return {
         "ui_path": getattr(doc, "UI_PATH", None),
         "icon": getattr(doc, "ICON", None),
-        "menu": getattr(doc, "MENU", True),
+        "menu": getattr(doc, "MENU_ITEMS", None) or getattr(doc, "MENU", None),
     }
 
 
@@ -124,6 +126,24 @@ def serialise(node: NavNode, *, access: Access | None = None, children: list[Nav
     if children is not None:
         data["children"] = children
     return data
+
+
+#: модуль «webapp» — экземпляр-приложение; его навигатор непрозрачен для
+#: родителя (внутрь не заходим — у него своя экосистема).
+WEBAPP_MODULE = "webapp"
+
+#: Корневой экземпляр webapp платформы (карточки нет — это корень дерева).
+ROOT_NAV_ID = 0
+
+
+def is_webapp(node: Any) -> bool:
+    """Карточка-экземпляр модуля webapp?"""
+    return getattr(node, "module", None) == WEBAPP_MODULE
+
+
+def is_webapp_instance_id(nav_id: int | None) -> bool:
+    """Экземпляр — корневой webapp (0) или карточка-экземпляр webapp?"""
+    return nav_id is not None and int(nav_id) >= 0
 
 
 class NavService:
@@ -208,7 +228,13 @@ class NavService:
         return roots
 
     async def children(self, row: NavNode, viewer: Viewer) -> list[dict[str, Any]]:
-        """Readable, not-deleted children of a card (one level)."""
+        """Readable, not-deleted children of a card (one level).
+
+        Навигаторэкземпляра webapp непрозрачен для родителя: в его дети-
+        карточки не заходим — открыть webapp можно только войдя в него.
+        """
+        if is_webapp(row):
+            return []
         stmt = (
             select(NavNode)
             .where(NavNode.parent_id == row.id, NavNode.is_delete.is_(False))
@@ -252,7 +278,10 @@ class NavService:
                 item["ui_path"] = meta["ui_path"]
             if meta.get("icon"):
                 item["icon"] = meta["icon"]
-            if meta.get("menu") is False:
+            menu = meta.get("menu")
+            if isinstance(menu, list) and menu:
+                item["menu"] = menu
+            elif menu is False:
                 item["menu"] = False
             out.append(item)
         return out
@@ -314,11 +343,19 @@ class NavService:
 
 
     async def node(self, nav_id: int, viewer: Viewer) -> dict[str, Any]:
-        """One card with its children — the entry point when a card is clicked."""
+        """One card with its children — the entry point when a card is clicked.
+
+        Для карточки webapp дети не отдаются (непрозрачна для родителя):
+        видно имя/иконку/домен, а внутрь — только вход в этот webapp.
+        """
         row = await self._require(nav_id)
         access = await self.access(row, viewer)
         if not access.can_read:
             raise NotFound("Карточка не найдена")
+        if is_webapp(row):
+            data = serialise(row, access=access, children=[])
+            data["opaque"] = True
+            return data
         kids = (
             await self.session.execute(
                 select(NavNode)
@@ -391,6 +428,50 @@ class NavService:
             return None
         return await self._role_on_card(row, viewer.role)
 
+    async def _webapp_of(self, row: NavNode) -> NavNode | None:
+        """Экземпляр webapp, чей навигатор — ведомство этого узла.
+
+        Если узел сам webapp-карточка — он сам; если папка/карточка внутри
+        webapp-ветки — ближайший webapp-предок; у корня (верхний уровень
+        дерева) webapp не найден — это корневой webapp (ROOT_NAV_ID=0).
+        """
+        cursor: NavNode | None = row
+        seen: set[int] = set()
+        while cursor is not None and cursor.id not in seen:
+            seen.add(cursor.id)
+            if is_webapp(cursor):
+                return cursor
+            if cursor.parent_id is None:
+                break
+            cursor = await self.session.get(NavNode, cursor.parent_id)
+        return None
+
+    async def _webapp_allows(self, row: NavNode, viewer: Viewer) -> bool:
+        """Можно ли зрителю работать с узлом внутри дочернего webapp.
+
+        Навигатор дочернего webapp непрозрачен для родителя: данные и
+        карточки экземпляра видны только пользователям этого webapp
+        (``User.nav_id == webapp.id``) и суперадмину платформы.
+        Корневой webapp (ROOT_NAV_ID=0) — обычное дерево, без ограничений.
+        """
+        if viewer.is_superadmin:
+            return True
+        webapp = await self._webapp_of(row)
+        if webapp is None:
+            return True  # корневой webapp (0)
+        if viewer.user_nav_id is not None and int(viewer.user_nav_id) == webapp.id:
+            return True
+        # карточка-экземпляр webapp сама по себе видна тому, у кого есть доступ
+        # к ней (её открытие = вход в экземпляр), но её внутренности — нет.
+        if is_webapp(row) and row.id == webapp.id:
+            return True
+        return False
+
+    async def _roles_for(self, row: NavNode) -> RoleService:
+        """Роли экземпляра webapp, к которому относится узел (0 — корень)."""
+        webapp = await self._webapp_of(row)
+        return RoleService(self.session, webapp.id if webapp is not None else ROOT_NAV_ID)
+
     async def access(self, row: NavNode, viewer: Viewer) -> Access:
         """Read/edit rights on one node.
 
@@ -404,9 +485,13 @@ class NavService:
           правилам (владелец);
         * иначе — нет доступа.
         """
+        if not await self._webapp_allows(row, viewer):
+            return Access(can_read=False, can_write=False, is_owner=False, is_superadmin=False)
+
+        roles = await self._roles_for(row)
         if await self._public_site_root(row):
             is_owner = viewer.user_id is not None and row.user_id == viewer.user_id
-            writable = is_owner and await self.roles.can_access(viewer.role, row.module, write=True)
+            writable = is_owner and await roles.can_access(viewer.role, row.module, write=True)
             return Access(can_read=True, can_write=bool(writable), is_owner=is_owner,
                           is_superadmin=viewer.is_superadmin)
 
@@ -418,17 +503,17 @@ class NavService:
         granted = await self._visible_by_role(row, viewer)
 
         if is_owner:
-            writable = await self.roles.can_access(viewer.role, row.module, write=True)
+            writable = await roles.can_access(viewer.role, row.module, write=True)
             return Access(can_read=True, can_write=writable, is_owner=True, is_superadmin=False)
         if is_public:
-            readable = await self.roles.can_access(viewer.role, row.module)
+            readable = await roles.can_access(viewer.role, row.module)
             can_write = bool(granted and granted[1])
             return Access(can_read=readable or bool(granted and granted[0]), can_write=can_write,
                           is_owner=False, is_superadmin=False)
         if granted is not None and granted[0]:
             # роль на карточке: модуль ещё должен быть ей доступен (права роли
             # на модуль), иначе карточку не открыть — но сам узел виден
-            module_ok = await self.roles.can_access(viewer.role, row.module) if row.module else True
+            module_ok = await roles.can_access(viewer.role, row.module) if row.module else True
             return Access(can_read=module_ok, can_write=bool(granted[1]) and module_ok,
                           is_owner=False, is_superadmin=False)
         return Access(can_read=False, can_write=False, is_owner=False, is_superadmin=False)
@@ -491,6 +576,8 @@ class NavService:
             return True
         if not row.module:
             return True  # a plain link card
+        if is_webapp(row):
+            return True  # экземпляр webapp виден (непрозрачен, но видим)
         return row.module in modules
 
     # ---- writing: only the owner ---------------------------------------
@@ -599,6 +686,8 @@ class NavService:
         node = await self._require(nav_id)
         if node.is_system:
             raise ForbiddenAction("Системную папку удалить нельзя", code="system_node")
+        if is_webapp(node):
+            raise ForbiddenAction("Экземпляр webapp удалить нельзя", code="webapp_node")
         access = await self.access(node, viewer)
         if not access.can_edit:
             raise ForbiddenAction("Общие карточки нельзя удалять", code="read_only")

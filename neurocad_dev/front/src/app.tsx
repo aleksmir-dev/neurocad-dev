@@ -21,6 +21,8 @@ import { AuthProvider } from "./lib/auth";
 import { installModule } from "./lib/modules";
 // Экран встроенного модуля «HTML-страница» (/core/htmlpage/:navId).
 import "./pages/HtmlPageScreen";
+// Экран модуля «WebApp»: карточка-экземпляр (/core/webapp/:navId).
+import "./pages/WebappScreen";
 import "./styles.css";
 
 // Чат — часть оболочки (порт assistent-ai): панель справа на всех экранах.

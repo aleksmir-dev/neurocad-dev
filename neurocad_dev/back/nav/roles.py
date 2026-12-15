@@ -53,30 +53,37 @@ class Access:
 
 
 class RoleService:
-    """Reads roles and keeps the system ones present."""
+    """Роли экземпляра webapp (``nav_id``; 0 — корневой/платформенный).
 
-    def __init__(self, session: AsyncSession) -> None:
+    У каждого экземпляра свои роли: код роли уникален в рамках экземпляра.
+    """
+
+    def __init__(self, session: AsyncSession, nav_id: int = 0) -> None:
         self.session = session
+        self.nav_id = int(nav_id)
 
     async def ensure_system_roles(self) -> None:
-        existing = {
-            code for code in (await self.session.execute(select(Role.code))).scalars().all()
-        }
+        rows = (
+            await self.session.execute(select(Role.code).where(Role.nav_id == self.nav_id))
+        ).scalars().all()
+        existing = set(rows)
         for code, title in SYSTEM_ROLES:
             if code not in existing:
-                self.session.add(Role(code=code, title=title, is_system=True))
+                self.session.add(Role(nav_id=self.nav_id, code=code, title=title, is_system=True))
         await self.session.commit()
 
     async def role(self, code: str) -> Role | None:
-        stmt = select(Role).where(Role.code == (code or ROLE_USER), Role.is_delete.is_(False))
+        stmt = select(Role).where(
+            Role.nav_id == self.nav_id, Role.code == (code or ROLE_USER), Role.is_delete.is_(False)
+        )
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def rights(self, role_code: str) -> dict[str, tuple[bool, bool]]:
-        """``{module: (can_read, can_write)}`` for a role code."""
+        """``{module: (can_read, can_write)}`` for a role code (в этом экземпляре)."""
         stmt = (
             select(RoleModule.module, RoleModule.can_read, RoleModule.can_write)
             .join(Role, Role.id == RoleModule.role_id)
-            .where(Role.code == role_code, Role.is_delete.is_(False))
+            .where(Role.nav_id == self.nav_id, Role.code == role_code, Role.is_delete.is_(False))
         )
         return {module: (bool(r), bool(w)) for module, r, w in (await self.session.execute(stmt))}
 
@@ -95,7 +102,11 @@ class RoleService:
     # ---- admin API ----------------------------------------------------
 
     async def list_roles(self) -> list[dict[str, Any]]:
-        roles = (await self.session.execute(select(Role).where(Role.is_delete.is_(False)).order_by(Role.id))).scalars().all()
+        roles = (
+            await self.session.execute(
+                select(Role).where(Role.nav_id == self.nav_id, Role.is_delete.is_(False)).order_by(Role.id)
+            )
+        ).scalars().all()
         return [
             {
                 "id": role.id,
@@ -115,7 +126,7 @@ class RoleService:
     ) -> dict[str, Any]:
         if await self.role(code) is not None:
             raise Conflict("Роль с таким кодом уже есть", code="role_exists")
-        role = Role(code=code, title=title, description=description, is_system=False)
+        role = Role(nav_id=self.nav_id, code=code, title=title, description=description, is_system=False)
         self.session.add(role)
         await self.session.commit()
         return await self.role_view(code)

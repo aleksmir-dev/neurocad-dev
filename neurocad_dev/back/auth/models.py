@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from neurocad_dev.db.base import Base, TimestampMixin
@@ -29,11 +29,21 @@ def utcnow() -> datetime:
 
 
 class User(TimestampMixin, Base):
+    """Пользователь экземпляра webapp. ``nav_id`` = id карточки webapp
+    (0 — корневой/платформенный webapp): у каждого экземпляра свои люди,
+    email/username уникальны в рамках экземпляра."""
+
     __tablename__ = "nc_users"
+    __table_args__ = (
+        Index("uq_nc_users_nav_email", "nav_id", "email", unique=True),
+        Index("uq_nc_users_nav_username", "nav_id", "username", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    email: Mapped[str] = mapped_column(String(320), unique=True, index=True, nullable=False)
-    username: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    #: экземпляр webapp, которому принадлежит пользователь (0 — корневой)
+    nav_id: Mapped[int] = mapped_column(Integer, default=0, index=True, nullable=False)
+    email: Mapped[str] = mapped_column(String(320), index=True, nullable=False)
+    username: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
     # Null for social accounts that have not set a password yet.
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(16), default="user", nullable=False)
@@ -97,6 +107,8 @@ class UserSession(Base):
         index=True,
         nullable=False,
     )
+    #: экземпляр webapp (дублирует User.nav_id — для быстрых выборок входа)
+    nav_id: Mapped[int] = mapped_column(Integer, default=0, index=True, nullable=False)
     user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     provider: Mapped[str] = mapped_column(String(20), default="password", nullable=False)
@@ -185,6 +197,8 @@ class SettingOverride(Base):
 
     __tablename__ = "nc_settings"
 
+    #: экземпляр webapp (0 — корневой): у каждого экземпляра свои настройки
+    nav_id: Mapped[int] = mapped_column(Integer, primary_key=True, default=0, nullable=False)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_secret: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

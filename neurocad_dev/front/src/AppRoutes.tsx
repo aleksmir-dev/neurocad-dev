@@ -100,17 +100,9 @@ export function AppRoutes() {
       >
         <Route path="core/:module/:navId" element={<ModuleHostPage />} />
         <Route path="modules" element={<ModulesPage />} />
-        <Route path="profile" element={<ProfilePage />} />
+        {/* Экземпляр webapp: системные разделы живут внутри него: /core/webapp/<navId>/users|roles|settings|profile (/core/webapp/0/... — корневой) */}
         <Route
-          path="overview"
-          element={
-            <RequireAuth admin>
-              <AdminOverviewPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="users"
+          path="core/webapp/:navId/users"
           element={
             <RequireAuth admin>
               <AdminUsersPage />
@@ -118,7 +110,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="roles"
+          path="core/webapp/:navId/roles"
           element={
             <RequireAuth admin>
               <AdminRolesPage />
@@ -126,13 +118,21 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="settings"
+          path="core/webapp/:navId/settings"
           element={
             <RequireAuth admin>
               <AdminSettingsPage />
             </RequireAuth>
           }
         />
+        <Route path="core/webapp/:navId/profile" element={<ProfilePage />} />
+        <Route path="core/webapp/:navId/overview" element={<RequireAuth admin><AdminOverviewPage /></RequireAuth>} />
+        {/* старые адреса: редирект на корневой webapp */}
+        <Route path="profile" element={<Navigate to="/core/webapp/0/profile" replace />} />
+        <Route path="overview" element={<Navigate to="/core/webapp/0/overview" replace />} />
+        <Route path="users" element={<Navigate to="/core/webapp/0/users" replace />} />
+        <Route path="roles" element={<Navigate to="/core/webapp/0/roles" replace />} />
+        <Route path="settings" element={<Navigate to="/core/webapp/0/settings" replace />} />
       </Route>
 
       <Route

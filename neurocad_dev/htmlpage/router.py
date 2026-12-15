@@ -2,9 +2,9 @@
 
 """``/htmlpage`` — модуль «HTML-страница»: CRUD страницы + инструменты LLM.
 
-Данные живут в таблице элемента-карточки (п.15 ТЗ): ``nc_e<nav_id>_pages``
-(строки ``id``, ``title``, ``html``, ``updated_at``). Одна карточка — один
-набор страниц; у каждой карточки своя таблица с её ``nav_id`` в префиксе.
+Данные живут в одной таблице модуля ``nc_htmlpage_pages`` с колонкой
+``nav_id`` (экземпляр — строка): ``(nav_id, id, title, html, updated_at)``.
+Одна карточка — один набор страниц (``WHERE nav_id = ?``).
 
 Права: читать страницу можно при ``access(can_read)`` на карточку (владелец,
 суперадмин, роль на карточке/общий домен), писать — при ``can_write``.
@@ -24,12 +24,13 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from neurocad_dev.back.elements import ElementTable, ensure_tables, execute_element, select_rows
+from sqlalchemy import text
+
 from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.models import NavNode
 from neurocad_dev.back.nav.service import Viewer
 
-__all__ = ["MODULE_NAME", "TITLE", "ICON", "UI_PATH", "PAGES_TABLE", "build_router", "tools"]
+__all__ = ["MODULE_NAME", "TITLE", "ICON", "UI_PATH", "MENU", "PAGES_TABLE", "ensure_pages_table", "build_router", "tools"]
 
 MODULE_NAME = "htmlpage"
 TITLE = "HTML-страница"
@@ -38,11 +39,15 @@ DESCRIPTION = "Страница, которую создаёт и правит �
 ICON = "code"
 UI_PATH = "/htmlpage"
 
-#: таблица страниц элемента: префикс ``nc_e<nav_id>_`` добавляет elements.py
-PAGES_TABLE = ElementTable(
-    "pages",
-    "id TEXT PRIMARY KEY, title TEXT, html TEXT, updated_at TEXT",
-)
+#: Меню модуля «HTML-страница» (одинаково для всех экземпляров): назад в
+#: Навигатор своего webapp + сама страница (текущая карточка).
+MENU: list[dict[str, object]] = [
+    {"key": "navigator", "title": "Навигатор", "path": "/", "icon": "grid", "end": True},
+]
+
+#: таблица страниц модуля: одна таблица на модуль, экземпляр — колонкой nav_id
+#: (вместо отдельных таблиц с префиксом элемента).
+PAGES_TABLE = "nc_htmlpage_pages"
 
 
 def _now() -> str:
@@ -97,39 +102,63 @@ async def _access(request: Request, session: AsyncSession, nav_id: int) -> tuple
     return node, access
 
 
+async def ensure_pages_table(session: AsyncSession) -> None:
+    """Создать таблицу страниц модуля, если её ещё нет (идемпотентно)."""
+    await session.execute(
+        text(
+            f"CREATE TABLE IF NOT EXISTS {PAGES_TABLE} ("
+            "nav_id INTEGER NOT NULL, "
+            "id TEXT NOT NULL, "
+            "title TEXT, "
+            "html TEXT, "
+            "updated_at TEXT, "
+            "PRIMARY KEY (nav_id, id))"
+        )
+    )
+    await session.commit()
+
+
 async def _rows(session: AsyncSession, nav_id: int) -> list[dict[str, Any]]:
-    await ensure_tables(session, nav_id, [PAGES_TABLE])
-    return await select_rows(session, nav_id, "pages", order_by="id")
+    await ensure_pages_table(session)
+    result = await session.execute(
+        text(f"SELECT nav_id, id, title, html, updated_at FROM {PAGES_TABLE} WHERE nav_id = :nav ORDER BY id"),
+        {"nav": nav_id},
+    )
+    return [dict(row._mapping) for row in result]
 
 
 async def _get_page(session: AsyncSession, nav_id: int, page_id: str = "index") -> dict[str, Any] | None:
-    rows = await _rows(session, nav_id)
-    for row in rows:
-        if row.get("id") == page_id:
-            return row
-    return None
+    await ensure_pages_table(session)
+    result = await session.execute(
+        text(f"SELECT nav_id, id, title, html, updated_at FROM {PAGES_TABLE} WHERE nav_id = :nav AND id = :id"),
+        {"nav": nav_id, "id": page_id},
+    )
+    row = result.mappings().first()
+    return dict(row) if row else None
 
 
 async def _put_page(session: AsyncSession, nav_id: int, page_id: str, title: str, html: str) -> dict[str, Any]:
-    await ensure_tables(session, nav_id, [PAGES_TABLE])
+    await ensure_pages_table(session)
     existing = await _get_page(session, nav_id, page_id)
+    now = _now()
     if existing is None:
-        await execute_element(
-            session,
-            nav_id,
-            "pages",
-            "INSERT INTO {t} (id, title, html, updated_at) VALUES (:id, :title, :html, :updated)",
-            {"id": page_id, "title": title, "html": html, "updated": _now()},
+        await session.execute(
+            text(
+                f"INSERT INTO {PAGES_TABLE} (nav_id, id, title, html, updated_at) "
+                "VALUES (:nav, :id, :title, :html, :updated)"
+            ),
+            {"nav": nav_id, "id": page_id, "title": title, "html": html, "updated": now},
         )
     else:
-        await execute_element(
-            session,
-            nav_id,
-            "pages",
-            "UPDATE {t} SET title = :title, html = :html, updated_at = :updated WHERE id = :id",
-            {"id": page_id, "title": title, "html": html, "updated": _now()},
+        await session.execute(
+            text(
+                f"UPDATE {PAGES_TABLE} SET title = :title, html = :html, updated_at = :updated "
+                "WHERE nav_id = :nav AND id = :id"
+            ),
+            {"nav": nav_id, "id": page_id, "title": title, "html": html, "updated": now},
         )
-    return {"id": page_id, "title": title, "html": html, "updated_at": _now()}
+    await session.commit()
+    return {"id": page_id, "title": title, "html": html, "updated_at": now}
 
 
 def _tool_specs() -> list[dict[str, Any]]:

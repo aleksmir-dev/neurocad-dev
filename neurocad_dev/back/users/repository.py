@@ -18,8 +18,15 @@ __all__ = ["UserRepository", "user_public", "user_admin"]
 
 
 class UserRepository:
-    def __init__(self, session: AsyncSession) -> None:
+    """Пользователи экземпляра webapp (``nav_id``; 0 — корневой/платформенный).
+
+    email/username уникальны в рамках экземпляра, поэтому все поиски и
+    проверки занятости идут с фильтром по ``nav_id``.
+    """
+
+    def __init__(self, session: AsyncSession, nav_id: int = 0) -> None:
         self.session = session
+        self.nav_id = int(nav_id)
 
     # ---- queries -----------------------------------------------------
 
@@ -27,16 +34,20 @@ class UserRepository:
         return await self.session.get(User, user_id)
 
     async def by_email(self, email: str) -> User | None:
-        return (await self.session.execute(select(User).where(User.email == normalise_email(email)))).scalar_one_or_none()
+        stmt = select(User).where(User.nav_id == self.nav_id, User.email == normalise_email(email))
+        return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def by_username(self, username: str) -> User | None:
-        stmt = select(User).where(func.lower(User.username) == normalise_username(username).lower())
+        stmt = select(User).where(
+            User.nav_id == self.nav_id, func.lower(User.username) == normalise_username(username).lower()
+        )
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def by_identifier(self, identifier: str) -> User | None:
         value = identifier.strip()
         stmt = select(User).where(
-            or_(User.email == normalise_email(value), func.lower(User.username) == value.lower())
+            User.nav_id == self.nav_id,
+            or_(User.email == normalise_email(value), func.lower(User.username) == value.lower()),
         )
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
@@ -53,7 +64,8 @@ class UserRepository:
         )
 
     async def count(self) -> int:
-        return int((await self.session.execute(select(func.count(User.id)))).scalar_one())
+        stmt = select(func.count(User.id)).where(User.nav_id == self.nav_id)
+        return int((await self.session.execute(stmt)).scalar_one())
 
     # ---- writes ------------------------------------------------------
 
@@ -75,6 +87,7 @@ class UserRepository:
             raise Conflict("Это имя пользователя занято", code="username_taken")
 
         user = User(
+            nav_id=self.nav_id,
             email=normalise_email(email),
             username=normalise_username(username),
             password_hash=hash_password(password),

@@ -38,7 +38,7 @@ from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.models import NavModule
 from neurocad_dev.back.nav import domains as domain_svc
 from neurocad_dev.back.nav.roles import RoleService
-from neurocad_dev.back.nav.service import NavService, Viewer
+from neurocad_dev.back.nav.service import NavService, Viewer, _module_meta
 from neurocad_dev.back.schemas import (
     ModuleOut,
     NavCreateIn,
@@ -330,17 +330,24 @@ def build_router(manager: AuthManager) -> APIRouter:
         admin: User = Depends(manager.current_admin()),  # noqa: B008
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
     ) -> list[ModuleOut]:
+        from neurocad_dev.webapp.module import MODULE_NAME as WEBAPP
+
         rows = (await session.execute(select(NavModule).order_by(NavModule.name))).scalars().all()
-        return [
-            ModuleOut(
-                name=row.name,
-                title=row.title,
-                version=row.version,
-                description=row.description,
-                is_present=row.is_present,
+        out: list[ModuleOut] = []
+        for row in rows:
+            meta = _module_meta(row.name)
+            out.append(
+                ModuleOut(
+                    name=row.name,
+                    title=row.title,
+                    version=row.version,
+                    description=row.description,
+                    is_present=row.is_present,
+                    is_system=row.name == WEBAPP,
+                    menu=meta.get("menu") if isinstance(meta.get("menu"), list) else None,
+                )
             )
-            for row in rows
-        ]
+        return out
 
     @router.post("/core/roles", response_model=RoleOut, status_code=201)
     async def create_role(

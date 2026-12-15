@@ -15,6 +15,13 @@ import { useAuth } from "@/lib/auth";
 import { chatDockOpen, subscribeChatDock, toggleChatDock } from "@/lib/chatdock";
 import { StatusProvider } from "@/lib/status";
 import { useSidebarLayout } from "@/lib/layoutPrefs";
+import {
+  activeWebappNavId,
+  loadWebappMenu,
+  menuPath,
+  webappMenuCached,
+  type WebappMenuItem,
+} from "@/lib/webappMenu";
 import { Avatar, Badge } from "./ui";
 import {
   IconGrid,
@@ -44,6 +51,18 @@ type MenuItem = { to: string; label: string; icon: React.ReactNode; end?: boolea
 function sectionTitle(pathname: string): string {
   if (pathname === "/" || pathname === "") return "Навигатор";
   if (pathname.startsWith("/modules")) return "Модули";
+  // /core/webapp/<navId>/<раздел> — системные разделы экземпляра webapp
+  const webapp = /^\/core\/webapp\/(\d+)(?:\/([^/]+))?/.exec(pathname);
+  if (webapp) {
+    const section = webapp[2] ?? "";
+    if (section === "users") return "Пользователи";
+    if (section === "roles") return "Роли";
+    if (section === "settings") return "Настройки";
+    if (section === "profile") return "Профиль";
+    if (section === "overview") return "Обзор";
+    if (!section) return "Навигатор";
+    return section;
+  }
   if (pathname.startsWith("/overview")) return "Обзор";
   if (pathname.startsWith("/users")) return "Пользователи";
   if (pathname.startsWith("/roles")) return "Роли";
@@ -76,21 +95,63 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     navigate("/login", { replace: true });
   }
 
+  // Меню экземпляра webapp: объявляется модулем (/webapp/meta), одинаково
+  // для всех экземпляров; в пути подставляется navId активного экземпляра
+  // (0 — корневой webapp платформы).
+  const webappNavId = activeWebappNavId(location.pathname);
+  const [webappMenu, setWebappMenu] = useState<WebappMenuItem[]>(() => webappMenuCached());
+  useEffect(() => {
+    let alive = true;
+    void loadWebappMenu().then((items) => {
+      if (alive) setWebappMenu(items);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const inWebapp = useMemo(() => {
+    // экран внутри конкретного webapp-экземпляра: /core/webapp/<id>/...
+    return /^\/core\/webapp\/\d+/.test(location.pathname);
+  }, [location.pathname]);
+
   const menu = useMemo<MenuItem[]>(() => {
+    const iconFor = (key?: string) => {
+      switch (key) {
+        case "grid": return <IconGrid size={16} />;
+        case "users": return <IconUsers size={16} />;
+        case "key": return <IconKey size={16} />;
+        case "sliders": return <IconSliders size={16} />;
+        case "user": return <IconUsers size={16} />;
+        case "shield": return <IconShield size={16} />;
+        default: return <IconGrid size={16} />;
+      }
+    };
+    if (inWebapp) {
+      return webappMenu
+        .filter((item) => !item.admin || isAdmin)
+        .map((item) => ({
+          to: item.key === "navigator" ? "/" : menuPath(item, webappNavId),
+          label: item.title,
+          icon: iconFor(item.icon),
+          end: item.end,
+        }));
+    }
     const items: MenuItem[] = [
       { to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
       { to: "/modules", label: "Модули", icon: <IconModules size={16} /> },
     ];
     if (isAdmin) {
+      const base = webappNavId;
       items.push(
-        { to: "/overview", label: "Обзор", icon: <IconShield size={16} />, end: true },
-        { to: "/users", label: "Пользователи", icon: <IconUsers size={16} /> },
-        { to: "/roles", label: "Роли", icon: <IconKey size={16} /> },
-        { to: "/settings", label: "Настройки", icon: <IconSliders size={16} /> },
+        { to: menuPath({ key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview" }, base), label: "Обзор", icon: <IconShield size={16} />, end: true },
+        { to: menuPath({ key: "users", title: "Пользователи", path: "/core/webapp/:navId/users" }, base), label: "Пользователи", icon: <IconUsers size={16} /> },
+        { to: menuPath({ key: "roles", title: "Роли", path: "/core/webapp/:navId/roles" }, base), label: "Роли", icon: <IconKey size={16} /> },
+        { to: menuPath({ key: "settings", title: "Настройки", path: "/core/webapp/:navId/settings" }, base), label: "Настройки", icon: <IconSliders size={16} /> },
       );
     }
     return items;
-  }, [isAdmin]);
+  }, [isAdmin, inWebapp, webappMenu, webappNavId]);
 
   const title = sectionTitle(location.pathname);
 

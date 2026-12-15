@@ -193,36 +193,56 @@ class AuthManager:
     async def _ensure_builtin_modules(self, session: Any) -> None:
         """Встроенные модули библиотеки — строки в ``nc_modules`` (идемпотентно).
 
-        Сейчас это «HTML-страница» (``htmlpage``): модуль поставляется с
-        библиотекой, поэтому в каталоге модулей он есть всегда, даже когда
-        проект не приносит своих ``app/core``. Свои модули проект синкает
-        через ``auto_discover``.
+        * ``webapp`` — неудаляемый модуль-«приложение»: users/roles/auth/
+          settings входят в него, а не в отдельные «системные модули»;
+        * ``htmlpage`` — модуль «HTML-страница» (страница для каталога и чата).
+
+        «Системные» строки ``nc_modules`` (auth, users, admin, captcha, mail,
+        nav, profile, security, social) — это части ядра/webapp, не модули:
+        убираем их из каталога (если остались от старого sync).
         """
         from neurocad_dev.back.nav.models import NavModule, utcnow
         from neurocad_dev.htmlpage import router as html_router
+        from neurocad_dev.webapp.module import (
+            DESCRIPTION as WEBAPP_DESC,
+            MODULE_NAME as WEBAPP,
+            TITLE as WEBAPP_TITLE,
+            VERSION as WEBAPP_VERSION,
+        )
 
-        name = html_router.MODULE_NAME
         now = utcnow()
+        builtins = [
+            (WEBAPP, WEBAPP_TITLE, WEBAPP_VERSION, WEBAPP_DESC),
+            (html_router.MODULE_NAME, html_router.TITLE, html_router.VERSION, html_router.DESCRIPTION),
+        ]
+        system_names = [
+            "admin", "auth", "captcha", "mail", "nav", "profile", "security", "social", "users",
+        ]
 
         async def _upsert() -> None:
-            row = (await session.execute(select(NavModule).where(NavModule.name == name))).scalar_one_or_none()
-            if row is None:
-                session.add(
-                    NavModule(
-                        name=name,
-                        title=html_router.TITLE,
-                        version=html_router.VERSION,
-                        description=html_router.DESCRIPTION,
-                        is_present=True,
-                        last_synced_at=now,
+            for name, title, version, description in builtins:
+                row = (await session.execute(select(NavModule).where(NavModule.name == name))).scalar_one_or_none()
+                if row is None:
+                    session.add(
+                        NavModule(
+                            name=name,
+                            title=title,
+                            version=version,
+                            description=description,
+                            is_present=True,
+                            last_synced_at=now,
+                        )
                     )
-                )
-            else:
-                row.title = html_router.TITLE or row.title
-                row.version = html_router.VERSION or row.version
-                row.description = html_router.DESCRIPTION or row.description
-                row.is_present = True
-                row.last_synced_at = now
+                else:
+                    row.title = title or row.title
+                    row.version = version or row.version
+                    row.description = description or row.description
+                    row.is_present = True
+                    row.last_synced_at = now
+            # системные части ядра — не модули: убрать из каталога
+            from sqlalchemy import delete as sa_delete
+
+            await session.execute(sa_delete(NavModule).where(NavModule.name.in_(system_names)))
             await session.commit()
 
         try:

@@ -60,7 +60,7 @@ class PublicConfig(BaseModel):
     smtp_configured: bool
     social: list[PublicProvider] = Field(default_factory=list)
     #: modules the current viewer may put on a card (superadmin: all present ones)
-    modules: list[dict[str, str]] = Field(default_factory=list)
+    modules: list[dict[str, Any]] = Field(default_factory=list)
     #: scripts to load for *other* module roots (plugins installed separately):
     #: ``{"core": "/plugin/ui.js"}`` — the UI registers those modules at start
     ui_entries: list[dict[str, str]] = Field(default_factory=list)
@@ -314,6 +314,10 @@ class ModuleOut(BaseModel):
     version: str
     description: str | None = None
     is_present: bool
+    #: встроенный/неудаляемый модуль (webapp: без него нет платформы)
+    is_system: bool = False
+    #: декларация меню модуля (одинакова для всех экземпляров)
+    menu: list[dict[str, object]] | None = None
 
 
 class RoleRightIn(BaseModel):

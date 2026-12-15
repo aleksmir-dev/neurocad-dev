@@ -233,9 +233,11 @@ def _env_value(settings: AuthSettings, field: str) -> Any:
 class SettingsStore:
     """Reads merged settings and writes overrides (secrets encrypted)."""
 
-    def __init__(self, session: AsyncSession, base: AuthSettings) -> None:
+    def __init__(self, session: AsyncSession, base: AuthSettings, nav_id: int = 0) -> None:
         self.session = session
         self.base = base
+        #: экземпляр webapp, чьи настройки читаем/пишем (0 — корневой)
+        self.nav_id = int(nav_id)
         self._fernet = Fernet(
             base64.urlsafe_b64encode(hashlib.sha256(base.secret_key.encode("utf-8")).digest())
         )
@@ -245,7 +247,11 @@ class SettingsStore:
 
     async def _load(self) -> dict[str, SettingOverride]:
         if self._raw is None:
-            rows = (await self.session.execute(select(SettingOverride))).scalars().all()
+            rows = (
+                await self.session.execute(
+                    select(SettingOverride).where(SettingOverride.nav_id == self.nav_id)
+                )
+            ).scalars().all()
             self._raw = {row.key: row for row in rows}
         return self._raw
 
@@ -373,9 +379,15 @@ class SettingsStore:
                 continue
             if spec.secret and (value is None or value == ""):
                 continue  # empty secret input keeps the stored one
-            row = await self.session.get(SettingOverride, key)
+            row = (
+                await self.session.execute(
+                    select(SettingOverride).where(
+                        SettingOverride.nav_id == self.nav_id, SettingOverride.key == key
+                    )
+                )
+            ).scalar_one_or_none()
             if row is None:
-                row = SettingOverride(key=key, is_secret=spec.secret)
+                row = SettingOverride(nav_id=self.nav_id, key=key, is_secret=spec.secret)
                 self.session.add(row)
             if value is None:
                 row.value = None
@@ -394,11 +406,17 @@ class SettingsStore:
     async def reset(self, key: str) -> None:
         if key not in _BY_KEY:
             return
-        await self.session.execute(delete(SettingOverride).where(SettingOverride.key == key))
+        await self.session.execute(
+            delete(SettingOverride).where(
+                SettingOverride.nav_id == self.nav_id, SettingOverride.key == key
+            )
+        )
         await self.session.commit()
         self._raw = None
 
 
-async def overridden_keys(session: AsyncSession) -> set[str]:
-    rows = (await session.execute(select(SettingOverride.key))).scalars().all()
+async def overridden_keys(session: AsyncSession, nav_id: int = 0) -> set[str]:
+    rows = (
+        await session.execute(select(SettingOverride.key).where(SettingOverride.nav_id == nav_id))
+    ).scalars().all()
     return set(rows)

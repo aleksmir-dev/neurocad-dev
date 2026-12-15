@@ -186,12 +186,18 @@ class NavNode(TimestampMixin, Base):
 
 
 class Role(TimestampMixin, Base):
-    """A role; rights are assigned per module (no row = no access)."""
+    """A role; rights are assigned per module (no row = no access).
+
+    ``nav_id`` — экземпляр webapp (0 — корневой): у каждого webapp свои роли
+    и коды ролей уникальны в его рамках."""
 
     __tablename__ = "nc_roles"
+    __table_args__ = (Index("uq_nc_roles_nav_code", "nav_id", "code", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    code: Mapped[str] = mapped_column(String(32), unique=True, index=True, nullable=False)
+    #: экземпляр webapp, которому принадлежит роль (0 — корневой)
+    nav_id: Mapped[int] = mapped_column(Integer, default=0, index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_system: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
