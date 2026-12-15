@@ -12,6 +12,7 @@
 import { useEffect, useState } from "react";
 
 import { App as PortedChat } from "../chat/aai/app/App";
+import { selectSession, useChatStore } from "../chat/aai/services/chat/store.js";
 import { useSettings } from "../chat/aai/services/settings.js";
 
 type ChatConfig = {
@@ -29,6 +30,18 @@ export function ChatDockWidget() {
   useEffect(() => {
     if (!setSiderCollapsed) useSettings.setState({ siderCollapsed: true });
   }, [setSiderCollapsed]);
+
+  // Боковой панели со списком диалогов здесь нет, поэтому после перезагрузки
+  // открываем последний сохранённый чат сами (как выбрал бы его из списка).
+  const ready = useChatStore((s) => s.ready);
+  const activeId = useChatStore((s) => s.activeId);
+  const sessions = useChatStore((s) => s.sessions);
+  useEffect(() => {
+    if (ready && activeId === null && sessions.length > 0) {
+      const last = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+      selectSession(last.id);
+    }
+  }, [ready, activeId, sessions]);
 
   useEffect(() => {
     let alive = true;
