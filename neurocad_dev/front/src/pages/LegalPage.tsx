@@ -43,13 +43,11 @@ export function LegalPage() {
 
   if (state === "missing") {
     return (
-      <div className="main">
-        <div className="legal">
+      <div className="legal">
           <Alert kind="error">Документ не найден</Alert>
           <p>
             <Link to="/">На главную</Link>
           </p>
-        </div>
       </div>
     );
   }
@@ -57,8 +55,7 @@ export function LegalPage() {
   if (state === "loading") return <Loading label="Загрузка документа…" />;
 
   return (
-    <div className="main">
-      <div className="legal">
+    <div className="legal">
         <h1>{body?.title}</h1>
         {body?.text ? (
           <Card className="card-pad legal-text">{body.text}</Card>
@@ -72,6 +69,5 @@ export function LegalPage() {
           <Link to="/">На главную</Link>
         </p>
       </div>
-    </div>
   );
 }

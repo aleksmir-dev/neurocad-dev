@@ -42,6 +42,7 @@ import {
 } from "@/components/icons";
 import { SkeletonRows } from "@/components/Skeleton";
 import { errorText } from "@/lib/hooks";
+import { useStatusLine } from "@/lib/status";
 
 const SPACE_LABEL: Record<NavSpace, string> = {
   personal: "Личное пространство",
@@ -73,6 +74,13 @@ export function NavCatalogPage() {
   const current = trail.length ? trail[trail.length - 1] : null;
   const parent = trail.length > 1 ? trail[trail.length - 2] : null;
   const folderId = current?.id ?? null;
+
+  // Строка контекста в статусбаре (VS Code): пространство, права, содержимое.
+  useStatusLine(
+    isGuest
+      ? `Общее пространство · только просмотр · ${items.length} на уровне`
+      : `${SPACE_LABEL[space]} · ${current ? `папка «${current.name}»` : "верхний уровень"} · ${items.length} внутри`,
+  );
 
   const load = useCallback(async (wanted: NavSpace, folder: number | null) => {
     setLoading(true);
@@ -160,14 +168,7 @@ export function NavCatalogPage() {
     <div className="page">
       <header className="page-head">
         <div>
-          <h1 className="page-title">{current ? current.name : "Навигатор"}</h1>
-          <p className="muted page-sub">
-            {isGuest
-              ? "Общее пространство: карточки доступны только для просмотра."
-              : current
-                ? `Папка · ${items.length} внутри`
-                : "Папки открываются, карточки запускают модуль."}
-          </p>
+          {current ? <h1 className="page-title">{current.name}</h1> : null}
         </div>
         <div className="page-head-actions">
           {space === "personal" ? (

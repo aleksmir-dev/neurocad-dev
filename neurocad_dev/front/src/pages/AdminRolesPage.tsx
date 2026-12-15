@@ -119,11 +119,8 @@ export function AdminRolesPage() {
   return (
     <div className="page">
       <header className="page-head">
-        <div>
-          <h1 className="page-title">Роли и доступ</h1>
-          <p className="muted page-sub">
-            Права выдаются на модуль. Нет права — модуль не виден и карточка не открывается.
-          </p>
+        <div className="muted">
+          Права выдаются на модуль. Нет права — модуль не виден и карточка не открывается.
         </div>
         <div className="page-head-actions">
           <Button variant="primary" onClick={() => setCreating((v) => !v)}>

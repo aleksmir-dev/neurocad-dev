@@ -1,19 +1,18 @@
 // neurocad_dev/front/src/components/Layout.tsx
 //
-// Оболочка продукта: шапка (бренд + пользователь), левый сайдбар со всем
-// меню, контент, правая панель ассистента и подвал.
+// Оболочка продукта в духе VS Code: всё умещается в окно браузера.
+//   ┌ topbar: бренд | заголовок раздела | пользователь/Войти ┐
+//   ├ sidebar (меню) │ main (скроллится внутри) │ chat-dock ┤
+//   └ statusbar: контекст страницы | © · правовые ссылки · контакты ┘
 //
-// Слева — всё меню: «Навигатор», для администратора — «Обзор»,
-// «Пользователи», «Роли», «Настройки». В шапке — бренд и пользователь
-// (клик — профиль) или «Войти» для гостя. Внизу — подвал.
-//
-// Справа — панель ассистента (модуль чата); на узком экране она открывается
-// кнопкой и выезжает поверх контента.
+// Заголовок раздела живёт в шапке (по маршруту), а подсказки страниц
+// (пространство, права, количество) — в строке контекста статусбара.
 
-import { useState, type PropsWithChildren } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { useMemo, useState, type PropsWithChildren } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
+import { StatusProvider } from "@/lib/status";
 import { Avatar, Badge } from "./ui";
 import {
   IconGrid,
@@ -38,101 +37,131 @@ function BrandMark() {
 
 type MenuItem = { to: string; label: string; icon: React.ReactNode; end?: boolean };
 
+/** Заголовок раздела в шапке — по адресу (VS Code: заголовок активной вкладки). */
+function sectionTitle(pathname: string): string {
+  if (pathname === "/" || pathname === "") return "Навигатор";
+  if (pathname.startsWith("/overview")) return "Обзор";
+  if (pathname.startsWith("/users")) return "Пользователи";
+  if (pathname.startsWith("/roles")) return "Роли";
+  if (pathname.startsWith("/settings")) return "Настройки";
+  if (pathname.startsWith("/profile")) return "Профиль";
+  const core = /^\/core\/([^/]+)\//.exec(pathname);
+  if (core) {
+    const name = decodeURIComponent(core[1]);
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+  if (pathname.startsWith("/legal/")) return "Документы";
+  return "";
+}
+
 export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren & { "data-guest"?: boolean }) {
   const { user, config, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [drawer, setDrawer] = useState(false);
+  const [status, setStatus] = useState("");
 
   async function doLogout() {
     await logout();
     navigate("/login", { replace: true });
   }
 
-  const menu: MenuItem[] = [{ to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true }];
+  const menu = useMemo<MenuItem[]>(() => {
+    const items: MenuItem[] = [{ to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true }];
+    if (isAdmin) {
+      items.push(
+        { to: "/overview", label: "Обзор", icon: <IconShield size={16} />, end: true },
+        { to: "/users", label: "Пользователи", icon: <IconUsers size={16} /> },
+        { to: "/roles", label: "Роли", icon: <IconKey size={16} /> },
+        { to: "/settings", label: "Настройки", icon: <IconSliders size={16} /> },
+      );
+    }
+    return items;
+  }, [isAdmin]);
 
-  if (isAdmin) {
-    menu.push(
-      { to: "/overview", label: "Обзор", icon: <IconShield size={16} />, end: true },
-      { to: "/users", label: "Пользователи", icon: <IconUsers size={16} /> },
-      { to: "/roles", label: "Роли", icon: <IconKey size={16} /> },
-      { to: "/settings", label: "Настройки", icon: <IconSliders size={16} /> },
-    );
-  }
+  const title = sectionTitle(location.pathname);
 
   return (
-    <div className="app-shell" data-guest={dataGuest || undefined}>
-      <header className="topbar">
-        <button
-          type="button"
-          className="menu-toggle"
-          aria-label="Меню"
-          onClick={() => setDrawer((open) => !open)}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-            <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
-          </svg>
-        </button>
-        <NavLink to="/" className="brand">
-          <BrandMark />
-          <span className="hide-sm">{config?.appTitle ?? "neurocad-dev"}</span>
-        </NavLink>
+    <StatusProvider value={setStatus}>
+      <div className="app-shell" data-guest={dataGuest || undefined}>
+        <header className="topbar">
+          <button
+            type="button"
+            className="menu-toggle"
+            aria-label="Меню"
+            onClick={() => setDrawer((open) => !open)}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+            </svg>
+          </button>
+          <NavLink to="/" className="brand">
+            <BrandMark />
+            <span className="hide-sm">{config?.appTitle ?? "neurocad-dev"}</span>
+          </NavLink>
+          {title ? (
+            <span className="topbar-title" aria-current="page">
+              {title}
+            </span>
+          ) : null}
 
-        {user ? (
-          <div className="topbar-user">
-            <NavLink to="/profile" className="topbar-profile" title="Профиль">
-              <Avatar name={user.profile.displayName || user.username} />
-              <div className="username" style={{ lineHeight: 1.25 }}>
-                <div style={{ fontSize: 13, fontWeight: 500 }}>{user.profile.displayName || user.username}</div>
-                <div className="faint" style={{ fontSize: 11.5 }}>
-                  {user.role === "admin" ? "администратор" : "пользователь"}
+          {user ? (
+            <div className="topbar-user">
+              <NavLink to="/profile" className="topbar-profile" title="Профиль">
+                <Avatar name={user.profile.displayName || user.username} />
+                <div className="username" style={{ lineHeight: 1.25 }}>
+                  <div style={{ fontSize: 13, fontWeight: 500 }}>{user.profile.displayName || user.username}</div>
+                  <div className="faint" style={{ fontSize: 11.5 }}>
+                    {user.role === "admin" ? "администратор" : "пользователь"}
+                  </div>
                 </div>
-              </div>
-              {user.isVerified ? null : (
-                <span className="hide-sm">
-                  <Badge kind="warn">не подтверждён</Badge>
-                </span>
-              )}
-            </NavLink>
-            <button className="btn btn-ghost btn-sm" onClick={doLogout} title="Выйти">
-              <IconLogout size={16} />
-              <span className="hide-sm" style={{ marginLeft: 6 }}>Выйти</span>
-            </button>
-          </div>
-        ) : (
-          <div className="topbar-user">
-            <NavLink to="/login" className="btn btn-primary btn-sm" title="Войти">
-              Войти
-            </NavLink>
-          </div>
-        )}
-      </header>
-
-      <div className="shell-body">
-        <aside className={`sidebar ${drawer ? "sidebar-open" : ""}`} aria-label="Меню">
-          <nav className="sidebar-nav">
-            {menu.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
-                onClick={() => setDrawer(false)}
-              >
-                {item.icon}
-                <span>{item.label}</span>
+                {user.isVerified ? null : (
+                  <span className="hide-sm">
+                    <Badge kind="warn">не подтверждён</Badge>
+                  </span>
+                )}
               </NavLink>
-            ))}
-          </nav>
-        </aside>
-        {drawer ? <div className="sidebar-backdrop" onClick={() => setDrawer(false)} /> : null}
+              <button className="btn btn-ghost btn-sm" onClick={doLogout} title="Выйти">
+                <IconLogout size={16} />
+                <span className="hide-sm" style={{ marginLeft: 6 }}>Выйти</span>
+              </button>
+            </div>
+          ) : (
+            <div className="topbar-user">
+              <NavLink to="/login" className="btn btn-primary btn-sm" title="Войти">
+                Войти
+              </NavLink>
+            </div>
+          )}
+        </header>
 
-        <div className="shell-main">
-          <main className="main">{children}</main>
-          <ChatDock />
+        <div className="shell-body">
+          <aside className={`sidebar ${drawer ? "sidebar-open" : ""}`} aria-label="Меню">
+            <nav className="sidebar-nav">
+              {menu.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+                  onClick={() => setDrawer(false)}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </aside>
+          {drawer ? <div className="sidebar-backdrop" onClick={() => setDrawer(false)} /> : null}
+
+          <div className="shell-main">
+            <main className="main">{children}</main>
+            <ChatDock />
+          </div>
         </div>
-      </div>
 
-      <AppFooter />
-    </div>
+        <AppFooter status={status} />
+      </div>
+    </StatusProvider>
   );
 }

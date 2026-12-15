@@ -114,12 +114,9 @@ export function AdminSettingsPage() {
   return (
     <div className="page">
       <header className="page-head">
-        <div>
-          <h1 className="page-title">Настройки</h1>
-          <p className="muted page-sub">
-            Сохранённые здесь значения важнее <code>.env</code>. Секреты хранятся зашифрованными и
-            обратно не показываются.
-          </p>
+        <div className="muted">
+          Сохранённые здесь значения важнее <code>.env</code>. Секреты хранятся зашифрованными и
+          обратно не показываются.
         </div>
         <div className="row">
           <Button variant="primary" onClick={save} loading={busy} disabled={dirty.size === 0}>

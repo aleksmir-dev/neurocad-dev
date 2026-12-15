@@ -133,7 +133,14 @@ export function AppRoutes() {
         />
       </Route>
 
-      <Route path="/legal/:doc" element={<LegalPage />} />
+      <Route
+        path="/legal/:doc"
+        element={
+          <Layout data-guest>
+            <LegalPage />
+          </Layout>
+        }
+      />
       <Route path="/" element={<HomeRoute />} />
       {/* a card opened from the shared catalogue while signed out */}
       <Route path="/core/:module/:navId" element={<ModuleHostPage />} />

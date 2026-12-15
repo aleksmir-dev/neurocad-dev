@@ -4,6 +4,10 @@ import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MobileHeader } from './MobileHeader.js'
+
+const chromeHidden = (): boolean =>
+  (globalThis as { __neurocadChatChrome__?: boolean }).__neurocadChatChrome__ === false
+
 import styles from './Welcome.module.css'
 
 /**
@@ -45,7 +49,7 @@ export const Welcome = () => {
 
   return (
     <div className={styles.container}>
-      {isMobile ? <MobileHeader /> : null}
+      {isMobile && !chromeHidden() ? <MobileHeader /> : null}
       <div className={styles.welcome}>
         <div className={styles.greeting}>
           {custom || t('welcomeMessageChat250808')}

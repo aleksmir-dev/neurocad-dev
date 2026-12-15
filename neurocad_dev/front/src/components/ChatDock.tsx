@@ -26,7 +26,12 @@ export function ChatDock() {
   // React примет её за ленивый инициализатор и вызовет (JSX-объект вместо
   // компонента → error #130). Оборачиваем в { current: ... }.
   const [widget, setWidget] = useState<{ current: ChatWidget | null }>({ current: chatWidget });
-  const [open, setOpen] = useState(() => localStorage.getItem("neurocad:chat-open") !== "0");
+  // На узком экране чат изначально свёрнут: открывается кнопкой (FAB).
+  const isNarrow = () => typeof window !== "undefined" && window.matchMedia("(max-width: 960px)").matches;
+  const [open, setOpen] = useState(() => {
+    if (isNarrow()) return localStorage.getItem("neurocad:chat-open-mobile") === "1";
+    return localStorage.getItem("neurocad:chat-open") !== "0";
+  });
 
   useEffect(() => {
     const notify = () => setWidget({ current: chatWidget });
@@ -38,7 +43,11 @@ export function ChatDock() {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("neurocad:chat-open", open ? "1" : "0");
+    if (isNarrow()) {
+      localStorage.setItem("neurocad:chat-open-mobile", open ? "1" : "0");
+    } else {
+      localStorage.setItem("neurocad:chat-open", open ? "1" : "0");
+    }
   }, [open]);
 
   const current = widget.current;

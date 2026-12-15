@@ -103,14 +103,7 @@ export function AdminUsersPage() {
   return (
     <div className="stack">
       <div className="between">
-        <div>
-          <h1 className="page-title" style={{ margin: 0 }}>
-            Пользователи
-          </h1>
-          <p className="muted" style={{ margin: "4px 0 0" }}>
-            Всего: {total}
-          </p>
-        </div>
+        <div className="muted">Всего: {total}</div>
         <div className="row">
           <Button onClick={load} title="Обновить">
             <IconRefresh size={15} /> <span className="hide-sm">Обновить</span>
@@ -408,9 +401,6 @@ export function AdminOverviewPage() {
 
   return (
     <div className="stack">
-      <h1 className="page-title" style={{ margin: 0 }}>
-        Обзор
-      </h1>
       {error ? <Alert kind="error">{error}</Alert> : null}
       {!stats && !error ? <SkeletonCards count={6} /> : null}
       {stats ? (
