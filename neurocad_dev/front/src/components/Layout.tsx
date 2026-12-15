@@ -1,11 +1,31 @@
 // neurocad_dev/front/src/components/Layout.tsx
+//
+// Оболочка продукта: шапка (бренд + пользователь), левый сайдбар со всем
+// меню, контент, правая панель ассистента и подвал.
+//
+// Слева — всё меню: «Каталог» (навигатор), «Профиль», для администратора —
+// «Обзор», «Пользователи», «Роли», «Настройки». В шапке — только бренд и
+// пользователь (клик — профиль). Внизу — подвал.
+//
+// Справа — панель ассистента (модуль чата); на узком экране она открывается
+// кнопкой и выезжает поверх контента.
 
-import type { PropsWithChildren } from "react";
+import { useState, type PropsWithChildren } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
 import { Avatar, Badge } from "./ui";
-import { IconGrid, IconKey, IconLogout, IconSettings, IconShield, IconSliders, IconUsers } from "./icons";
+import {
+  IconGrid,
+  IconKey,
+  IconLogout,
+  IconShield,
+  IconSliders,
+  IconUser,
+  IconUsers,
+} from "./icons";
+import { AppFooter } from "./Footer";
+import { ChatDock } from "./ChatDock";
 
 function BrandMark() {
   return (
@@ -17,68 +37,64 @@ function BrandMark() {
   );
 }
 
-export function Layout({ children }: PropsWithChildren) {
+type MenuItem = { to: string; label: string; icon: React.ReactNode; end?: boolean };
+
+export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren & { "data-guest"?: boolean }) {
   const { user, config, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
+  const [drawer, setDrawer] = useState(false);
 
   async function doLogout() {
     await logout();
     navigate("/login", { replace: true });
   }
 
+  const menu: MenuItem[] = [{ to: "/", label: "Каталог", icon: <IconGrid size={16} />, end: true }];
+
+  if (isAdmin) {
+    menu.push(
+      { to: "/overview", label: "Обзор", icon: <IconShield size={16} />, end: true },
+      { to: "/users", label: "Пользователи", icon: <IconUsers size={16} /> },
+      { to: "/roles", label: "Роли", icon: <IconKey size={16} /> },
+      { to: "/settings", label: "Настройки", icon: <IconSliders size={16} /> },
+    );
+  }
+  menu.push({ to: "/profile", label: "Профиль", icon: <IconUser size={16} /> });
+
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-guest={dataGuest || undefined}>
       <header className="topbar">
+        <button
+          type="button"
+          className="menu-toggle"
+          aria-label="Меню"
+          onClick={() => setDrawer((open) => !open)}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+          </svg>
+        </button>
         <NavLink to="/" className="brand">
           <BrandMark />
           <span className="hide-sm">{config?.appTitle ?? "neurocad-dev"}</span>
         </NavLink>
 
-        <nav className="nav" aria-label="Основная навигация">
-          <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            <IconGrid size={15} />
-            <span className="nav-label">Каталог</span>
-          </NavLink>
-          <NavLink to="/profile" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            <IconSettings size={15} />
-            <span className="nav-label">Профиль</span>
-          </NavLink>
-          {isAdmin ? (
-            <>
-              <NavLink to="/admin" end className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-                <IconShield size={15} />
-                <span className="nav-label">Обзор</span>
-              </NavLink>
-              <NavLink to="/admin/users" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-                <IconUsers size={15} />
-                <span className="nav-label">Пользователи</span>
-              </NavLink>
-              <NavLink to="/admin/roles" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-                <IconKey size={15} />
-                <span className="nav-label">Роли</span>
-              </NavLink>
-              <NavLink to="/admin/settings" className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-                <IconSliders size={15} />
-                <span className="nav-label">Настройки</span>
-              </NavLink>
-            </>
-          ) : null}
-        </nav>
-
         {user ? (
           <div className="topbar-user">
-            <Avatar name={user.profile.displayName || user.username} />
-            <div className="username" style={{ lineHeight: 1.25 }}>
-              <div style={{ fontSize: 13, fontWeight: 500 }}>{user.profile.displayName || user.username}</div>
-              <div className="faint" style={{ fontSize: 11.5 }}>
-                {user.role === "admin" ? "администратор" : "пользователь"}
+            <NavLink to="/profile" className="topbar-profile" title="Профиль">
+              <Avatar name={user.profile.displayName || user.username} />
+              <div className="username" style={{ lineHeight: 1.25 }}>
+                <div style={{ fontSize: 13, fontWeight: 500 }}>{user.profile.displayName || user.username}</div>
+                <div className="faint" style={{ fontSize: 11.5 }}>
+                  {user.role === "admin" ? "администратор" : "пользователь"}
+                </div>
               </div>
-            </div>
-            {user.isVerified ? null : (
-              <span className="hide-sm">
-                <Badge kind="warn">не подтверждён</Badge>
-              </span>
-            )}
+              {user.isVerified ? null : (
+                <span className="hide-sm">
+                  <Badge kind="warn">не подтверждён</Badge>
+                </span>
+              )}
+            </NavLink>
             <button className="btn btn-ghost btn-sm" onClick={doLogout} title="Выйти">
               <IconLogout size={16} />
             </button>
@@ -86,7 +102,39 @@ export function Layout({ children }: PropsWithChildren) {
         ) : null}
       </header>
 
-      <main className="main">{children}</main>
+      <div className="shell-body">
+        <aside className={`sidebar ${drawer ? "sidebar-open" : ""}`} aria-label="Меню">
+          <nav className="sidebar-nav">
+            {menu.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+                onClick={() => setDrawer(false)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </nav>
+          {!user ? (
+            <div className="sidebar-foot">
+              <NavLink className="btn btn-primary btn-sm" to="/login">
+                Войти
+              </NavLink>
+            </div>
+          ) : null}
+        </aside>
+        {drawer ? <div className="sidebar-backdrop" onClick={() => setDrawer(false)} /> : null}
+
+        <div className="shell-main">
+          <main className="main">{children}</main>
+          <ChatDock />
+        </div>
+      </div>
+
+      <AppFooter />
     </div>
   );
 }

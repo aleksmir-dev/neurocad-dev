@@ -83,6 +83,10 @@ def build_router(manager: AuthManager) -> APIRouter:
             ui_entries=[
                 {"name": name, "url": f"/ui/{name}.js"} for name in sorted(manager.ui_entries)
             ],
+            legal={
+                doc: str(await store.get(f"legal.{doc}") or "")
+                for doc in ("privacy", "terms", "rules", "contacts")
+            },
             providers=[AuthMethodOut(**p.describe()) for p in get_registry().enabled()],
         )
 

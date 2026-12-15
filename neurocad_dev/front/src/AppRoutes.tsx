@@ -1,6 +1,6 @@
 // neurocad_dev/front/src/AppRoutes.tsx
 
-import { Link, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 
 import { useAuth } from "./lib/auth";
@@ -14,38 +14,17 @@ import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/
 import { ProfilePage } from "./pages/ProfilePage";
 import { NavCatalogPage } from "./pages/NavCatalogPage";
 import { ModuleHostPage } from "./pages/ModuleHostPage";
+import { LegalPage } from "./pages/LegalPage";
 import { Layout } from "./components/Layout";
 
 /** "/" is public: a guest without a session still sees the shared catalogue. */
 function HomeRoute() {
-  const { user, loading, config } = useAuth();
+  // Главная — каталог (навигатор) для гостя и для вошедшего: одна оболочка
+  // (шапка + сайдбар + подвал), у гостя в сайдбаре есть «Войти».
+  const { user, loading } = useAuth();
   if (loading) return <Splash />;
-  if (!user) {
-    return (
-      <div className="app-shell">
-        <header className="topbar">
-          <span className="brand">
-            <span className="brand-mark" aria-hidden>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M4 12h5l2.5-6 4 12L18 12h2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-            <span>{config?.appTitle ?? "neurocad-dev"}</span>
-          </span>
-          <div className="topbar-user">
-            <Link className="btn btn-primary btn-sm" to="/login">
-              Войти
-            </Link>
-          </div>
-        </header>
-        <main className="main">
-          <NavCatalogPage />
-        </main>
-      </div>
-    );
-  }
   return (
-    <Layout>
+    <Layout data-guest={!user || undefined}>
       <NavCatalogPage />
     </Layout>
   );
@@ -121,7 +100,7 @@ export function AppRoutes() {
         <Route path="core/:module/:navId" element={<ModuleHostPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route
-          path="admin"
+          path="overview"
           element={
             <RequireAuth admin>
               <AdminOverviewPage />
@@ -129,7 +108,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="admin/users"
+          path="users"
           element={
             <RequireAuth admin>
               <AdminUsersPage />
@@ -137,7 +116,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="admin/roles"
+          path="roles"
           element={
             <RequireAuth admin>
               <AdminRolesPage />
@@ -145,7 +124,7 @@ export function AppRoutes() {
           }
         />
         <Route
-          path="admin/settings"
+          path="settings"
           element={
             <RequireAuth admin>
               <AdminSettingsPage />
@@ -154,6 +133,7 @@ export function AppRoutes() {
         />
       </Route>
 
+      <Route path="/legal/:doc" element={<LegalPage />} />
       <Route path="/" element={<HomeRoute />} />
       {/* a card opened from the shared catalogue while signed out */}
       <Route path="/core/:module/:navId" element={<ModuleHostPage />} />

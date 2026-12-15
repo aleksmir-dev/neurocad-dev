@@ -64,10 +64,10 @@ export function DashboardPage() {
                 Управление пользователями, ролями и доступом.
               </p>
               <div className="row" style={{ flexWrap: "wrap" }}>
-                <Link to="/admin/users" className="btn">
+                <Link to="/users" className="btn">
                   <IconUsers size={15} /> Пользователи
                 </Link>
-                <Link to="/admin" className="btn">
+                <Link to="/overview" className="btn">
                   <IconShield size={15} /> Обзор
                 </Link>
               </div>

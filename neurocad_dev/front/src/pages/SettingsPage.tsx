@@ -11,7 +11,7 @@ import { errorText } from "@/lib/hooks";
 
 type Draft = Record<string, string | number | boolean | null>;
 
-const GROUP_ORDER = ["auth", "sessions", "smtp", "social.yandex", "social.vk", "social.sber", "social.mail", "social.max"];
+const GROUP_ORDER = ["auth", "sessions", "smtp", "llm", "social.yandex", "social.vk", "social.sber", "social.mail", "social.max"];
 
 const PROVIDER_HINT: Record<string, string> = {
   "social.yandex":
@@ -253,19 +253,31 @@ function SettingField({
           </button>
         ) : null}
       </div>
-      <input
-        id={def.key}
-        className="input mono"
-        type={isSecret ? (isSecret && value ? "text" : "password") : def.type === "int" ? "number" : "text"}
-        value={shown}
-        placeholder={placeholder}
-        autoComplete="off"
-        disabled={disabled}
-        onChange={(e) =>
-          // Number("") is 0 — an emptied number field must stay empty, not become 0.
-          onChange(def.type === "int" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value)
-        }
-      />
+      {def.type === "text" ? (
+        <textarea
+          id={def.key}
+          className="input mono"
+          rows={6}
+          value={shown}
+          placeholder={placeholder}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : (
+        <input
+          id={def.key}
+          className="input mono"
+          type={isSecret ? (isSecret && value ? "text" : "password") : def.type === "int" ? "number" : "text"}
+          value={shown}
+          placeholder={placeholder}
+          autoComplete="off"
+          disabled={disabled}
+          onChange={(e) =>
+            // Number("") is 0 — an emptied number field must stay empty, not become 0.
+            onChange(def.type === "int" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value)
+          }
+        />
+      )}
       {def.hint ? <span className="field-hint">{def.hint}</span> : null}
       {overridden && !dirty ? <span className="field-hint origin">задано в админке · важнее .env</span> : null}
     </div>

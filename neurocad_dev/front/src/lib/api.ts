@@ -77,7 +77,7 @@ export interface PublicConfig {
   modules: { name: string; title: string }[];
 }
 
-export type SettingType = "bool" | "str" | "int" | "choice";
+export type SettingType = "bool" | "str" | "text" | "int" | "choice";
 
 export interface SettingDefinition {
   key: string;

@@ -34,6 +34,7 @@ logger = logging.getLogger("neurocad_dev.settings")
 
 BOOL = "bool"
 STR = "str"
+TEXT = "text"
 INT = "int"
 CHOICE = "choice"
 
@@ -137,6 +138,15 @@ BASE_DEFS: tuple[SettingDef, ...] = (
         env="deepseek_base_url",
         hint="DeepSeek или совместимый сервер (OpenAI/Anthropic-совместимый)",
     ),
+    # --- legal: тексты документов подвала (/legal/:doc) ----------------
+    SettingDef("legal.privacy", "legal", "Политика конфиденциальности", TEXT, "",
+               hint="текст страницы /legal/privacy; пусто — каркас"),
+    SettingDef("legal.terms", "legal", "Пользовательское соглашение", TEXT, "",
+               hint="текст страницы /legal/terms"),
+    SettingDef("legal.rules", "legal", "Правила использования", TEXT, "",
+               hint="текст страницы /legal/rules"),
+    SettingDef("legal.contacts", "legal", "Контакты", TEXT, "",
+               hint="текст страницы /legal/contacts"),
     SettingDef(
         "llm.system_prompt",
         "llm",
@@ -155,6 +165,7 @@ GROUP_TITLES = {
     "sessions": "Сессии и лимиты",
     "smtp": "Почта",
     "llm": "ИИ",
+    "legal": "Правовые документы",
     "social.yandex": "Яндекс",
     "social.vk": "VK ID",
     "social.sber": "Сбер ID",

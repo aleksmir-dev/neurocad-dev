@@ -66,6 +66,8 @@ class PublicConfig(BaseModel):
     ui_entries: list[dict[str, str]] = Field(default_factory=list)
     #: custom auth methods registered by project modules, in priority order
     providers: list[AuthMethodOut] = Field(default_factory=list)
+    #: тексты правовых документов подвала (/legal/:doc), задаёт владелец
+    legal: dict[str, str] = Field(default_factory=dict)
 
 
 class CaptchaChallengeOut(BaseModel):
