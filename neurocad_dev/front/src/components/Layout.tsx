@@ -3,7 +3,7 @@
 // Оболочка продукта: шапка (бренд + пользователь), левый сайдбар со всем
 // меню, контент, правая панель ассистента и подвал.
 //
-// Слева — всё меню: «Каталог» (навигатор), «Профиль», для администратора —
+// Слева — всё меню: «Навигатор», «Профиль», для администратора —
 // «Обзор», «Пользователи», «Роли», «Настройки». В шапке — только бренд и
 // пользователь (клик — профиль). Внизу — подвал.
 //
@@ -49,7 +49,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     navigate("/login", { replace: true });
   }
 
-  const menu: MenuItem[] = [{ to: "/", label: "Каталог", icon: <IconGrid size={16} />, end: true }];
+  const menu: MenuItem[] = [{ to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true }];
 
   if (isAdmin) {
     menu.push(
@@ -97,9 +97,16 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
             </NavLink>
             <button className="btn btn-ghost btn-sm" onClick={doLogout} title="Выйти">
               <IconLogout size={16} />
+              <span className="hide-sm" style={{ marginLeft: 6 }}>Выйти</span>
             </button>
           </div>
-        ) : null}
+        ) : (
+          <div className="topbar-user">
+            <NavLink to="/login" className="btn btn-primary btn-sm" title="Войти">
+              Войти
+            </NavLink>
+          </div>
+        )}
       </header>
 
       <div className="shell-body">
@@ -118,13 +125,6 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
               </NavLink>
             ))}
           </nav>
-          {!user ? (
-            <div className="sidebar-foot">
-              <NavLink className="btn btn-primary btn-sm" to="/login">
-                Войти
-              </NavLink>
-            </div>
-          ) : null}
         </aside>
         {drawer ? <div className="sidebar-backdrop" onClick={() => setDrawer(false)} /> : null}
 

@@ -160,7 +160,7 @@ export function NavCatalogPage() {
     <div className="page">
       <header className="page-head">
         <div>
-          <h1 className="page-title">{current ? current.name : "Каталог"}</h1>
+          <h1 className="page-title">{current ? current.name : "Навигатор"}</h1>
           <p className="muted page-sub">
             {isGuest
               ? "Общее пространство: карточки доступны только для просмотра."
@@ -228,7 +228,7 @@ export function NavCatalogPage() {
 
       <nav className="crumbs" aria-label="Путь">
         <button type="button" className="crumb" onClick={() => setTrail([])}>
-          Каталог
+          Навигатор
         </button>
         {trail.map((step, index) => (
           <span className="crumb-step" key={step.id}>
