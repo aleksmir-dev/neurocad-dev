@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type PropsWithChildren } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
-import { setChatDockOpen, subscribeChatDock, chatDockOpen } from "@/lib/chatdock";
+import { chatDockOpen, subscribeChatDock, toggleChatDock } from "@/lib/chatdock";
 import { StatusProvider } from "@/lib/status";
 import { Avatar, Badge } from "./ui";
 import {
@@ -113,7 +113,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           <button
             type="button"
             className={`btn btn-sm topbar-chat${chatOpen ? " is-open" : ""}`}
-            onClick={() => setChatDockOpen(!chatOpen)}
+            onClick={() => toggleChatDock()}
             aria-pressed={chatOpen}
             title={chatOpen ? "Свернуть чат" : "Открыть чат"}
           >

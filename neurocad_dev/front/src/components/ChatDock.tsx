@@ -11,7 +11,7 @@
 
 import { useEffect, useState, type ComponentType } from "react";
 
-import { setChatDockOpen, subscribeChatDock } from "@/lib/chatdock";
+import { chatDockOpen, chatDockStoredOpen, setChatDockOpen, subscribeChatDock } from "@/lib/chatdock";
 
 /** Компонент чата (принимает `{}` и рисует чат). */
 export type ChatWidget = ComponentType<Record<string, never>>;
@@ -26,9 +26,9 @@ export function registerChatWidget(widget: ChatWidget | null): void {
 }
 
 function initialOpen(): boolean {
-  const narrow = typeof window !== "undefined" && window.matchMedia("(max-width: 960px)").matches;
-  if (narrow) return localStorage.getItem("neurocad:chat-open-mobile") === "1";
-  return localStorage.getItem("neurocad:chat-open") !== "0";
+  // Состояние инициализируем в сторе, чтобы кнопка «Чат» в шапке видела то же.
+  setChatDockOpen(chatDockStoredOpen());
+  return chatDockOpen();
 }
 
 export function ChatDock() {
@@ -36,7 +36,10 @@ export function ChatDock() {
   // React примет её за ленивый инициализатор и вызовет (JSX-объект вместо
   // компонента → error #130). Оборачиваем в { current: ... }.
   const [widget, setWidget] = useState<{ current: ChatWidget | null }>({ current: chatWidget });
-  const [open, setOpen] = useState(initialOpen);
+  const [open, setOpen] = useState<boolean>(() => {
+    // Не вызываем setState чужого стора в рендере: инициализируем синхронно.
+    return initialOpen();
+  });
 
   useEffect(() => {
     const notify = () => setWidget({ current: chatWidget });
@@ -58,23 +61,9 @@ export function ChatDock() {
   const current = widget.current;
   if (!current) return null;
 
-  // На десктопе при свёрнутой панели — компактная кнопка-иконка; на
-  // мобильном её заменяет кнопка «Чат» в шапке (см. Layout).
-  if (!open) {
-    return (
-      <button
-        type="button"
-        className="chat-fab"
-        onClick={() => setChatDockOpen(true)}
-        title="Открыть чат"
-        aria-label="Открыть чат"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-          <path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-    );
-  }
+  // Панель свёрнута — ничего не рисуем: открыть её можно кнопкой «Чат» в
+  // шапке (Layout). Отдельной плавающей иконки нет — она мешала контенту.
+  if (!open) return null;
 
   const Widget = current;
   return (

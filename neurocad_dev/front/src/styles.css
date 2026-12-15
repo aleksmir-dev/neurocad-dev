@@ -1631,11 +1631,6 @@ input.switch:focus-visible {
    полноэкранной мобильной версии). В доке чат всегда внутри своей панели,
    поэтому возвращаем frame к inset:0 контейнера — не вылезает на статусбар. */
 .chat-dock .chat-dock-chat > div { position: absolute !important; inset: 0 !important; height: auto !important; top: 0 !important; }
-.chat-fab {
-  position: fixed; right: 18px; bottom: calc(var(--statusbar-h) + 12px); width: 44px; height: 44px; border-radius: 22px;
-  border: 0; background: var(--accent); color: #fff; display: inline-flex; align-items: center;
-  justify-content: center; box-shadow: var(--shadow-lg); cursor: pointer; z-index: 40;
-}
 
 /* Statusbar — тонкая строка контекста над подвалом (как в VS Code).
    Отдельный виджет; не совмещён с подвалом. */
@@ -1701,8 +1696,6 @@ input.switch:focus-visible {
     position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100vw);
     max-width: none; height: auto; z-index: 50; box-shadow: var(--shadow-lg);
   }
-  /* на узком экране кнопка «Чат» в шапке заменяет FAB */
-  .chat-fab { display: none; }
 }
 @media (max-width: 760px) {
   .topbar { height: var(--header-h); flex-wrap: nowrap; padding: 0 10px; gap: 8px; }
@@ -1717,8 +1710,6 @@ input.switch:focus-visible {
   .main { padding: 8px 10px 10px; }
   .page-head { margin-bottom: 6px; }
   .crumbs { margin-bottom: 6px; font-size: 13px; }
-  /* на мобильном кнопка «Чат» в шапке заменяет круглый FAB */
-  .chat-fab { display: none; }
 }
 
 .legal-text { white-space: pre-wrap; line-height: 1.65; }
