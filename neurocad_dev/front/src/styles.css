@@ -1579,7 +1579,6 @@ input.switch:focus-visible {
 
 .sidebar {
   position: relative;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1587,7 +1586,11 @@ input.switch:focus-visible {
   border-right: 1px solid var(--line);
   background: var(--bg-elevated);
   min-height: 0;
+  /* вертикальная прокрутка только когда не помещается; горизонтальной нет
+     (она появлялась из-за ручки-ресайзера, выступающей за правый край). */
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
 }
 .sidebar-resizer {
   position: absolute; top: 0; right: -3px; bottom: 0; width: 7px;
@@ -1609,8 +1612,9 @@ input.switch:focus-visible {
 .sidebar-link.active { background: var(--accent-soft); color: var(--accent); }
 .sidebar-foot { margin-top: auto; padding: 10px 6px 4px; }
 
-.shell-main { position: relative; display: flex; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
-.shell-main > .main { flex: 1; min-width: 0; min-height: 0; }
+.shell-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+.shell-content { position: relative; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
+.shell-content > .main { flex: 1; min-width: 0; min-height: 0; }
 
 .menu-toggle {
   display: inline-flex;
@@ -1676,7 +1680,7 @@ input.switch:focus-visible {
 /* Подвал по законодательству РФ: © бренд + правовые ссылки (просто текст,
    прижаты вправо). На узком экране ссылки превращаются в иконки-«шарики». */
 .app-footer {
-  display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: 6px 14px;
   padding: 5px 12px;
   border-top: 1px solid var(--line);
@@ -1686,6 +1690,7 @@ input.switch:focus-visible {
   line-height: 1.4;
 }
 .footer-copy { flex: none; }
+.footer-right { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-left: auto; }
 .footer-links { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
 .footer-link {
   display: inline-flex; align-items: center;

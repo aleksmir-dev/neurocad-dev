@@ -192,12 +192,16 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           {drawer ? <div className="sidebar-backdrop" onClick={() => setDrawer(false)} /> : null}
 
           <div className="shell-main">
-            <main className="main">{children}</main>
-            <ChatDock />
+            <div className="shell-content">
+              <main className="main">{children}</main>
+              <ChatDock />
+            </div>
+            {/* Statusbar принадлежит контенту (Навигатор и др.), а не меню/чату:
+                лежит в среднем блоке под main+чатом, над подвалом. */}
+            <StatusBar text={status} />
           </div>
         </div>
 
-        <StatusBar text={status} />
         <AppFooter />
       </div>
     </StatusProvider>

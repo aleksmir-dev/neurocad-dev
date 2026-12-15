@@ -1,10 +1,10 @@
 // neurocad_dev/front/src/components/Footer.tsx
 //
-// Два нижних виджета оболочки (как в VS Code):
-//   • StatusBar — тонкая строка контекста текущей страницы (useStatusLine);
-//   • AppFooter — подвал по законодательству РФ: © бренд, правовые ссылки
-//     «шариками» (chips, переносятся на узком экране), контакты.
-// Оба всегда видны: shell занимает ровно высоту окна, скроллится только .main.
+// Нижние виджеты оболочки:
+//   • StatusBar — строка контекста страницы (живёт в среднем блоке контента);
+//   • AppFooter — подвал по законодательству РФ: © бренд слева, правовые
+//     ссылки справа (на узком экране — иконки-«шарики»).
+// Всё всегда видно: shell занимает ровно высоту окна, скроллится только .main.
 
 import { Link } from "react-router-dom";
 
@@ -67,22 +67,24 @@ export function AppFooter() {
       <span className="footer-copy">
         © {year} {title}
       </span>
-      <nav className="footer-links" aria-label="Документы">
-        {links.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className="footer-link"
-            title={item.label}
-            aria-label={item.label}
-          >
-            <span className="footer-link-text">{item.label}</span>
-            <span className="footer-link-icon">
-              <LegalIcon kind={item.to} />
-            </span>
-          </Link>
-        ))}
-      </nav>
+      <div className="footer-right">
+        <nav className="footer-links" aria-label="Документы">
+          {links.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="footer-link"
+              title={item.label}
+              aria-label={item.label}
+            >
+              <span className="footer-link-text">{item.label}</span>
+              <span className="footer-link-icon">
+                <LegalIcon kind={item.to} />
+              </span>
+            </Link>
+          ))}
+        </nav>
+      </div>
     </footer>
   );
 }
