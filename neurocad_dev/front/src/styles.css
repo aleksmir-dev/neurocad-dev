@@ -1291,8 +1291,8 @@ input.switch:focus-visible {
 }
 .page-head:empty,
 .page-head > div:empty { display: none; }
-.page-head--bare { margin-bottom: 6px; justify-content: flex-end; }
-.page-head--bare .page-head-actions { margin-left: auto; }
+.page-head--slim { margin-bottom: 6px; align-items: center; }
+.page-head--slim .page-title { font-size: 18px; }
 .page-head .page-title {
   margin: 0;
 }
@@ -1483,7 +1483,7 @@ input.switch:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   font-size: 14px;
 }
 .crumb {
@@ -1569,13 +1569,16 @@ input.switch:focus-visible {
 /* ---- shell: sidebar / footer / chat dock / legal ------------------------ */
 .shell-body {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-w, 232px) minmax(0, 1fr);
   min-height: 0;
   width: 100%;
   overflow: hidden;
 }
+.shell-body.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+.shell-body.sidebar-collapsed .sidebar { display: none; }
 
 .sidebar {
+  position: relative;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1586,6 +1589,16 @@ input.switch:focus-visible {
   min-height: 0;
   overflow-y: auto;
 }
+.sidebar-resizer {
+  position: absolute; top: 0; right: -3px; bottom: 0; width: 7px;
+  cursor: col-resize; z-index: 15; touch-action: none;
+}
+.sidebar-resizer::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 1px;
+  background: transparent; transition: background 0.15s;
+}
+.sidebar-resizer:hover::after,
+.sidebar-resizer:active::after { background: var(--accent); }
 .sidebar-nav { display: flex; flex-direction: column; gap: 2px; }
 .sidebar-link {
   display: flex; align-items: center; gap: 10px;
@@ -1600,7 +1613,7 @@ input.switch:focus-visible {
 .shell-main > .main { flex: 1; min-width: 0; min-height: 0; }
 
 .menu-toggle {
-  display: none;
+  display: inline-flex;
   width: 34px; height: 34px; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: transparent; color: inherit; cursor: pointer;
   align-items: center; justify-content: center;
@@ -1610,12 +1623,24 @@ input.switch:focus-visible {
 
 /* Чат справа: панель появляется, когда модуль чата зарегистрировал виджет. */
 .chat-dock {
-  width: 380px; min-width: 320px; max-width: 46vw;
+  position: relative;
+  width: 380px; min-width: 300px; max-width: 60vw;
   display: flex; flex-direction: column;
   border-left: 1px solid var(--line); background: var(--bg-elevated);
   height: 100%; min-height: 0; flex: none;
   overflow: hidden;
 }
+.chat-dock-resizer {
+  position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;
+  cursor: col-resize; z-index: 15; touch-action: none;
+}
+.chat-dock-resizer::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 1px;
+  background: transparent; transition: background 0.15s;
+}
+.chat-dock-resizer:hover::after,
+.chat-dock-resizer:active::after { background: var(--accent); }
+
 .chat-dock-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 12px; border-bottom: 1px solid var(--line); flex: none;
@@ -1686,9 +1711,12 @@ input.switch:focus-visible {
   .menu-toggle { display: inline-flex; }
   .chat-dock {
     /* overlay поверх контента внутри .shell-main: статусбар внизу не перекрыт */
-    position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100vw);
+    position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100vw) !important;
     max-width: none; height: auto; z-index: 50; box-shadow: var(--shadow-lg);
   }
+  .chat-dock-resizer, .sidebar-resizer { display: none; }
+  /* drawer ширина — фиксированная */
+  .sidebar { width: auto; }
 }
 @media (max-width: 760px) {
   .topbar { height: var(--header-h); flex-wrap: nowrap; padding: 0 10px; gap: 6px; }

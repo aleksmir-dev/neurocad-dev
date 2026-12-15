@@ -166,15 +166,11 @@ export function NavCatalogPage() {
 
   return (
     <div className="page">
-      <header className={`page-head${current ? "" : " page-head--bare"}`}>
-        {current ? (
-          <div>
-            <h1 className="page-title">{current.name}</h1>
-          </div>
-        ) : null}
+      <header className="page-head page-head--slim">
+        {current ? <h1 className="page-title">{current.name}</h1> : null}
         <div className="page-head-actions">
           {space === "personal" ? (
-            <Button variant="primary" onClick={() => setCreating((v) => !v)}>
+            <Button variant="primary" size="sm" onClick={() => setCreating((v) => !v)}>
               <IconPlus size={15} /> {creating ? "Скрыть" : "Добавить"}
             </Button>
           ) : null}
@@ -194,16 +190,6 @@ export function NavCatalogPage() {
               <IconUndo size={15} /> <span className="hide-sm">Корзина</span>
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="btn-icon"
-            onClick={() => void load(space, folderId)}
-            title="Обновить"
-            aria-label="Обновить"
-          >
-            <IconRefresh size={15} />
-          </Button>
         </div>
       </header>
 
@@ -297,7 +283,22 @@ export function NavCatalogPage() {
                   <td className="muted">
                     {current ? (parent ? `В папке «${parent.name}»` : "Каталог") : "Верхний уровень"}
                   </td>
-                  <td colSpan={3} />
+                  <td colSpan={2} />
+                  <td className="nowrap" style={{ textAlign: "right" }}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="btn-icon"
+                      onClick={(e: React.MouseEvent) => {
+                        e.stopPropagation();
+                        void load(space, folderId);
+                      }}
+                      title="Обновить"
+                      aria-label="Обновить"
+                    >
+                      <IconRefresh size={15} />
+                    </Button>
+                  </td>
                 </tr>
 
                 {items.length === 0 ? (

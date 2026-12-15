@@ -14,6 +14,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { chatDockOpen, subscribeChatDock, toggleChatDock } from "@/lib/chatdock";
 import { StatusProvider } from "@/lib/status";
+import { useSidebarLayout } from "@/lib/layoutPrefs";
 import { Avatar, Badge } from "./ui";
 import {
   IconGrid,
@@ -61,6 +62,9 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   const location = useLocation();
   const [drawer, setDrawer] = useState(false);
   const [status, setStatus] = useState("");
+  // меню: ширина (ручка) и видимость (кнопка в шапке) — как боковая панель VS Code
+  const sidebar = useSidebarLayout();
+  const showSidebar = !sidebar.hidden;
   const [chatOpen, setChatOpen] = useState(chatDockOpen);
   useEffect(() => subscribeChatDock(setChatOpen), []);
 
@@ -91,8 +95,15 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           <button
             type="button"
             className="menu-toggle"
-            aria-label="Меню"
-            onClick={() => setDrawer((open) => !open)}
+            aria-label={sidebar.hidden ? "Показать меню" : "Скрыть меню"}
+            title={sidebar.hidden ? "Показать меню" : "Скрыть меню"}
+            aria-pressed={!sidebar.hidden}
+            onClick={() => {
+              // на узком экране (drawer-режим) — обычный drawer,
+              // на широком — скрыть/показать колонку меню
+              if (window.matchMedia("(max-width: 960px)").matches) setDrawer((open) => !open);
+              else sidebar.setHidden(!sidebar.hidden);
+            }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
               <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
@@ -148,7 +159,10 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           </div>
         </header>
 
-        <div className="shell-body">
+        <div
+          className={`shell-body${showSidebar ? "" : " sidebar-collapsed"}`}
+          style={{ ["--sidebar-w" as string]: `${sidebar.width}px` }}
+        >
           <aside className={`sidebar ${drawer ? "sidebar-open" : ""}`} aria-label="Меню">
             <nav className="sidebar-nav">
               {menu.map((item) => (
@@ -164,6 +178,16 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 </NavLink>
               ))}
             </nav>
+            {showSidebar ? (
+              <div
+                className="sidebar-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Ширина меню"
+                title="Потяните, чтобы изменить ширину меню"
+                onPointerDown={sidebar.startDrag}
+              />
+            ) : null}
           </aside>
           {drawer ? <div className="sidebar-backdrop" onClick={() => setDrawer(false)} /> : null}
 

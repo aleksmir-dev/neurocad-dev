@@ -12,6 +12,7 @@
 import { useEffect, useState, type ComponentType } from "react";
 
 import { chatDockOpen, chatDockStoredOpen, setChatDockOpen, subscribeChatDock } from "@/lib/chatdock";
+import { useChatWidth } from "@/lib/layoutPrefs";
 
 /** Компонент чата (принимает `{}` и рисует чат). */
 export type ChatWidget = ComponentType<Record<string, never>>;
@@ -36,6 +37,8 @@ export function ChatDock() {
   // React примет её за ленивый инициализатор и вызовет (JSX-объект вместо
   // компонента → error #130). Оборачиваем в { current: ... }.
   const [widget, setWidget] = useState<{ current: ChatWidget | null }>({ current: chatWidget });
+  // ширина панели (ручка на левом краю, перетаскивание)
+  const { width: chatWidth, startDrag: startChatDrag } = useChatWidth();
   const [open, setOpen] = useState<boolean>(() => {
     // Не вызываем setState чужого стора в рендере: инициализируем синхронно.
     return initialOpen();
@@ -67,7 +70,15 @@ export function ChatDock() {
 
   const Widget = current;
   return (
-    <aside className="chat-dock" aria-label="Ассистент">
+    <aside className="chat-dock" aria-label="Ассистент" style={{ width: chatWidth }}>
+      <div
+        className="chat-dock-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Ширина чата"
+        title="Потяните, чтобы изменить ширину чата"
+        onPointerDown={startChatDrag}
+      />
       <header className="chat-dock-head">
         <span className="chat-dock-title">Ассистент</span>
         <button type="button" className="chat-dock-close" onClick={() => setChatDockOpen(false)} title="Свернуть">
