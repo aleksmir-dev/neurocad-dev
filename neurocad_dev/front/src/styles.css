@@ -1652,6 +1652,14 @@ input.switch:focus-visible {
   /* фон чата — светло-серый, как в Deep Code (белое остаётся у поля ввода) */
   --dsw-alias-bg-base: #f5f6f8;
   background: #f5f6f8;
+  /* «Я не люблю тёмный фон на буквах»: в сообщениях ассистента убираем подложки
+     у инлайн-кода/блоков кода/таблиц — остаётся текст. У сообщения пользователя
+     наоборот — светло-голубой скруглённый прямоугольник (как в Deep Code). */
+  --dsw-alias-markdown-inline-code: transparent;
+  --dsw-alias-markdown-code-block: transparent;
+  --dsw-alias-markdown-code-block-banner: transparent;
+  --dsw-alias-markdown-placeholder: transparent;
+  --dsw-alias-markdown-tag: transparent;
   /* шрифт сообщений — как в чате Deep Code (VSCode): 13px/20px, а не 16px/28px */
   --dsw-font-markdown-base: 13px/20px var(--dsw-font-family);
   --dsw-font-markdown-base-strong: 600 13px/20px var(--dsw-font-family);
@@ -1670,7 +1678,27 @@ input.switch:focus-visible {
 }
 /* Сообщения пользователя и поле ввода: как в чате Deep Code — 13px
    (CSS-модули чата хешируют имена: пузырь — *_bubble_*, исходник — [class*=...]) */
-.chat-dock [class*="_bubble_"] { font-size: 13px; line-height: 20px; padding: 8px 14px; }
+.chat-dock [class*="_bubble_"] {
+  font-size: 13px;
+  line-height: 20px;
+  padding: 8px 14px;
+  /* прямоугольник со скруглёнными углами, фон — как у чата (светло-серый),
+     а не голубая «пузырь-плашка» */
+  background: var(--dsw-alias-bg-base);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+/* У текста ассистента убраны подложки у кода (инлайн/блоки) — только текст */
+.chat-dock .ds-markdown code {
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+.chat-dock .md-code-block,
+.chat-dock .md-code-block-banner,
+.chat-dock .md-code-block > pre {
+  background: transparent;
+}
 .chat-dock textarea { font-size: 13px; line-height: 20px; }
 .chat-dock-resizer {
   position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;
