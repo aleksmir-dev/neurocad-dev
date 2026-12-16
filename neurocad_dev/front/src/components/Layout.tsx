@@ -177,7 +177,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       const mapped = webappMenu
         .filter((item) => !item.admin || isAdmin)
         .map((item) => ({
-          to: item.key === "navigator" ? "/" : menuPath(item, webappNavId),
+          to: item.key === "navigator" ? "/?nav=1" : menuPath(item, webappNavId),
           label: item.title,
           icon: iconFor(item.icon),
           end: item.end,
@@ -189,7 +189,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       return [...nav, ...rest];
     }
     const items: MenuItem[] = [
-      { to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
+      { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
     ];
     // «Модули» — не для гостя (это служебный каталог модулей, только вошедшим)
     if (!isGuestUser) {
@@ -210,7 +210,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     }
     if (catalogNavId !== null) {
       // перехват меню каталогом: «Навигатор» + пункт-название каталога и дерево
-      const nav: MenuItem = { to: "/", label: "Навигатор", icon: <IconGrid size={16} />, end: true };
+      const nav: MenuItem = { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true };
       if (!catalog) return [nav];
       const rootItem: MenuItem = {
         to: `/core/catalog/${catalog.navId}`,

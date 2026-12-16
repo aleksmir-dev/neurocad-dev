@@ -93,6 +93,7 @@ export function NavCatalogPage() {
       : `${SPACE_LABEL[space]} · ${current ? `Папка «${current.name}»` : "Верхний уровень"} · ${items.length} внутри`,
   );
 
+  const skipLanding = new URLSearchParams(location.search).get("nav") === "1";
   const load = useCallback(async (wanted: NavSpace, folder: number | null) => {
     setLoading(true);
     setError(null);
@@ -104,8 +105,10 @@ export function NavCatalogPage() {
         return;
       }
       const tree = await api.navTree(wanted);
-      // домен экземпляра webapp: на "/" открываем стартовую карточку (если задана)
-      if (tree.landingNavId && tree.landingModule) {
+      // домен экземпляра webapp: на "/" открываем стартовую карточку (если задана).
+      // Пункт меню «Навигатор» ведёт на /?nav=1 — там стартовую карточку НЕ открываем:
+      // пользователь явно попросил дерево навигатора.
+      if (!skipLanding && tree.landingNavId && tree.landingModule) {
         navigate(`/core/${tree.landingModule}/${tree.landingNavId}`, { replace: true });
         return;
       }
@@ -119,7 +122,7 @@ export function NavCatalogPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [skipLanding, navigate]);
 
   useEffect(() => {
     void load(space, folderId);
