@@ -1645,6 +1645,10 @@ input.switch:focus-visible {
      чтобы он не перекрывал подсказку «Ассистент может ошибаться…» */
   padding-bottom: 24px;
   box-sizing: border-box;
+  /* переменные портированного чата: без них calc(var(--message-list-max-width) - 64px)
+     невалиден и поле ввода не растягивается вместе с доком */
+  --message-list-max-width: 840px;
+  --message-list-padding-horizontal: 44px;
 }
 .chat-dock-resizer {
   position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;
