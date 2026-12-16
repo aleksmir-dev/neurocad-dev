@@ -144,6 +144,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             icon=payload.icon,
             config=payload.config,
             sort_order=payload.sort_order,
+            slug=payload.slug,
         )
 
     @router.get("/nav/trash", response_model=TrashOut)

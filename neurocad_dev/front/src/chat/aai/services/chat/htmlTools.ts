@@ -24,6 +24,13 @@ export function activeHtmlNavId(): number | null {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
+/** id карточки «Шаблон HTML», открытой на экране (ставит HtmlTemplateScreen). */
+export function activeHtmlTemplateNavId(): number | null {
+  const raw = (globalThis as { __neurocadHtmlTemplateNavId__?: number | null }).__neurocadHtmlTemplateNavId__
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
 /** id открытого каталога страниц (ставит CatalogScreen; 0/null — нет). */
 export function activeCatalogNavId(): number | null {
   const raw = (globalThis as { __neurocadCatalogNavId__?: number | null }).__neurocadCatalogNavId__
@@ -153,6 +160,50 @@ export function htmlPageTools(): ClientToolDef[] {
   ]
 }
 
+/** Инструменты агента «Шаблон HTML» (когда открыт экран шаблона). */
+export function htmlTemplateTools(): ClientToolDef[] {
+  if (activeHtmlTemplateNavId() === null) return []
+  return [
+    {
+      name: 'html_template_get',
+      description:
+        'Прочитать шаблон HTML карточки модуля «Шаблон HTML». Возвращает title, html (каркас со слотом content) и css.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          template_id: { type: 'string', description: "id шаблона, по умолчанию 'index'" },
+        },
+      },
+    },
+    {
+      name: 'html_template_set',
+      description:
+        'Создать или заменить шаблон HTML карточки: html — полный каркас страницы (со слотом <main data-slot="content"></main>), css — стили каркаса.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          template_id: { type: 'string', description: "id шаблона, по умолчанию 'index'" },
+          title: { type: 'string', description: 'Название шаблона' },
+          html: { type: 'string', description: 'HTML-каркас со слотом content' },
+          css: { type: 'string', description: 'CSS шаблона' },
+        },
+        required: ['html'],
+      },
+    },
+  ]
+}
+
+/** Системная подсказка про инструменты, когда открыт «Шаблон HTML». */
+export function htmlTemplatePrompt(): string {
+  if (activeHtmlTemplateNavId() === null) return ''
+  return (
+    '\n\nСейчас пользователь открыл карточку модуля «Шаблон HTML». ' +
+    'Чтобы создать или изменить шаблон, вызывай инструменты html_template_set / html_template_get. ' +
+    'Шаблон — полный HTML-каркас страницы со слотом <main data-slot="content"></main> и CSS; ' +
+    'содержимое pages подставляется в слот. После изменения коротко скажи, что сделано.'
+  )
+}
+
 /** Системная подсказка про инструменты, когда открыта HTML-страница. */
 export function htmlPagePrompt(): string {
   if (activeHtmlNavId() === null) return ''
@@ -213,6 +264,43 @@ export async function runHtmlTool(name: string, input: Record<string, unknown>):
       }
       try {
         window.dispatchEvent(new CustomEvent('neurocad:catalog-changed'))
+      } catch {
+        /* ignore */
+      }
+      return { tool_use_id: toolUseId, name, content: JSON.stringify((data as { result?: unknown }).result ?? {}) }
+    } catch (err) {
+      return {
+        tool_use_id: toolUseId,
+        name,
+        content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+        is_error: true,
+      }
+    }
+  }
+
+  if (['html_template_get', 'html_template_set'].includes(name)) {
+    const tplId = activeHtmlTemplateNavId()
+    if (tplId === null) {
+      return { tool_use_id: toolUseId, name, content: JSON.stringify({ error: 'Шаблон не открыт' }), is_error: true }
+    }
+    try {
+      const res = await fetch('/htmltemplate/tools/call', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ name, input: clean, nav_id: tplId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        return {
+          tool_use_id: toolUseId,
+          name,
+          content: JSON.stringify({ error: (data as { detail?: string }).detail ?? `HTTP ${res.status}` }),
+          is_error: true,
+        }
+      }
+      try {
+        window.dispatchEvent(new CustomEvent('neurocad:htmltemplate-changed'))
       } catch {
         /* ignore */
       }

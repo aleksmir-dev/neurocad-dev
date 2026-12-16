@@ -97,6 +97,8 @@ def _module_check(name: str) -> int:
         print("свободно в реестре")
     else:
         print(f"реестр недоступен ({res.get('error', 'нет сети')}) — проверено только локально")
+    if res.get("reason") == "short_needs_review":
+        print("короткое имя (до 8 символов) — только после ревью; можно взять личное с префиксом автора")
     if res.get("suggestion"):
         print(f"вариант личного имени: {res['suggestion']}")
     print(f"реестр: https://github.com/{res.get('registry')}")

@@ -230,6 +230,8 @@ class NavNodeOut(BaseModel):
     icon: str | None = None
     sort_order: int
     is_shared: bool
+    #: адрес карточки-статьи: /page/<slug> (напр. 20261207/024053)
+    slug: str | None = None
     #: домен ветки (п.13): домен 2/3 уровня открывает ветку как сайт
     domain: str | None = None
     domain_status: str | None = None
@@ -271,6 +273,8 @@ class NavCreateIn(BaseModel):
     icon: str | None = Field(default=None, max_length=64)
     config: dict[str, Any] | None = None
     sort_order: int | None = None
+    #: адрес карточки-статьи: /page/<slug> (напр. 20261207/024053)
+    slug: str | None = Field(default=None, max_length=64)
 
 
 class NavUpdateIn(BaseModel):
@@ -281,6 +285,8 @@ class NavUpdateIn(BaseModel):
     sort_order: int | None = None
     parent_id: int | None = None
     card_type: Literal["card", "folder"] | None = None
+    #: адрес карточки-статьи: /page/<slug> (пустая строка/None снимает)
+    slug: str | None = Field(default=None, max_length=64)
 
 
 class NavMoveIn(BaseModel):

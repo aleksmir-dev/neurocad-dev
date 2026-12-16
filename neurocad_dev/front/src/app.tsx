@@ -21,6 +21,8 @@ import { AuthProvider } from "./lib/auth";
 import { installModule } from "./lib/modules";
 // Экран встроенного модуля «HTML-страница» (/core/htmlpage/:navId).
 import "./pages/HtmlPageScreen";
+// Экран встроенного модуля «Шаблон HTML» (/core/htmltemplate/:navId).
+import "./pages/HtmlTemplateScreen";
 // Экран модуля «WebApp»: карточка-экземпляр (/core/webapp/:navId).
 import "./pages/WebappScreen";
 // Экран модуля «Каталог страниц» (/core/catalog/:navId[/page/:pageNavId]).

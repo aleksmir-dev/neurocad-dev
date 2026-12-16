@@ -38,6 +38,8 @@ __all__ = [
 REGISTRY_REPO = "aleksmir-dev/neurocad-modules-registry"
 #: допустимое глобальное имя модуля (как имя папки и префикс URL)
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,30}$")
+#: короткое имя (до 8 символов включительно) — только после ревью владельца реестра
+SHORT_NAME_MAX = 8
 
 
 def registry_repo() -> str:
@@ -98,12 +100,23 @@ def check_module_name(
         out["error"] = "имя: ^[a-z][a-z0-9_]{2,30}$ (латиница, нижний регистр, цифры, _)"
         return out
     out["local"] = local_collision(clean, project_root)
+    out["short"] = len(clean) <= SHORT_NAME_MAX
     reg = check_registry(clean, timeout=timeout)
     out.update({"taken": reg.get("taken"), "record": reg.get("record"), "registry": reg.get("registry")})
     if reg.get("error"):
         out["error"] = reg["error"]
-    if out["taken"] or out["local"]:
+    if out["taken"] or out["local"] or out.get("short"):
         author = normalize_name(os.getenv("USER") or os.getenv("USERNAME") or "user")
         candidate = f"{author}_{clean}"[:31]
         out["suggestion"] = candidate if NAME_RE.match(candidate) else f"my_{clean}"[:31]
+    out["reviewed"] = bool((reg.get("record") or {}).get("reviewed")) if reg.get("record") else False
+    # занято/короткое: короткое имя (<= 8) без ревью не выдаётся — нужен префикс автора или ревью
+    if out["taken"]:
+        out["reason"] = "occupied"
+    elif out["local"]:
+        out["reason"] = "local"
+    elif out.get("short"):
+        out["reason"] = "short_needs_review"
+    else:
+        out["reason"] = "free"
     return out

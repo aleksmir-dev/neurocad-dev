@@ -155,6 +155,9 @@ class NavNode(TimestampMixin, Base):
     #: или ``user:<id>``)
     is_system: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     system_key: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
+    #: необязательный адрес карточки-статьи: /page/<slug> (напр. 20261207/024053).
+    #: Нужен, чтобы старые URL статей остались доступными после переноса сайта.
+    slug: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
     #: domain that opens this branch as the root of a site (see module "generator");
     #: ``domain_status``: pending (ждём TXT) / verified (подтверждён)
     domain: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)

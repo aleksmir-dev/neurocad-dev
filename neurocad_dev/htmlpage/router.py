@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -24,13 +25,13 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.models import NavNode
 from neurocad_dev.back.nav.service import Viewer
 
-__all__ = ["MODULE_NAME", "TITLE", "ICON", "UI_PATH", "MENU", "PAGES_TABLE", "ensure_pages_table", "build_router", "tools"]
+__all__ = ["MODULE_NAME", "TITLE", "ICON", "UI_PATH", "MENU", "PAGES_TABLE", "ensure_pages_table", "build_router", "build_public_router", "tools"]
 
 MODULE_NAME = "htmlpage"
 TITLE = "HTML-страница"
@@ -100,6 +101,26 @@ async def _access(request: Request, session: AsyncSession, nav_id: int) -> tuple
     if not access.can_read:
         raise HTTPException(status_code=403, detail="Нет доступа к карточке")
     return node, access
+
+
+async def _apply_card_template(session: AsyncSession, node: NavNode, html: str) -> str:
+    """Если у карточки задан шаблон (``config.template_nav_id`` — карточка «Шаблон HTML»),
+    содержимое страницы подставляется в слот шаблона, а его CSS добавляется в <head>."""
+    if not html:
+        return html
+    try:
+        config = json.loads(node.config) if node.config else {}
+    except Exception:  # noqa: BLE001 - битый config не должен ронять рендер
+        config = {}
+    template_nav_id = config.get("template_nav_id") if isinstance(config, dict) else None
+    if not template_nav_id:
+        return html
+    from neurocad_dev.htmltemplate.router import _get_template, apply_template
+
+    row = await _get_template(session, int(template_nav_id), "index")
+    if not row or not (row.get("html") or "").strip():
+        return html
+    return apply_template(row.get("html") or "", html, row.get("css") or "")
 
 
 async def ensure_pages_table(session: AsyncSession) -> None:
@@ -217,6 +238,47 @@ def tools() -> list[dict[str, Any]]:
     return _tool_specs()
 
 
+    # ---- старые адреса статей: /page/<YYYYMMDD>/<HHMMSS> --------------------
+    # Карточка HTML-страницы может иметь ``slug`` (см. NC_NAV.SLUG). Старые
+    # статьи нейрокада жили по /page/<дата>/<время>, и чтобы не потерять их в
+    # Яндексе, тот же адрес отдаёт содержимое страницы напрямую (без SPA).
+def build_public_router(manager: AuthManager) -> APIRouter:
+    """Публичные адреса статей (без префикса модуля): /page/<YYYYMMDD>/<HHMMSS>.
+
+    Карточка HTML-страницы со ``slug`` открывается по своему старому адресу
+    (как на neurocad.ru) — сервер отдаёт HTML страницы напрямую.
+    """
+    router = APIRouter(tags=["htmlpage-public"])
+
+    @router.get("/page/{slug:path}", response_class=HTMLResponse, include_in_schema=False)
+    async def render_by_slug(
+        slug: str,
+        request: Request,
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> HTMLResponse:
+        clean = slug.strip("/")
+        node = (
+            await session.execute(
+                select(NavNode).where(NavNode.slug == clean, NavNode.is_delete.is_(False))
+            )
+        ).scalar_one_or_none()
+        if node is None or node.module != MODULE_NAME:
+            raise HTTPException(status_code=404, detail="Page not found")
+        mgr: AuthManager = request.app.state.auth
+        who = await _viewer(request, session)
+        access = await mgr.nav_service(session).access(node, who)
+        if not access.can_read:
+            raise HTTPException(status_code=403, detail="Нет доступа к карточке")
+        row = await _get_page(session, node.id, "index")
+        html = (row or {}).get("html")
+        if not html:
+            raise HTTPException(status_code=404, detail="Page not found")
+        html = await _apply_card_template(session, node, html)
+        return HTMLResponse(html)
+
+    return router
+
+
 def build_router(manager: AuthManager) -> APIRouter:
     router = APIRouter(prefix="/htmlpage", tags=["htmlpage"])
 
@@ -282,7 +344,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
     ) -> HTMLResponse:
         """Страница как есть (для показа в iframe экрана модуля)."""
-        await _access(request, session, nav_id)
+        node, _ = await _access(request, session, nav_id)
         row = await _get_page(session, nav_id, page_id)
         html = (row or {}).get("html") or (
             "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
@@ -290,6 +352,8 @@ def build_router(manager: AuthManager) -> APIRouter:
             "<p>Страница ещё не создана. Спросите ассистента в чате: "
             "«создай HTML-страницу …».</p></body></html>"
         )
+        if (row or {}).get("html"):
+            html = await _apply_card_template(session, node, html)
         return HTMLResponse(html)
 
     # ---- инструменты LLM ------------------------------------------------

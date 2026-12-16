@@ -493,6 +493,15 @@ export const api = {
   htmlPageToolCall: (body: { name: string; input: Record<string, unknown>; nav_id?: number | null }) =>
     post<{ result: Record<string, unknown> }>("/htmlpage/tools/call", body),
 
+  // ---- модуль «Шаблон HTML» ------------------------------------------
+  htmlTemplateGet: (navId: number, templateId = "index") =>
+    get<{ nav_id: number; template_id: string; title: string; html: string; css: string }>(
+      "/htmltemplate/template",
+      { nav_id: navId, template_id: templateId },
+    ),
+  htmlTemplateToolCall: (body: { name: string; input: Record<string, unknown>; nav_id?: number | null }) =>
+    post<{ result: Record<string, unknown> }>("/htmltemplate/tools/call", body),
+
   // ---- модуль «Каталог страниц» ----------------------------------------
   catalogMenu: (navId: number) =>
     get<{

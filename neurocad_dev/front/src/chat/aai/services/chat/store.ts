@@ -24,7 +24,7 @@ import {
   prepareDraftMessage,
 } from './drafts.js'
 import { createLatestReminder } from './latestReminder.js'
-import { catalogPrompt, catalogTools, htmlPagePrompt, htmlPageTools, runHtmlTool } from './htmlTools.js'
+import { catalogPrompt, catalogTools, htmlPagePrompt, htmlPageTools, htmlTemplatePrompt, htmlTemplateTools, runHtmlTool } from './htmlTools.js'
 import {
   applyEvent,
   canContinueReply,
@@ -1012,11 +1012,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           useSettings.getState().apiKey ?? '',
           {
             model: initial.model ?? MODEL,
-            system: (serverSystemPrompt() ?? SYSTEM_PROMPT) + htmlPagePrompt() + catalogPrompt(),
+            system: (serverSystemPrompt() ?? SYSTEM_PROMPT) + htmlPagePrompt() + catalogPrompt() + htmlTemplatePrompt(),
             messages: messagesForRound,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
             safety_check: SAFETY_CHECK,
-            tools: [...serverTools(initial.search ?? false), ...htmlPageTools(), ...catalogTools()],
+            tools: [...serverTools(initial.search ?? false), ...htmlPageTools(), ...catalogTools(), ...htmlTemplateTools()],
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal
@@ -1031,7 +1031,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           if (
             event.type === 'content_block_start' &&
             event.content_block.type === 'tool_use' &&
-            [...['html_page_get', 'html_page_set', 'html_page_append'], 'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page', 'catalog_link_page', 'catalog_move', 'catalog_remove', 'catalog_set_default'].includes(event.content_block.name)
+            [...['html_page_get', 'html_page_set', 'html_page_append', 'html_template_get', 'html_template_set'], 'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page', 'catalog_link_page', 'catalog_move', 'catalog_remove', 'catalog_set_default'].includes(event.content_block.name)
           ) {
             const call = {
               id: event.content_block.id,

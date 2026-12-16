@@ -100,6 +100,18 @@ def _module_meta(name: str) -> dict[str, Any]:
     }
 
 
+def _clean_slug(value: Any) -> str | None:
+    """Нормализовать slug карточки-статьи: пустое → None, иначе «YYYYMMDD/HHMMSS»-подобное."""
+    if value is None:
+        return None
+    text = str(value).strip().strip("/")
+    if not text:
+        return None
+    # только безопасные символы пути статьи: латиница/цифры/дефис/подчёркивание/слэш
+    cleaned = "".join(ch for ch in text if ch.isalnum() or ch in "-_/")
+    return cleaned[:64] or None
+
+
 def serialise(node: NavNode, *, access: Access | None = None, children: list[NavNode] | None = None) -> dict[str, Any]:
     data: dict[str, Any] = {
         "id": node.id,
@@ -112,6 +124,7 @@ def serialise(node: NavNode, *, access: Access | None = None, children: list[Nav
         "icon": node.icon,
         "sort_order": node.sort_order,
         "is_shared": node.is_shared,
+        "slug": getattr(node, "slug", None),
         "domain": node.domain,
         "domain_status": node.domain_status,
         "domain_checked_at": node.domain_checked_at.isoformat() if node.domain_checked_at else None,
@@ -610,6 +623,7 @@ class NavService:
         icon: str | None = None,
         config: dict[str, Any] | None = None,
         sort_order: int | None = None,
+        slug: str | None = None,
     ) -> dict[str, Any]:
         if not viewer.is_authenticated:
             raise ForbiddenAction("Гостю нельзя создавать карточки", code="guest_read_only")
@@ -654,6 +668,7 @@ class NavService:
             icon=(icon or None),
             config=json.dumps(config, ensure_ascii=False) if config is not None else None,
             sort_order=int(sort_order),
+            slug=_clean_slug(slug),
         )
         node.place_key = nav_place_key(node.parent_id)
         self.session.add(node)
@@ -697,6 +712,8 @@ class NavService:
             await self._retype(node, str(fields["card_type"]))
         if "parent_id" in fields:
             await self._move(node, fields["parent_id"], viewer)
+        if "slug" in fields:
+            node.slug = _clean_slug(fields.get("slug"))
 
         await self._flush_unique(node)
         return serialise(node, access=await self.access(node, viewer))

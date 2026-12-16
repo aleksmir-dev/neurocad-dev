@@ -225,6 +225,7 @@ class AuthManager:
         """
         from neurocad_dev.back.nav.models import NavModule, utcnow
         from neurocad_dev.htmlpage import router as html_router
+        from neurocad_dev.htmltemplate import router as htmltemplate_router
         from neurocad_dev.catalog import router as catalog_router
         from neurocad_dev.webapp.module import (
             DESCRIPTION as WEBAPP_DESC,
@@ -237,6 +238,12 @@ class AuthManager:
         builtins = [
             (WEBAPP, WEBAPP_TITLE, WEBAPP_VERSION, WEBAPP_DESC),
             (html_router.MODULE_NAME, html_router.TITLE, html_router.VERSION, html_router.DESCRIPTION),
+            (
+                htmltemplate_router.MODULE_NAME,
+                htmltemplate_router.TITLE,
+                htmltemplate_router.VERSION,
+                htmltemplate_router.DESCRIPTION,
+            ),
             (catalog_router.MODULE_NAME, catalog_router.TITLE, catalog_router.VERSION, catalog_router.DESCRIPTION),
         ]
         system_names = [
