@@ -12,6 +12,10 @@
 import { useEffect, useState } from "react";
 
 import { App as PortedChat } from "../chat/aai/app/App";
+// Переменные темы портированного чата (--dsw-*, --ds-*): без них background у
+// sticky-поля ввода невалиден (transparent) и текст сообщений просвечивает
+// сквозь него («каша» внизу чата).
+import "../chat/aai/app/theme.css";
 import { selectSession, useChatStore } from "../chat/aai/services/chat/store.js";
 import { useSettings } from "../chat/aai/services/settings.js";
 

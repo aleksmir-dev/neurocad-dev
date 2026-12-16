@@ -992,10 +992,16 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     const directAgent = activeModuleAgent()
     if (directAgent?.direct && directAgent.run) {
       try {
-        reply = { ...reply, status: 'streaming', blocks: [{ type: 'text', text: '⏳ передаю задачу агенту…', isTemplate: true }] }
-        updateReply(sessionId, reply)
+        // живой прогресс: текст «Думаю…»/шаги агента заменяет тело ответа,
+        // пока прогон идёт; сам ответ придёт из run()
+        const pushProgress = (text: string) => {
+          if (controller.signal.aborted) return
+          reply = { ...reply, status: 'streaming', blocks: [{ type: 'text', text }] }
+          updateReply(sessionId, reply)
+        }
+        pushProgress('⏳ передаю задачу агенту…')
         persist(sessionId)
-        const answer = await directAgent.run(String(request.question.content ?? ''))
+        const answer = await directAgent.run(String(request.question.content ?? ''), pushProgress)
         reply = settleReply(
           { ...reply, blocks: [{ type: 'text', text: answer || 'Готово.' }] },
           'done',

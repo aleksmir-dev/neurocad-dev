@@ -47,7 +47,12 @@ export type ModuleAgent = {
    * Чат показывает возвращённый текст как ответ ассистента.
    */
   direct?: boolean;
-  run?: (message: string) => Promise<string>;
+  /**
+   * Прямой прогон: возвращает итоговый текст ответа. ``onProgress`` можно
+   * вызывать по ходу — текст прогресса («Думаю…», шаги агента) заменяет
+   * тело сообщения в чате, пока идёт работа.
+   */
+  run?: (message: string, onProgress?: (text: string) => void) => Promise<string>;
 };
 
 type Holder = { current?: ModuleAgent | null };
