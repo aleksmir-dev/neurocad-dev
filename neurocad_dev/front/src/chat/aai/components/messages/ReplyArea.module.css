@@ -318,7 +318,7 @@
 /* ---- Шаги прямого агента (Deep Code): зелёная/серая точка + линия ---- */
 .agentRow {
   gap: 0;
-  height: 34px;
+  height: 30px;
   padding-left: 22px;
   font: var(--dsw-font-markdown-base);
   color: var(--dsw-alias-label-primary);
@@ -365,8 +365,8 @@
 .agentLabel {
   flex-shrink: 0;
   font-weight: 600;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--dsw-alias-label-primary);
   margin-right: 8px;
 }
@@ -377,8 +377,8 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--dsw-alias-label-secondary);
 }
 

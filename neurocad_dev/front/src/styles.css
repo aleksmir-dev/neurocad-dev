@@ -1652,7 +1652,26 @@ input.switch:focus-visible {
   /* фон чата — светло-серый, как в Deep Code (белое остаётся у поля ввода) */
   --dsw-alias-bg-base: #f5f6f8;
   background: #f5f6f8;
+  /* шрифт сообщений — как в чате Deep Code (VSCode): 13px/20px, а не 16px/28px */
+  --dsw-font-markdown-base: 13px/20px var(--dsw-font-family);
+  --dsw-font-markdown-base-strong: 600 13px/20px var(--dsw-font-family);
+  --dsw-font-markdown-h1: 700 18px/24px var(--dsw-font-family);
+  --dsw-font-markdown-h2: 700 16px/22px var(--dsw-font-family);
+  --dsw-font-markdown-h3: 600 15px/21px var(--dsw-font-family);
+  --dsw-font-markdown-h4: 600 14px/20px var(--dsw-font-family);
+  --dsw-font-markdown-table: 13px/20px var(--dsw-font-family);
+  --dsw-font-markdown-table-head: 500 13px/20px var(--dsw-font-family);
+  --dsw-font-markdown-small: 13px/20px var(--dsw-font-family);
+  --dsw-font-markdown-small-strong: 600 13px/20px var(--dsw-font-family);
+  --dsw-font-markdown-code: 12.5px/19px var(--ds-font-family-code);
+  --dsw-font-markdown-code-block: 12.5px/19px var(--ds-font-family-code);
+  --dsw-font-s-strong-14: 500 13px/20px var(--dsw-font-family);
+  font-size: 13px;
 }
+/* Сообщения пользователя и поле ввода: как в чате Deep Code — 13px
+   (CSS-модули чата хешируют имена: пузырь — *_bubble_*, исходник — [class*=...]) */
+.chat-dock [class*="_bubble_"] { font-size: 13px; line-height: 20px; padding: 8px 14px; }
+.chat-dock textarea { font-size: 13px; line-height: 20px; }
 .chat-dock-resizer {
   position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;
   cursor: col-resize; z-index: 15; touch-action: none;
