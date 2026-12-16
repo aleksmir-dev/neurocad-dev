@@ -65,7 +65,11 @@ export type ModuleAgent = {
    * вызывать по ходу — прогресс (текст «Думаю…» или таймлайн шагов)
    * заменяет тело сообщения в чате, пока идёт работа.
    */
-  run?: (message: string, onProgress?: (progress: ModuleAgentProgress) => void) => Promise<string>;
+  run?: (
+    message: string,
+    onProgress?: (progress: ModuleAgentProgress) => void,
+    context?: { sessionId?: string }
+  ) => Promise<string>;
 };
 
 type Holder = { current?: ModuleAgent | null };
