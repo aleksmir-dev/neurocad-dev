@@ -1641,6 +1641,10 @@ input.switch:focus-visible {
   border-left: 1px solid var(--line); background: var(--bg-elevated);
   height: 100%; min-height: 0; flex: none;
   overflow: hidden;
+  /* статусбар (overlay внизу shell-content) заходит под чат — оставляем полосу,
+     чтобы он не перекрывал подсказку «Ассистент может ошибаться…» */
+  padding-bottom: 24px;
+  box-sizing: border-box;
 }
 .chat-dock-resizer {
   position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;
