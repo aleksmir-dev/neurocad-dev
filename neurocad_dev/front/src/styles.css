@@ -1669,7 +1669,10 @@ input.switch:focus-visible {
 
 /* Statusbar — тонкая строка контекста над подвалом (как в VS Code).
    Отдельный виджет; не совмещён с подвалом. */
+/* Statusbar — поверх нижнего края shell-content (main+чат), над подвалом:
+   занимает полосу контента, может заходить под чат. */
 .app-statusbar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
   display: flex; align-items: center; gap: 10px;
   min-height: 24px; padding: 2px 12px;
   border-top: 1px solid var(--line);
@@ -1679,6 +1682,7 @@ input.switch:focus-visible {
   line-height: 1.4;
   white-space: nowrap;
   overflow: hidden;
+  pointer-events: none;
 }
 .statusbar-context {
   min-width: 0; overflow: hidden; text-overflow: ellipsis;
@@ -1773,7 +1777,7 @@ input.switch:focus-visible {
    подвал прижаты к низу окна, статья растягивается на всю высоту. */
 /* Экран-страница на всю высоту: убираем нижний отступ main — пустая
    полоса между подсказкой и статусбаром исчезает. */
-.main:has(> .page.htmlpage-screen) { padding-bottom: 0; }
+.main:has(> .page.htmlpage-screen) { padding-bottom: 24px; }
 .main > .page.htmlpage-screen { height: 100%; }
 .htmlpage-screen { display: flex; flex-direction: column; min-height: 0; }
 .catalog-default { flex-wrap: nowrap; white-space: nowrap; }

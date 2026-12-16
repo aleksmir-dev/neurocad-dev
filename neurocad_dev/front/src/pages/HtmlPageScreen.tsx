@@ -13,6 +13,7 @@ import { api, type NavNode } from "@/lib/api";
 import { Alert, Button, Card, CardBody, Empty, Loading } from "@/components/ui";
 import { IconRefresh } from "@/components/icons";
 import { errorText, isForbidden, useAsync } from "@/lib/hooks";
+import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
 
 function HtmlPageView({ navId }: ModuleEntryProps) {
@@ -55,6 +56,8 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
       window.removeEventListener("neurocad:htmlpage-changed", onChanged);
     };
   }, [refresh]);
+
+  useStatusLine(denied ? "Нет доступа к разделу" : node ? `HTML-страница · ${node.name}` : "HTML-страница");
 
   return (
     <div className="page htmlpage-screen">

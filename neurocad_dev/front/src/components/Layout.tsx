@@ -340,10 +340,11 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
             <div className="shell-content">
               <main className="main">{children}</main>
               <ChatDock />
+              {/* Statusbar — строка контекста внизу контента (поверх нижнего края
+                  main+чата, над подвалом): занимает ту самую полосу под подсказкой,
+                  может заходить под панель чата — это нормально. */}
+              <StatusBar text={status} />
             </div>
-            {/* Statusbar принадлежит контенту (Навигатор и др.), а не меню/чату:
-                лежит в среднем блоке под main+чатом, над подвалом. */}
-            <StatusBar text={status} />
           </div>
         </div>
 

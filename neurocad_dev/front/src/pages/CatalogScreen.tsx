@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { Alert, Button, Card, CardBody, CardHeader, Empty, Loading } from "@/components/ui";
 import { IconRefresh } from "@/components/icons";
 import { errorText, isForbidden } from "@/lib/hooks";
+import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
 import {
   flattenCatalog,
@@ -127,6 +128,16 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
   const openPage = useCallback(
     (id: number) => navigate(`/core/catalog/${navId}/page/${id}`),
     [navigate, navId],
+  );
+
+  // Строка контекста в статусбаре: каталог · страница · число страниц
+  const pagesCount = flat.filter((b) => b.navId).length;
+  useStatusLine(
+    loading
+      ? "Каталог страниц"
+      : activeBranch
+        ? `${title || "Каталог"} · ${activeBranch.title}${pagesCount ? ` · ${pagesCount} стр.` : ""}`
+        : `${title || "Каталог страниц"} · ${pagesCount} стр.`,
   );
 
   return (
