@@ -242,6 +242,66 @@ def tools() -> list[dict[str, Any]]:
     # Карточка HTML-страницы может иметь ``slug`` (см. NC_NAV.SLUG). Старые
     # статьи нейрокада жили по /page/<дата>/<время>, и чтобы не потерять их в
     # Яндексе, тот же адрес отдаёт содержимое страницы напрямую (без SPA).
+#: Обёртка статьи как на neurocad.ru (public.css): CSS статей написан с
+#: префиксом ``.core-engine-lib-word-blocks .article`` — без этой обёртки
+#: селекторы не срабатывают и страница показывается голым текстом.
+_ARTICLE_WRAPPER_CSS = (
+    "html{height:100%}"
+    ".core-engine-lib-pages-public-body{margin:0;padding:0;width:100%;min-height:100vh;"
+    "display:flex;flex-direction:column;background:#ffffff;font-family:system-ui,-apple-system,sans-serif;"
+    "font-size:16px;line-height:1.6;color:#1e293b}"
+    ".core-engine-lib-pages-public-page{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;"
+    "width:100%;margin:0;padding:0}"
+    ".core-engine-lib-pages-public-content{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;width:100%}"
+    ".core-engine-lib-word-blocks{position:relative;flex:1 1 auto;min-height:0;width:100%;overflow:hidden}"
+)
+
+
+def _wrap_public_page(html: str) -> str:
+    """Обернуть содержимое ``<body>`` как публичная страница neurocad.ru.
+
+    ``<body><article class="article">…</article></body>`` →
+    ``<body class="core-engine-lib-pages-public-body">
+    <article class="core-engine-lib-pages-public-page core-engine-lib-word-blocks">
+    <div class="core-engine-lib-pages-public-content">…</div></article></body>``
+    + layout-CSS обёртки в ``<head>`` (если обёртки ещё нет).
+    """
+    if not html or "core-engine-lib-pages-public-page" in html:
+        return html
+    lower = html.lower()
+    body_start = lower.find("<body")
+    if body_start < 0:
+        return html
+    open_end = html.find(">", body_start) + 1
+    if open_end <= 0:
+        return html
+    body_close = lower.rfind("</body>")
+    inner_end = body_close if body_close >= 0 else len(html)
+    content = html[open_end:inner_end]
+    head_close = lower.find("</head>")
+    style = f"<style>{_ARTICLE_WRAPPER_CSS}</style>"
+    wrapped = (
+        '<article class="core-engine-lib-pages-public-page core-engine-lib-word-blocks">'
+        f'<div class="core-engine-lib-pages-public-content">{content}</div></article>'
+    )
+    out = html[:open_end] + wrapped + html[inner_end:]
+    if head_close >= 0:
+        out = out[:head_close] + style + out[head_close:]
+    else:
+        out = style + out
+    # класс на body (без дублирования, если уже есть): трогаем только сам тег <body …>
+    body_idx = out.lower().find("<body")
+    body_tag_end = out.find(">", body_idx) + 1
+    body_tag = out[body_idx:body_tag_end]
+    if "core-engine-lib-pages-public-body" not in body_tag:
+        if 'class="' in body_tag or "class='" in body_tag:
+            new_tag = body_tag.replace("class=", 'class="core-engine-lib-pages-public-body ', 1)
+        else:
+            new_tag = body_tag[:-1] + ' class="core-engine-lib-pages-public-body">'
+        out = out[:body_idx] + new_tag + out[body_tag_end:]
+    return out
+
+
 def build_public_router(manager: AuthManager) -> APIRouter:
     """Публичные адреса статей (без префикса модуля): /page/<YYYYMMDD>/<HHMMSS>.
 
@@ -274,6 +334,7 @@ def build_public_router(manager: AuthManager) -> APIRouter:
         if not html:
             raise HTTPException(status_code=404, detail="Page not found")
         html = await _apply_card_template(session, node, html)
+        html = _wrap_public_page(html)
         return HTMLResponse(html)
 
     return router
@@ -354,6 +415,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         )
         if (row or {}).get("html"):
             html = await _apply_card_template(session, node, html)
+            html = _wrap_public_page(html)
         return HTMLResponse(html)
 
     # ---- инструменты LLM ------------------------------------------------
