@@ -101,8 +101,14 @@ class ModuleCatalog:
                 row.is_present = True
                 row.last_synced_at = now
 
+        # Встроенные модули библиотеки (webapp, htmlpage, catalog) не лежат в
+        # app/core проекта — их «пропажу» при синке корня проекта игнорируем,
+        # иначе они выпадают из каталога и из выбора модуля для карточек.
+        from neurocad_dev.back.nav.service import _MODULE_DOCS
+
+        builtin = set(_MODULE_DOCS.keys())
         for name, row in rows.items():
-            if name not in present and row.is_present:
+            if name not in present and name not in builtin and row.is_present:
                 row.is_present = False
                 row.last_synced_at = now
                 logger.info("module %s is no longer present in %s (kept in the catalogue)", name, root)

@@ -7,6 +7,7 @@
     neurocad-dev downgrade -1         step back
     neurocad-dev check                print DB kind and schema revision
     neurocad-dev frontend             create front/ that bundles module screens
+    neurocad-dev module check <name>  free/occupied module name in the registry
 """
 
 from __future__ import annotations
@@ -74,6 +75,34 @@ def _frontend(path: str, force: bool) -> int:
     return 0
 
 
+def _module_check(name: str) -> int:
+    """Проверить имя модуля: формат, папка в проекте, единый реестр (GitHub)."""
+    from neurocad_dev.registry import check_module_name
+
+    res = check_module_name(name)
+    print(f"модуль: {res['name']}")
+    if not res.get("valid"):
+        print(f"ОШИБКА: {res.get('error')}")
+        return 2
+    taken = res.get("taken")
+    if res.get("local"):
+        print("занято: папка app/core/" + res["name"] + " уже есть в проекте")
+    if taken is True:
+        rec = res.get("record") or {}
+        print(
+            "занято в реестре: "
+            f"{rec.get('owner', '?')} (v{rec.get('version', '?')}) — {rec.get('description', '')}"
+        )
+    elif taken is False:
+        print("свободно в реестре")
+    else:
+        print(f"реестр недоступен ({res.get('error', 'нет сети')}) — проверено только локально")
+    if res.get("suggestion"):
+        print(f"вариант личного имени: {res['suggestion']}")
+    print(f"реестр: https://github.com/{res.get('registry')}")
+    return 1 if (taken is True or res.get("local")) else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="neurocad-dev", description=__doc__)
     parser.add_argument("--version", action="version", version=f"neurocad-dev {__version__}")
@@ -95,6 +124,12 @@ def main(argv: list[str] | None = None) -> int:
     frontend.add_argument("--path", default=".", help="project root (default: current dir)")
     frontend.add_argument("--force", action="store_true", help="overwrite an existing front/")
     frontend.set_defaults(func=lambda args: _frontend(args.path, args.force))
+
+    module = sub.add_parser("module", help="module registry: name uniqueness check")
+    module_sub = module.add_subparsers(dest="module_command", required=True)
+    module_check = module_sub.add_parser("check", help="свободно ли имя модуля в реестре")
+    module_check.add_argument("name", help="имя модуля (app/core/<name>)")
+    module_check.set_defaults(func=lambda args: _module_check(args.name))
 
     args = parser.parse_args(argv)
     if args.command == "migrate":
