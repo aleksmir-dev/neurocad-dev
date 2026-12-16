@@ -84,6 +84,8 @@ const PROJECT = resolve(import.meta.dirname, "..");
 
 export default defineConfig({
   plugins: [react()],
+  // чат-порт читает базовый адрес модели из __API_ORIGIN__ (в библиотеке — /chat)
+  define: { __API_ORIGIN__: JSON.stringify("/chat") },
   resolve: {
     alias: [
       // "~" = project root, so the glob in lib/modules.ts can find app/core/*

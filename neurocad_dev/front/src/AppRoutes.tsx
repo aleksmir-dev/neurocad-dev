@@ -17,6 +17,7 @@ import { NavCatalogPage } from "./pages/NavCatalogPage";
 import { ModuleHostPage } from "./pages/ModuleHostPage";
 import { LegalPage } from "./pages/LegalPage";
 import { Layout } from "./components/Layout";
+import { matchModulePage } from "./lib/modules";
 
 /** "/" is public: a guest without a session still sees the shared catalogue. */
 function HomeRoute() {
@@ -41,6 +42,22 @@ function CoreRoute() {
       <ModuleHostPage />
     </Layout>
   );
+}
+
+/** Ловит экраны модулей с собственным путём (например, /generator), зарегистрированные
+ *  через defineModule; всё остальное — на главную. */
+function ModuleOrHome() {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <Splash />;
+  if (matchModulePage(location.pathname)) {
+    return (
+      <Layout data-guest={!user || undefined}>
+        <ModuleHostPage />
+      </Layout>
+    );
+  }
+  return <Navigate to="/" replace />;
 }
 
 function Splash() {
@@ -158,7 +175,7 @@ export function AppRoutes() {
       {/* экраны модулей-карточек: открыты и гостю; доступ проверяет сервер */}
       <Route path="/core/:module/:navId" element={<CoreRoute />} />
       <Route path="/core/:module/:navId/*" element={<CoreRoute />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<ModuleOrHome />} />
     </Routes>
   );
 }

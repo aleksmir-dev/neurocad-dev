@@ -29,6 +29,7 @@ export {
   Field,
   Loading,
   PasswordField,
+  Textarea,
   useToast,
 } from "../../components/ui";
 export { api, ApiError, call } from "../api";

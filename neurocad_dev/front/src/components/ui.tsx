@@ -236,6 +236,40 @@ export function useToast() {
   return useContext(ToastCtx);
 }
 
+/* --------------------------------------------------------------- Textarea */
+
+/** Многострочное поле ввода (textarea.input), стили как у .input. */
+export function Textarea({
+  value,
+  onChange,
+  rows = 3,
+  placeholder,
+  disabled,
+  onKeyDown,
+  className = "",
+}: {
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  rows?: number;
+  placeholder?: string;
+  disabled?: boolean;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  className?: string;
+}) {
+  return (
+    <textarea
+      className={`input textarea ${className}`}
+      value={value}
+      rows={rows}
+      placeholder={placeholder}
+      disabled={disabled}
+      onKeyDown={onKeyDown}
+      onChange={onChange}
+      style={{ resize: "vertical", minHeight: 72 }}
+    />
+  );
+}
+
 /* ----------------------------------------------------------- PasswordField */
 
 export function PasswordField({

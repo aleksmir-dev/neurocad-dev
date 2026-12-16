@@ -93,14 +93,15 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
             seen.add(name)
             # Экран модуля живёт в оболочке по адресу /<имя>, если модуль объявил
             # его (см. каталог модулей); /module/<имя> — запасной путь.
-            items.append(
-                {
-                    "key": name,
-                    "title": module.get("title") or name,
-                    "path": module.get("ui_path") or f"/module/{name}",
-                    "icon": module.get("icon") or "module",
-                }
-            )
+            entry = {
+                "key": name,
+                "title": module.get("title") or name,
+                "path": module.get("ui_path") or f"/module/{name}",
+                "icon": module.get("icon") or "module",
+            }
+            if module.get("in_menu"):
+                entry["in_menu"] = True
+            items.append(entry)
         admin_items: list[dict[str, Any]] = []
         if user is not None and user.role == "admin":
             admin_items = [

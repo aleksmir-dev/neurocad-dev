@@ -184,7 +184,7 @@ export interface ModuleInfo {
 }
 
 export interface MenuResponse {
-  items: { key: string; title: string; path: string; icon?: string }[];
+  items: { key: string; title: string; path: string; icon?: string; inMenu?: boolean }[];
   admin: { key: string; title: string; path: string; icon?: string }[];
 }
 

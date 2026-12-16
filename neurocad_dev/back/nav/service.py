@@ -95,6 +95,8 @@ def _module_meta(name: str) -> dict[str, Any]:
         "ui_path": getattr(doc, "UI_PATH", None),
         "icon": getattr(doc, "ICON", None),
         "menu": getattr(doc, "MENU_ITEMS", None) or getattr(doc, "MENU", None),
+        # модуль-экран, который сам просит пункт в боковом меню (напр. «Генератор»)
+        "in_menu": bool(getattr(doc, "MENU_SCREEN", False)),
     }
 
 
@@ -284,6 +286,8 @@ class NavService:
                 item["ui_path"] = meta["ui_path"]
             if meta.get("icon"):
                 item["icon"] = meta["icon"]
+            if meta.get("in_menu"):
+                item["in_menu"] = True
             menu = meta.get("menu")
             if isinstance(menu, list) and menu:
                 item["menu"] = menu

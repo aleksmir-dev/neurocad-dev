@@ -40,6 +40,9 @@ export interface ModuleUi {
 export interface ModuleRegistry {
   install(module: ModuleUi): void;
   pages(): Record<string, ComponentType<ModuleEntryProps>>;
+  /** заголовки модулей (title из defineModule) — для шапки/меню */
+  titles(): Record<string, string>;
+  routeTitle(pathname: string): string | null;
 }
 
 /** What a module screen's entry file returns: name + the routes it owns. */
@@ -64,17 +67,32 @@ declare global {
 
 function createRegistry(): ModuleRegistry {
   const pages = new Map<string, ComponentType<ModuleEntryProps>>();
-  return {
+  const pageModule = new Map<string, string>();
+  const titles = new Map<string, string>();
+  const api: ModuleRegistry = {
     install(module) {
+      if (module.title) titles.set(module.name, module.title);
       for (const [path, page] of Object.entries(module.pages)) {
         if (!path.startsWith("/")) {
           throw new Error(`module ${module.name}: page route must start with "/" (got "${path}")`);
         }
         pages.set(path, page);
+        pageModule.set(path, module.name);
       }
     },
     pages: () => Object.fromEntries(pages),
+    titles: () => Object.fromEntries(titles),
+    routeTitle(pathname) {
+      for (const [pattern, page] of pages) {
+        if (matchPath(pattern, pathname)) {
+          const name = pageModule.get(pattern);
+          return (name && titles.get(name)) || null;
+        }
+      }
+      return null;
+    },
   };
+  return api;
 }
 
 /** The registry lives on `window`: plugin bundles and the SPA share one object. */

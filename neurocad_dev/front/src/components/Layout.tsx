@@ -41,6 +41,8 @@ import {
   IconUsers,
 } from "./icons";
 import { AppFooter, StatusBar } from "./Footer";
+import { registry } from "@/lib/modules";
+import { api } from "@/lib/api";
 import { ChatDock } from "./ChatDock";
 
 function BrandMark() {
@@ -85,6 +87,13 @@ function sectionTitle(pathname: string): string {
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
   if (pathname.startsWith("/legal/")) return "Документы";
+  // экран модуля с собственным путём (например, /generator)
+  try {
+    const modTitle = registry().routeTitle(pathname);
+    if (modTitle) return modTitle;
+  } catch {
+    /* registry not ready */
+  }
   return "";
 }
 
@@ -125,6 +134,26 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     // экран внутри конкретного webapp-экземпляра: /core/webapp/<id>/...
     return /^\/core\/webapp\/\d+/.test(location.pathname);
   }, [location.pathname]);
+
+  // Модули-экраны с пунктом в меню (объявляются модулем: MENU_SCREEN = True)
+  const [moduleMenu, setModuleMenu] = useState<{ key: string; title: string; path: string; icon?: string; inMenu?: boolean }[]>([]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    let alive = true;
+    api
+      .menu()
+      .then((res) => {
+        if (!alive) return;
+        const items = (res.items ?? []).filter((i) => i.inMenu && i.key !== "navigator");
+        setModuleMenu(items.map((i) => ({ key: i.key, title: i.title, path: i.path, icon: i.icon })));
+      })
+      .catch(() => {
+        /* меню модулей необязательно */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isAdmin]);
 
   // Экран каталога страниц перехватывает левое меню: «Навигатор» +
   // пункт-название каталога с деревом страниц этого экземпляра.
@@ -168,6 +197,10 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     }
     if (isAdmin) {
       const base = webappNavId;
+      // модули-экраны, которые сами просят пункт в меню (in_menu в /api/menu; напр. «Генератор»)
+      for (const mod of moduleMenu) {
+        items.push({ to: mod.path, label: mod.title, icon: iconFor(mod.icon), end: true });
+      }
       items.push(
         { to: menuPath({ key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview" }, base), label: "Обзор", icon: <IconShield size={16} />, end: true },
         { to: menuPath({ key: "users", title: "Пользователи", path: "/core/webapp/:navId/users" }, base), label: "Пользователи", icon: <IconUsers size={16} /> },
@@ -195,7 +228,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       return [{ ...nav }, rootItem, ...treeItems];
     }
     return items;
-  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog]);
+  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog, moduleMenu]);
 
   const title = sectionTitle(location.pathname);
 
