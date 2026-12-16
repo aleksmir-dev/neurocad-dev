@@ -62,8 +62,27 @@ export type TextPart = {
   isTemplate?: boolean
 }
 
+/**
+ * Шаг агента модуля в прямом режиме (Deep Code / генератор статей):
+ * «Bash — команда», «Thinking», «Read — файл». Не входит в запрос к LLM —
+ * живёт только для отображения таймлайна в чате.
+ */
+export type AgentStepPart = {
+  type: 'agent_step'
+  /** ключ шага (для React) */
+  key: string
+  /** имя шага: Bash / Read / Thinking / … */
+  tool: string
+  /** подробность: команда, путь файла */
+  detail?: string
+  /** running — ещё идёт (пульсирующая точка), done / failed */
+  status?: 'running' | 'done' | 'failed'
+  /** «Thinking» — серая точка без иконки */
+  thinking?: boolean
+}
+
 /** 服务端工具调用与结果块按协议原样保存；历史请求只回传 read_link 调用与结果 */
-export type ReplyBlock = ThinkingPart | TextPart | ServerToolBlock
+export type ReplyBlock = ThinkingPart | TextPart | ServerToolBlock | AgentStepPart
 
 /**
  * pending：已发出请求，还没收到事件；streaming：正在接收；

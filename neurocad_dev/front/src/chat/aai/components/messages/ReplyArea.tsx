@@ -29,6 +29,7 @@ import {
   type SearchStep,
   type Source,
   type Step,
+  type AgentStep,
 } from '../../services/chat/view.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { Markdown } from '../markdown/Markdown.js'
@@ -160,6 +161,8 @@ const StepItem = ({
       return <FindRow step={step} isLast={isLast} />
     case 'read_link':
       return <ReadLinkRow step={step} isLast={isLast} />
+    case 'agent':
+      return <AgentRow step={step} isLast={isLast} />
     default:
       return null
   }
@@ -389,5 +392,43 @@ const ReadLinkRow = ({ step, isLast }: { step: ReadLinkStep; isLast: boolean }) 
         <PageLink key={link.id} page={link} />
       ))}
     </ToolRow>
+  )
+}
+
+/**
+ * Шаг прямого агента модуля (Deep Code): таймлайн как в Deep Code —
+ * зелёная точка (выполненный инструмент) / серая (Thinking), вертикальная
+ * линия к следующему шагу, жирное имя («Bash», «Read», «Thinking»), рядом
+ * подробность (команда / путь файла) и шеврон справа.
+ */
+const AgentRow = ({ step, isLast }: { step: AgentStep; isLast: boolean }) => {
+  const [open, setOpen] = useState(true)
+  const running = step.status === 'running'
+  const failed = step.status === 'failed'
+  const thinking = !!step.thinking
+  const label = step.tool
+  return (
+    <div className={clsx(styles.row, styles.agentRow, !isLast && styles.withLine, running && styles.active)}>
+      <span className={styles.agentDot}>
+        <span
+          className={clsx(
+            styles.agentDotInner,
+            running && styles.agentDotRunning,
+            failed && styles.agentDotFailed,
+            thinking && styles.agentDotThinking
+          )}
+        />
+      </span>
+      <span className={styles.agentLabel}>{label}</span>
+      {step.detail && open ? <span className={styles.agentDetail}>{step.detail}</span> : null}
+      <button
+        type="button"
+        className={styles.agentChevron}
+        aria-label={open ? 'Свернуть шаг' : 'Развернуть шаг'}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? <IconChevronDownOutline14 /> : <IconChevronRightOutline14 />}
+      </button>
+    </div>
   )
 }

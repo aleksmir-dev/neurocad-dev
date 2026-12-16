@@ -66,7 +66,24 @@ export type ThinkingStep = { type: 'thinking'; key: string; blocks: ThinkingPart
 /** 工具调用前输出的说明文字 */
 export type PreambleStep = { type: 'text'; key: string; markdown: string }
 
-export type Step = SearchStep | OpenStep | FindStep | ReadLinkStep | ThinkingStep | PreambleStep
+/** Шаг агента модуля (Deep Code): Bash / Read / Thinking — таймлайн как в Deep Code */
+export type AgentStep = {
+  type: 'agent'
+  key: string
+  tool: string
+  detail?: string
+  status?: 'running' | 'done' | 'failed'
+  thinking?: boolean
+}
+
+export type Step =
+  | SearchStep
+  | OpenStep
+  | FindStep
+  | ReadLinkStep
+  | ThinkingStep
+  | PreambleStep
+  | AgentStep
 
 export type ReplyView = {
   steps: Step[]
@@ -226,6 +243,19 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   reply.blocks.forEach((block, index) => {
     // 模板统一由 describeReply 展示，不能混入模型正文或工具步骤前的说明文字。
     if (block.type === 'text' && block.isTemplate) {
+      return
+    }
+    if (block.type === 'agent_step') {
+      // Прямой агент модуля: шаги таймлайна как в Deep Code (кружок + линия).
+      flushPreamble()
+      steps.push({
+        type: 'agent',
+        key: block.key || `agent-${index}`,
+        tool: block.tool,
+        detail: block.detail,
+        status: block.status,
+        thinking: block.thinking,
+      })
       return
     }
     if (block.type !== 'thinking') {

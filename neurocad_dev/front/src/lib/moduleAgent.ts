@@ -29,6 +29,19 @@ export type ModuleAgentTool = {
   input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
 };
 
+/** Шаг агента для таймлайна в чате (как в Deep Code: Bash / Read / Thinking). */
+export type ModuleAgentStep = {
+  /** имя шага: Bash, Read, ReadImage, Thinking… */
+  tool: string;
+  /** подробность: команда, путь файла */
+  detail?: string;
+  status?: "running" | "done" | "failed";
+  thinking?: boolean;
+};
+
+/** Прогресс прямого агента: текст или таймлайн шагов. */
+export type ModuleAgentProgress = string | { steps: ModuleAgentStep[] };
+
 /** Агент модуля, который забирает правый чат, пока экран модуля открыт. */
 export type ModuleAgent = {
   /** имя модуля (как в nc_modules: coder, writer, …) */
@@ -49,10 +62,10 @@ export type ModuleAgent = {
   direct?: boolean;
   /**
    * Прямой прогон: возвращает итоговый текст ответа. ``onProgress`` можно
-   * вызывать по ходу — текст прогресса («Думаю…», шаги агента) заменяет
-   * тело сообщения в чате, пока идёт работа.
+   * вызывать по ходу — прогресс (текст «Думаю…» или таймлайн шагов)
+   * заменяет тело сообщения в чате, пока идёт работа.
    */
-  run?: (message: string, onProgress?: (text: string) => void) => Promise<string>;
+  run?: (message: string, onProgress?: (progress: ModuleAgentProgress) => void) => Promise<string>;
 };
 
 type Holder = { current?: ModuleAgent | null };

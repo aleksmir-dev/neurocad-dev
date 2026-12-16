@@ -41,6 +41,8 @@ export {
   subscribeModuleAgent,
   type ModuleAgent,
   type ModuleAgentTool,
+  type ModuleAgentStep,
+  type ModuleAgentProgress,
 } from "../moduleAgent";
 export { useAuth } from "../auth";
 export type { NavNode, RoleInfo, User } from "../api";

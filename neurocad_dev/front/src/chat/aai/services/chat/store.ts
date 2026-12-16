@@ -992,11 +992,26 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     const directAgent = activeModuleAgent()
     if (directAgent?.direct && directAgent.run) {
       try {
-        // живой прогресс: текст «Думаю…»/шаги агента заменяет тело ответа,
-        // пока прогон идёт; сам ответ придёт из run()
-        const pushProgress = (text: string) => {
+        // живой прогресс: текст «Думаю…» или таймлайн шагов агента (как в
+        // Deep Code) заменяет тело ответа, пока прогон идёт; сам ответ — из run()
+        const pushProgress = (progress: import('../../../../lib/moduleAgent.js').ModuleAgentProgress) => {
           if (controller.signal.aborted) return
-          reply = { ...reply, status: 'streaming', blocks: [{ type: 'text', text }] }
+          if (typeof progress === 'string') {
+            reply = { ...reply, status: 'streaming', blocks: [{ type: 'text', text: progress }] }
+          } else {
+            reply = {
+              ...reply,
+              status: 'streaming',
+              blocks: progress.steps.map((step, index) => ({
+                type: 'agent_step' as const,
+                key: `agent-${index}`,
+                tool: step.tool,
+                detail: step.detail,
+                status: step.status ?? 'done',
+                thinking: step.thinking,
+              })),
+            }
+          }
           updateReply(sessionId, reply)
         }
         pushProgress('⏳ передаю задачу агенту…')

@@ -1649,6 +1649,9 @@ input.switch:focus-visible {
      невалиден и поле ввода не растягивается вместе с доком */
   --message-list-max-width: 840px;
   --message-list-padding-horizontal: 44px;
+  /* фон чата — светло-серый, как в Deep Code (белое остаётся у поля ввода) */
+  --dsw-alias-bg-base: #f5f6f8;
+  background: #f5f6f8;
 }
 .chat-dock-resizer {
   position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;

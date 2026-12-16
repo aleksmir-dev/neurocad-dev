@@ -314,3 +314,83 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- Шаги прямого агента (Deep Code): зелёная/серая точка + линия ---- */
+.agentRow {
+  gap: 0;
+  height: 34px;
+  padding-left: 22px;
+  font: var(--dsw-font-markdown-base);
+  color: var(--dsw-alias-label-primary);
+}
+
+.agentRow::after {
+  left: 7.5px;
+  top: 17px;
+  height: calc(100% - 4px);
+  background-color: var(--dsw-alias-label-dimmed);
+  opacity: 0.6;
+}
+
+.agentDot {
+  position: absolute;
+  left: 0;
+  top: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.agentDotInner {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #2ea043;
+}
+
+.agentDotRunning {
+  animation: pulse 1.5s linear infinite;
+}
+
+.agentDotFailed {
+  background-color: var(--dsw-alias-state-error-primary);
+}
+
+.agentDotThinking {
+  background-color: var(--dsw-alias-label-tertiary);
+}
+
+.agentLabel {
+  flex-shrink: 0;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  margin-right: 8px;
+}
+
+.agentDetail {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.agentChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
