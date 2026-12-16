@@ -212,6 +212,7 @@ textarea {
   max-width: none;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;        /* никакой горизонтальной полосы у колонки контента */
   padding: 10px 12px 12px;
 }
 .main > .page,
