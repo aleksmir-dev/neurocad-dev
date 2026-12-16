@@ -114,6 +114,14 @@ export function matchModulePage(pathname: string): ModuleMatch | null {
     const params = matchPath(pattern, pathname);
     if (params) return { page, params };
   }
+  // Модуль со своим экраном (`/coder`, `/writer`, …): его карточка в навигаторе
+  // открывается по /core/<модуль>/<navId>, а экран зарегистрирован на своём
+  // пути /<модуль>. Показываем тот же экран, передав navId карточки.
+  const alias = /^\/core\/([^/]+)\/(\d+)(?:\/|$)/.exec(pathname);
+  if (alias) {
+    const page = registry().pages()[`/${alias[1]}`];
+    if (page) return { page, params: { navId: alias[2] } };
+  }
   return null;
 }
 
