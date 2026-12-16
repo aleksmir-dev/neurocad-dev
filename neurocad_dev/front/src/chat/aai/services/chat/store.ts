@@ -25,6 +25,7 @@ import {
 } from './drafts.js'
 import { createLatestReminder } from './latestReminder.js'
 import { catalogPrompt, catalogTools, htmlPagePrompt, htmlPageTools, htmlTemplatePrompt, htmlTemplateTools, runHtmlTool } from './htmlTools.js'
+import { activeModuleAgent } from '../../../../lib/moduleAgent.js'
 import {
   applyEvent,
   canContinueReply,
@@ -1012,11 +1013,22 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           useSettings.getState().apiKey ?? '',
           {
             model: initial.model ?? MODEL,
-            system: (serverSystemPrompt() ?? SYSTEM_PROMPT) + htmlPagePrompt() + catalogPrompt() + htmlTemplatePrompt(),
+            system:
+              (serverSystemPrompt() ?? SYSTEM_PROMPT) +
+              htmlPagePrompt() +
+              catalogPrompt() +
+              htmlTemplatePrompt() +
+              (activeModuleAgent()?.prompt ?? ''),
             messages: messagesForRound,
             thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
             safety_check: SAFETY_CHECK,
-            tools: [...serverTools(initial.search ?? false), ...htmlPageTools(), ...catalogTools(), ...htmlTemplateTools()],
+            tools: [
+              ...serverTools(initial.search ?? false),
+              ...htmlPageTools(),
+              ...catalogTools(),
+              ...htmlTemplateTools(),
+              ...(activeModuleAgent()?.tools ?? []),
+            ],
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal
@@ -1031,7 +1043,12 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           if (
             event.type === 'content_block_start' &&
             event.content_block.type === 'tool_use' &&
-            [...['html_page_get', 'html_page_set', 'html_page_append', 'html_template_get', 'html_template_set'], 'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page', 'catalog_link_page', 'catalog_move', 'catalog_remove', 'catalog_set_default'].includes(event.content_block.name)
+            [
+              ...['html_page_get', 'html_page_set', 'html_page_append', 'html_template_get', 'html_template_set'],
+              'catalog_get_tree', 'catalog_set_tree', 'catalog_from_folder', 'catalog_add_page',
+              'catalog_link_page', 'catalog_move', 'catalog_remove', 'catalog_set_default',
+              ...(activeModuleAgent()?.tools.map((t) => t.name) ?? []),
+            ].includes(event.content_block.name)
           ) {
             const call = {
               id: event.content_block.id,
@@ -1076,7 +1093,27 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         if (clientCalls.length && reply.stopReason === 'tool_use' && toolRounds < 6) {
           toolRounds += 1
           const results = []
+          const agent = activeModuleAgent()
           for (const call of clientCalls) {
+            if (agent && agent.tools.some((t) => t.name === call.name)) {
+              try {
+                const out = await agent.runTool(call.name, call.input)
+                results.push({
+                  type: 'tool_result' as const,
+                  tool_use_id: call.id,
+                  content: out.content,
+                  ...(out.is_error ? { is_error: true } : {}),
+                })
+              } catch (err) {
+                results.push({
+                  type: 'tool_result' as const,
+                  tool_use_id: call.id,
+                  content: JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+                  is_error: true,
+                })
+              }
+              continue
+            }
             const res = await runHtmlTool(call.name, { ...call.input, _toolUseId: call.id })
             results.push({
               type: 'tool_result' as const,

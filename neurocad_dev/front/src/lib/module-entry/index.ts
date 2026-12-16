@@ -34,5 +34,13 @@ export {
 } from "../../components/ui";
 export { api, ApiError, call } from "../api";
 export { useAsync, errorText } from "../hooks";
+export {
+  useModuleAgent,
+  activeModuleAgent,
+  setModuleAgent,
+  subscribeModuleAgent,
+  type ModuleAgent,
+  type ModuleAgentTool,
+} from "../moduleAgent";
 export { useAuth } from "../auth";
 export type { NavNode, RoleInfo, User } from "../api";

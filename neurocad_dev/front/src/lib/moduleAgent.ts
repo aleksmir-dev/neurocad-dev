@@ -1,0 +1,94 @@
+// neurocad_dev/front/src/lib/moduleAgent.ts
+//
+// Агент модуля для правого чата (ChatDock).
+//
+// Когда пользователь открывает экран модуля, модуль может зарегистрировать
+// своего агента — и тогда правый чат «подчиняется» этому агенту: к системной
+// подсказке добавляется prompt агента, в запрос уходят его инструменты, а
+// вызовы исполняются через runTool. Как только экран закрыт —
+// агент снимается и чат снова обычный ассистент.
+//
+// Модуль регистрирует агента сам (никакого хардкода имён модулей в библиотеке):
+//
+//   useModuleAgent({
+//     module: "coder",
+//     title: "Генератор кода",
+//     prompt: "…когда открыт «Генератор кода», ты — его агент…",
+//     tools: [{ name: "coder_task", description: "…", input_schema: {…} }],
+//     runTool: async (name, input) => ({ content: JSON.stringify({ ok: true }) }),
+//   });
+//
+// Хук держит агента, пока компонент смонтирован (экран открыт).
+
+import { useEffect } from "react";
+
+/** Описание инструмента агента (формат Anthropic tools). */
+export type ModuleAgentTool = {
+  name: string;
+  description: string;
+  input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[] };
+};
+
+/** Агент модуля, который забирает правый чат, пока экран модуля открыт. */
+export type ModuleAgent = {
+  /** имя модуля (как в nc_modules: coder, writer, …) */
+  module: string;
+  /** человекочитаемое имя агента (показывается в шапке чата) */
+  title?: string;
+  /** системная подсказка агента (добавляется к подсказке ассистента) */
+  prompt: string;
+  /** инструменты, которые чат передаёт модели в этом режиме */
+  tools: ModuleAgentTool[];
+  /** исполнить вызов инструмента; результат уходит модели как tool_result */
+  runTool: (name: string, input: Record<string, unknown>) => Promise<{ content: string; is_error?: boolean }>;
+};
+
+type Holder = { current?: ModuleAgent | null };
+
+const KEY = "__neurocadModuleAgent__";
+
+function holder(): Holder {
+  const g = globalThis as unknown as Record<string, Holder | undefined>;
+  if (!g[KEY]) g[KEY] = {};
+  return g[KEY] as Holder;
+}
+
+/** Текущий агент открытого модуля (или null — обычный ассистент). */
+export function activeModuleAgent(): ModuleAgent | null {
+  const cur = holder().current;
+  return cur && typeof cur.runTool === "function" && Array.isArray(cur.tools) ? cur : null;
+}
+
+/** Поставить/снять активного агента модуля. */
+export function setModuleAgent(agent: ModuleAgent | null): void {
+  holder().current = agent;
+  try {
+    window.dispatchEvent(new CustomEvent("neurocad:module-agent-changed"));
+  } catch {
+    /* ssr/tests */
+  }
+}
+
+/**
+ * Регистрирует агента модуля на время жизни экрана.
+ * Если экран открыт в двух местах — побеждает последний открытый поверх.
+ */
+export function useModuleAgent(agent: ModuleAgent | null): void {
+  useEffect(() => {
+    if (!agent) return;
+    setModuleAgent(agent);
+    return () => {
+      if (holder().current === agent) setModuleAgent(null);
+    };
+    // агент-объект может быть создан заново на рендере; пересоздаём только при
+    // смене модуля — сама функция runTool читает свежие данные сама
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agent?.module]);
+}
+
+/** Подписаться на смену агента (обновить заголовок чата). */
+export function subscribeModuleAgent(fn: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("neurocad:module-agent-changed", fn);
+  return () => window.removeEventListener("neurocad:module-agent-changed", fn);
+}
