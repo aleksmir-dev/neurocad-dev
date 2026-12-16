@@ -1014,7 +1014,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           }
           updateReply(sessionId, reply)
         }
-        pushProgress('⏳ передаю задачу агенту…')
+        pushProgress('⏳ Передаю задачу агенту…')
         persist(sessionId)
         const answer = await directAgent.run(String(request.question.content ?? ''), pushProgress)
         reply = settleReply(
