@@ -1311,6 +1311,7 @@ input.switch:focus-visible {
   gap: 8px;
   flex: 0 0 auto;
   margin-left: auto;
+  flex-wrap: nowrap;
 }
 .nav-card--opens {
   cursor: pointer;
@@ -1767,12 +1768,17 @@ input.switch:focus-visible {
 }
 
 /* ---- модуль «HTML-страница» --------------------------------------------- */
+/* Экран-страница (htmlpage / каталог) занимает всю высоту main: статусбар и
+   подвал прижаты к низу окна, статья растягивается на всю высоту. */
+.main > .page.htmlpage-screen { height: 100%; }
 .htmlpage-screen { display: flex; flex-direction: column; min-height: 0; }
+.catalog-default { flex-wrap: nowrap; white-space: nowrap; }
+.catalog-default select { flex: 0 0 auto; }
 .htmlpage-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .htmlpage-card > .card-body { flex: 1 1 auto; min-height: 0; display: flex; padding: 0; }
 .htmlpage-frame-wrap { padding: 0 !important; overflow: hidden; border-radius: inherit; }
-.htmlpage-frame { width: 100%; height: 100%; min-height: 480px; border: 0; background: #fff; }
-.htmlpage-hint { margin: 8px 2px 0; font-size: 12.5px; }
+.htmlpage-frame { width: 100%; height: 100%; min-height: 0; flex: 1 1 auto; border: 0; background: #fff; display: block; }
+.htmlpage-hint { margin: 6px 2px 0; font-size: 12.5px; flex: none; }
 
 /* ---- каталог страниц: дерево в сайдбаре -------------------------------- */
 .sidebar-tree-link { font-size: 14px; padding-top: 5px; padding-bottom: 5px; }

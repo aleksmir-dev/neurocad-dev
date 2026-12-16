@@ -135,8 +135,8 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         <h1 className="page-title">{title || "Каталог страниц"}</h1>
         <div className="page-head-actions">
           {canWrite && flat.filter((b) => b.navId).length > 0 ? (
-            <label className="row" style={{ gap: 6, alignItems: "center", fontSize: 13 }}>
-              <span className="muted">По умолчанию:</span>
+            <label className="catalog-default row" style={{ gap: 6, alignItems: "center", fontSize: 13 }}>
+              <span className="muted" style={{ whiteSpace: "nowrap" }}>По умолчанию:</span>
               <select
                 className="input"
                 style={{ height: 30, padding: "0 8px", fontSize: 13 }}
