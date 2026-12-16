@@ -987,6 +987,29 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   let toolRounds = 0
   const extraMessages: Parameters<typeof toRequestMessages> extends never ? never : import('../api/types.js').MessageParam[] = []
   try {
+    // Прямой агент модуля (coder → Deep Code, writer → генератор статей):
+    // сообщение пользователя уходит агенту как есть, минуя LLM чата.
+    const directAgent = activeModuleAgent()
+    if (directAgent?.direct && directAgent.run) {
+      try {
+        reply = { ...reply, status: 'streaming', blocks: [{ type: 'text', text: '⏳ передаю задачу агенту…', isTemplate: true }] }
+        updateReply(sessionId, reply)
+        persist(sessionId)
+        const answer = await directAgent.run(String(request.question.content ?? ''))
+        reply = settleReply(
+          { ...reply, blocks: [{ type: 'text', text: answer || 'Готово.' }] },
+          'done',
+          Date.now()
+        )
+      } catch (err) {
+        reply = settleReply(
+          { ...reply, blocks: [{ type: 'text', text: `Ошибка агента: ${err instanceof Error ? err.message : String(err)}` }] },
+          'error',
+          Date.now()
+        )
+      }
+      return
+    }
     for (let attempt = 0; ; attempt += 1) {
       /** Error before attachment completion is upload failure, request not yet sent */
       let preparing = true

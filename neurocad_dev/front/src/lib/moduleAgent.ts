@@ -41,6 +41,13 @@ export type ModuleAgent = {
   tools: ModuleAgentTool[];
   /** исполнить вызов инструмента; результат уходит модели как tool_result */
   runTool: (name: string, input: Record<string, unknown>) => Promise<{ content: string; is_error?: boolean }>;
+  /**
+   * Прямой режим: сообщение пользователя уходит агенту **как есть** (минуя
+   * LLM чата) — как в том же DeepCode/ассистенте, где запрос — это задача.
+   * Чат показывает возвращённый текст как ответ ассистента.
+   */
+  direct?: boolean;
+  run?: (message: string) => Promise<string>;
 };
 
 type Holder = { current?: ModuleAgent | null };
@@ -56,7 +63,7 @@ function holder(): Holder {
 /** Текущий агент открытого модуля (или null — обычный ассистент). */
 export function activeModuleAgent(): ModuleAgent | null {
   const cur = holder().current;
-  return cur && typeof cur.runTool === "function" && Array.isArray(cur.tools) ? cur : null;
+  return cur && Array.isArray(cur.tools) ? cur : null;
 }
 
 /** Поставить/снять активного агента модуля. */
