@@ -1689,6 +1689,54 @@ input.switch:focus-visible {
 }
 .chat-dock-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 15.5px; }
 .chat-dock-agent { font-weight: 400; font-size: 12.5px; color: var(--text-muted); }
+
+/* Выбор чата в шапке дока (как в VSCode): кнопка + выпадающий список */
+.chat-picker { position: relative; min-width: 0; flex: 1 1 auto; }
+.chat-picker-btn {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  border: 0; background: none; padding: 4px 6px; border-radius: 6px;
+  font: inherit; color: inherit; cursor: pointer; text-align: left;
+}
+.chat-picker-btn:hover { background: var(--bg-hover); }
+.chat-picker-name {
+  font-weight: 600; font-size: 14px; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chat-picker-menu {
+  position: absolute; z-index: 60; top: calc(100% + 4px); left: 0;
+  min-width: 260px; max-width: min(360px, 80vw);
+  max-height: 60vh; overflow: auto;
+  background: var(--bg-elevated); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: var(--shadow-lg); padding: 6px;
+}
+.chat-picker-new {
+  display: block; width: 100%; text-align: left; border: 0; background: none;
+  padding: 6px 8px; border-radius: 6px; font: inherit; font-size: 13px; color: var(--accent);
+  cursor: pointer;
+}
+.chat-picker-new:hover { background: var(--bg-hover); }
+.chat-picker-list { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.chat-picker-empty { padding: 6px 8px; font-size: 12.5px; color: var(--text-muted); }
+.chat-picker-row {
+  display: flex; align-items: center; gap: 4px;
+  padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px;
+}
+.chat-picker-row:hover { background: var(--bg-hover); }
+.chat-picker-row--active { background: var(--accent-soft); }
+.chat-picker-row-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-picker-row--edit { cursor: default; }
+.chat-picker-row--confirm { cursor: default; }
+.chat-picker-confirm-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-picker-input {
+  flex: 1 1 auto; min-width: 0; border: 1px solid var(--line); border-radius: 5px;
+  padding: 3px 6px; font: inherit; font-size: 13px; background: #fff;
+}
+.chat-picker-act {
+  flex: none; border: 0; background: none; cursor: pointer; color: var(--text-muted);
+  font-size: 12px; padding: 2px 4px; border-radius: 4px;
+}
+.chat-picker-act:hover { background: var(--bg-hover); color: inherit; }
+.chat-picker-act--danger:hover { color: #b42318; }
 .chat-dock-close { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-sm); }
 .chat-dock-close:hover { background: var(--bg-hover); color: inherit; }
 .chat-dock-body { flex: 1; min-height: 0; overflow: hidden; position: relative; }

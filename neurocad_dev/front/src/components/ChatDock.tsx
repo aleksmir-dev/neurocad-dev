@@ -9,11 +9,19 @@
 // переключает её. На узком экране панель выезжает поверх контента
 // внутри .shell-main.
 
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 
 import { chatDockOpen, chatDockStoredOpen, setChatDockOpen, subscribeChatDock } from "@/lib/chatdock";
 import { activeModuleAgent, subscribeModuleAgent } from "@/lib/moduleAgent";
 import { useChatWidth } from "@/lib/layoutPrefs";
+import {
+  newChat,
+  removeSession,
+  renameSession,
+  selectSession,
+  useChatStore,
+} from "@/chat/aai/services/chat/store.js";
+import type { SessionSummary } from "@/chat/aai/services/chat/types.js";
 
 /** Компонент чата (принимает `{}` и рисует чат). */
 export type ChatWidget = ComponentType<Record<string, never>>;
@@ -89,10 +97,7 @@ export function ChatDock() {
         onPointerDown={startChatDrag}
       />
       <header className="chat-dock-head">
-        <span className="chat-dock-title">
-          Ассистент
-          {agentTitle ? <span className="chat-dock-agent">· {agentTitle}</span> : null}
-        </span>
+        <ChatPicker agentTitle={agentTitle} />
         <button type="button" className="chat-dock-close" onClick={() => setChatDockOpen(false)} title="Свернуть">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
@@ -103,5 +108,154 @@ export function ChatDock() {
         <Widget />
       </div>
     </aside>
+  );
+}
+
+/**
+ * Выбор чата в шапке дока (как в VSCode / Deep Code):
+ * кнопка с названием текущего диалога → список чатов, «Новый чат»,
+ * переименование (карандаш) и удаление (корзина) у каждого.
+ */
+function ChatPicker({ agentTitle }: { agentTitle: string }) {
+  const sessions = useChatStore((s) => s.sessions);
+  const activeId = useChatStore((s) => s.activeId);
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  const ordered = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt);
+  const active = ordered.find((x) => x.id === activeId) ?? null;
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setEditingId(null);
+        setConfirmDelete(null);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  const commitRename = (id: string) => {
+    const value = editTitle.trim();
+    if (value) renameSession(id, value);
+    setEditingId(null);
+  };
+
+  return (
+    <div className="chat-picker" ref={boxRef}>
+      <button
+        type="button"
+        className="chat-picker-btn"
+        onClick={() => setOpen((v) => !v)}
+        title="Выбрать чат"
+      >
+        <span className="chat-picker-name">
+          {active ? active.title || "Чат без названия" : "Новый чат"}
+        </span>
+        {agentTitle ? <span className="chat-dock-agent">· {agentTitle}</span> : null}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open ? (
+        <div className="chat-picker-menu" role="menu">
+          <button
+            type="button"
+            className="chat-picker-new"
+            onClick={() => {
+              newChat();
+              setOpen(false);
+            }}
+          >
+            + Новый чат
+          </button>
+          <div className="chat-picker-list">
+            {ordered.length === 0 ? <div className="chat-picker-empty">Чатов пока нет</div> : null}
+            {ordered.map((s: SessionSummary) => {
+              const title = s.title || "Чат без названия";
+              const isActive = s.id === activeId;
+              if (editingId === s.id) {
+                return (
+                  <div key={s.id} className="chat-picker-row chat-picker-row--edit">
+                    <input
+                      className="chat-picker-input"
+                      autoFocus
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      onBlur={() => commitRename(s.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") commitRename(s.id);
+                        else if (e.key === "Escape") setEditingId(null);
+                      }}
+                    />
+                  </div>
+                );
+              }
+              if (confirmDelete === s.id) {
+                return (
+                  <div key={s.id} className="chat-picker-row chat-picker-row--confirm">
+                    <span className="chat-picker-confirm-text">Удалить «{title}»?</span>
+                    <button
+                      type="button"
+                      className="chat-picker-act chat-picker-act--danger"
+                      onClick={() => {
+                        void removeSession(s.id);
+                        setConfirmDelete(null);
+                      }}
+                    >
+                      Удалить
+                    </button>
+                    <button type="button" className="chat-picker-act" onClick={() => setConfirmDelete(null)}>
+                      Нет
+                    </button>
+                  </div>
+                );
+              }
+              return (
+                <div
+                  key={s.id}
+                  className={`chat-picker-row${isActive ? " chat-picker-row--active" : ""}`}
+                  onClick={() => {
+                    selectSession(s.id);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="chat-picker-row-title">{title}</span>
+                  <button
+                    type="button"
+                    className="chat-picker-act"
+                    title="Переименовать"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingId(s.id);
+                      setEditTitle(title);
+                    }}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    type="button"
+                    className="chat-picker-act chat-picker-act--danger"
+                    title="Удалить"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmDelete(s.id);
+                    }}
+                  >
+                    🗑
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }

@@ -9,7 +9,7 @@
 // Ключ модели — на сервере: прокси /chat/anthropic/... подставляет ключ из
 // «Настройки → ИИ»; в браузер ключ не попадает.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { App as PortedChat } from "../chat/aai/app/App";
 // Переменные темы портированного чата (--dsw-*, --ds-*): без них background у
@@ -37,12 +37,17 @@ export function ChatDockWidget() {
   }, [setSiderCollapsed]);
 
   // Боковой панели со списком диалогов здесь нет, поэтому после перезагрузки
-  // открываем последний сохранённый чат сами (как выбрал бы его из списка).
+  // один раз открываем последний сохранённый чат (как выбрал бы из списка).
+  // Дальше выбором управляет пользователь (переключатель чатов в шапке дока):
+  // «Новый чат» выставляет activeId = null — повторно не навязываем последний.
   const ready = useChatStore((s) => s.ready);
   const activeId = useChatStore((s) => s.activeId);
   const sessions = useChatStore((s) => s.sessions);
+  const autoSelected = useRef(false);
   useEffect(() => {
-    if (ready && activeId === null && sessions.length > 0) {
+    if (!ready || autoSelected.current) return;
+    autoSelected.current = true;
+    if (activeId === null && sessions.length > 0) {
       const last = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0];
       selectSession(last.id);
     }
