@@ -32,6 +32,7 @@ __all__ = [
     "local_collision",
     "check_registry",
     "check_module_name",
+    "list_registry",
 ]
 
 #: репозиторий-реестр имён (``owner/repo``)
@@ -86,6 +87,44 @@ def check_registry(name: str, *, timeout: float = 6.0, token: str | None = None)
         }
     except Exception as exc:  # noqa: BLE001 - нет сети — проверка локальная
         return {"name": name, "taken": None, "registry": repo, "error": str(exc)}
+
+
+def list_registry(*, timeout: float = 8.0, token: str | None = None) -> dict[str, Any]:
+    """Все записи реестра: ``{registry, items: [record...], error?}``."""
+    repo = registry_repo()
+    url = f"https://api.github.com/repos/{repo}/contents/modules"
+    headers = {"Accept": "application/vnd.github+json"}
+    token = token or os.getenv("GITHUB_TOKEN") or ""
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        import base64
+
+        import httpx
+
+        with httpx.Client(timeout=timeout) as client:
+            res = client.get(url, headers=headers)
+            if res.status_code != 200:
+                return {"registry": repo, "items": [], "error": f"HTTP {res.status_code}"}
+            items: list[dict[str, Any]] = []
+            for entry in res.json() or []:
+                if not str(entry.get("name") or "").endswith(".json"):
+                    continue
+                url_file = entry.get("url")
+                content = entry.get("content") or ""
+                if not content and url_file:
+                    # листинг каталога GitHub не отдаёт content — запрашиваем файл
+                    one = client.get(url_file, headers=headers)
+                    if one.status_code == 200:
+                        content = one.json().get("content") or ""
+                try:
+                    text = base64.b64decode(content).decode("utf-8")
+                    items.append(json.loads(text))
+                except (ValueError, TypeError):
+                    continue
+            return {"registry": repo, "items": items}
+    except Exception as exc:  # noqa: BLE001
+        return {"registry": repo, "items": [], "error": str(exc)}
 
 
 def check_module_name(

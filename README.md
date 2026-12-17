@@ -424,6 +424,47 @@ async def whoami(user: User = Depends(app.state.auth.current_user())) -> dict[st
 
 Полный шаблон — [`.env.example`](.env.example).
 
+## Модули: свой блок настроек, версия, зависимости
+
+Модуль может сам объявить настройки, версию и соседей — без правки оболочки.
+
+```python
+# app/core/mail/module.py
+TITLE = "Почта"
+UI_PATH = "/mail"
+MENU_SCREEN = True
+
+SETTINGS = [
+    {"key": "imap_host", "label": "IMAP-сервер", "type": "str", "default": ""},
+    {"key": "imap_port", "label": "Порт", "type": "int", "default": 993},
+    {"key": "password", "label": "Пароль", "type": "str", "secret": True},
+]
+OPTIONAL = ["satellites"]      # необязательные соседи (aai_core.optional)
+REQUIRES = ["coder"]          # обязательные: без них create_app упадёт с понятной ошибкой
+```
+
+Что даёт `SETTINGS`:
+- единый API `GET/PATCH /api/<module>/settings`, `DELETE /api/<module>/settings/<key>`;
+- значения — в `nc_settings` под ключами `module.<module>.*`, секреты зашифрованы;
+- в `/api/menu` отдаётся `has_settings`, и на экране модуля внизу сайдбара
+  появляется шестерёнка «Настройки» → экран `/module/<name>/settings`;
+- модуль читает свои значения: `get_module_settings(session, "<name>", SECRET_KEY)`.
+
+Версия модуля — `version` в `package.json` рядом с `module.py` (там же `VERSION`
+в `module.py`); релиз — git-тег `v<version>`:
+
+```bash
+neurocad-dev module version mail            # показать версию
+neurocad-dev module version mail --set 0.2.0  # package.json + module.py + git tag v0.2.0
+neurocad-dev module check orders            # имя свободно?
+neurocad-dev module list                    # модули из реестра (версия, source)
+neurocad-dev module info mail               # карточка из реестра
+```
+
+Реестр имён — `neurocad-dev/neurocad-modules-registry`: запись `modules/<name>.json`
+с `source` (репозиторий модуля), `version`, `requires`/`optional`. Модули в проекте —
+git submodule в `app/core/<name>` (свой приватный репозиторий — свой submodule).
+
 ## Миграции
 
 ```bash

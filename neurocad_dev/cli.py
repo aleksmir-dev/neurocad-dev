@@ -8,6 +8,9 @@
     neurocad-dev check                print DB kind and schema revision
     neurocad-dev frontend             create front/ that bundles module screens
     neurocad-dev module check <name>  free/occupied module name in the registry
+    neurocad-dev module list          all modules from the registry
+    neurocad-dev module info <name>   registry card: version, source, deps
+    neurocad-dev module version <name> [--set X.Y.Z]  module version (package.json)
 """
 
 from __future__ import annotations
@@ -105,6 +108,52 @@ def _module_check(name: str) -> int:
     return 1 if (taken is True or res.get("local")) else 0
 
 
+def _module_list() -> int:
+    """Список всех модулей из реестра (имя, версия, владелец, источник)."""
+    from neurocad_dev.registry import list_registry
+
+    res = list_registry()
+    if res.get("error"):
+        print(f"реестр недоступен: {res['error']}")
+        return 1
+    items = sorted(res.get("items") or [], key=lambda r: str(r.get("name") or ""))
+    if not items:
+        print("реестр пуст")
+        return 0
+    for it in items:
+        req = ",".join(it.get("requires") or [])
+        flags = f"  требует: {req}" if req else ""
+        print(f"{str(it.get('name')):18} v{it.get('version', '?')}  {it.get('source', '')}{flags}")
+    print(f"\nвсего модулей: {len(items)}  (реестр: https://github.com/{res.get('registry')})")
+    return 0
+
+
+def _module_info(name: str) -> int:
+    """Карточка модуля из реестра: версия, описание, источник, зависимости."""
+    from neurocad_dev.registry import check_registry
+
+    reg = check_registry(name)
+    if reg.get("error"):
+        print(f"реестр недоступен: {reg['error']}")
+        return 1
+    if not reg.get("taken"):
+        print(f"модуль «{name}» в реестре не найден")
+        return 1
+    rec = reg.get("record") or {}
+    print(f"модуль: {rec.get('name', name)}")
+    print(f"владелец: {rec.get('owner', '?')}")
+    print(f"версия: {rec.get('version', '?')}")
+    print(f"описание: {rec.get('description', '')}")
+    print(f"источник: {rec.get('source', '')}")
+    if rec.get("ui_path"):
+        print(f"экран: {rec.get('ui_path')}")
+    if rec.get("requires"):
+        print(f"требует: {', '.join(rec['requires'])}")
+    if rec.get("optional"):
+        print(f"опционально: {', '.join(rec['optional'])}")
+    return 0
+
+
 def _module_version(name: str, set_to: str | None = None) -> int:
     """Версия модуля: package.json (источник истины) + VERSION в module.py.
 
@@ -141,6 +190,16 @@ def _module_version(name: str, set_to: str | None = None) -> int:
                 src = src.rstrip() + f'\nVERSION = "{set_to}"\n'
             mp.write_text(src, encoding="utf-8")
         print(f"{name}: version {set_to} (package.json + module.py)")
+        # git-тег vX.Y.Z в репозитории модуля (если это git-репозиторий)
+        import subprocess
+
+        if (folder / ".git").exists():
+            tag = f"v{set_to}"
+            r = subprocess.run(["git", "-C", str(folder), "tag", "-f", tag], capture_output=True, text=True)
+            if r.returncode == 0:
+                print(f"{name}: git-тег {tag} поставлен — закоммитьте версию и git push --follow-tags")
+            else:
+                print(f"{name}: git-тег не поставлен: {r.stderr.strip()[:120]}")
         return 0
     version = read_package_version(folder)
     if not version:
@@ -183,6 +242,11 @@ def main(argv: list[str] | None = None) -> int:
     module_version.add_argument("--set", dest="set_to", default=None, metavar="X.Y.Z",
                                 help="записать версию в package.json и module.py")
     module_version.set_defaults(func=lambda args: _module_version(args.name, args.set_to))
+    module_list = module_sub.add_parser("list", help="список модулей из реестра (имя, версия, источник)")
+    module_list.set_defaults(func=lambda _: _module_list())
+    module_info = module_sub.add_parser("info", help="карточка модуля из реестра")
+    module_info.add_argument("name", help="имя модуля")
+    module_info.set_defaults(func=lambda args: _module_info(args.name))
 
     args = parser.parse_args(argv)
     if args.command == "migrate":
