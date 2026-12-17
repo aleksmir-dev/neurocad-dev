@@ -105,7 +105,12 @@ textarea {
   align-items: center;
   gap: 20px;
   padding: 0 20px;
-  background: rgba(255, 255, 255, 0.86);
+  /* горизонтальная навигация: мягкий серо-голубой градиент слева направо +
+     цветные свечения (синее у бренда, бирюзовое ближе к правому краю) */
+  background:
+    radial-gradient(520px 90px at 4% 120%, rgba(96, 165, 250, 0.20), transparent 70%),
+    radial-gradient(420px 80px at 96% -20%, rgba(134, 216, 196, 0.22), transparent 72%),
+    linear-gradient(90deg, #eef3fb 0%, #f7f9fd 35%, #fbfcfe 55%, #eef3fa 100%);
   backdrop-filter: saturate(1.2) blur(8px);
   border-bottom: 1px solid var(--line);
   box-shadow: 0 2px 14px rgba(23, 37, 58, 0.06);
