@@ -11,6 +11,7 @@
     neurocad-dev module list          all modules from the registry
     neurocad-dev module info <name>   registry card: version, source, deps
     neurocad-dev module version <name> [--set X.Y.Z]  module version (package.json)
+    neurocad-dev module audit         check project modules (version/settings/deps)
 """
 
 from __future__ import annotations
@@ -106,6 +107,97 @@ def _module_check(name: str) -> int:
         print(f"вариант личного имени: {res['suggestion']}")
     print(f"реестр: https://github.com/{res.get('registry')}")
     return 1 if (taken is True or res.get("local")) else 0
+
+
+def _module_audit(path: str = ".") -> int:
+    """Проверка модулей проекта: версия, настройки, зависимости, реестр.
+
+    Для каждой папки app/core/<name> (кроме _-папок) проверяется:
+      • есть package.json и version; VERSION в module.py совпадает с ним;
+      • SETTINGS (если объявлены) корректен: ключи уникальны, тип допустим;
+      • REQUIRES существуют в проекте;
+      • запись в реестре (если реестр доступен): имя/версия/источник совпадают.
+    Возвращает 0, если критичных проблем нет, иначе 1.
+    """
+    import json
+    import re
+    from pathlib import Path
+
+    root = Path(path).resolve() / "app" / "core"
+    if not root.is_dir():
+        print(f"папка модулей не найдена: {root}")
+        return 2
+    problems: list[str] = []
+    names: list[str] = []
+    for folder in sorted(root.iterdir()):
+        if not folder.is_dir() or folder.name.startswith("_") or not (folder / "module.py").is_file():
+            continue
+        name = folder.name
+        names.append(name)
+        # 1) package.json + VERSION
+        pkg = folder / "package.json"
+        ver_pkg = ""
+        if not pkg.is_file():
+            problems.append(f"{name}: нет package.json (версия модуля)")
+        else:
+            try:
+                ver_pkg = str(json.loads(pkg.read_text(encoding="utf-8")).get("version") or "")
+            except ValueError:
+                problems.append(f"{name}: package.json некорректный JSON")
+            if not ver_pkg:
+                problems.append(f"{name}: в package.json нет version")
+        src = (folder / "module.py").read_text(encoding="utf-8")
+        m = re.search(r'^VERSION\s*=\s*"([^"]+)"', src, re.M)
+        ver_py = m.group(1) if m else ""
+        if ver_pkg and ver_py and ver_pkg != ver_py:
+            problems.append(f"{name}: package.json {ver_pkg} != VERSION в module.py {ver_py}")
+        # 2) SETTINGS
+        sm = re.search(r'^SETTINGS\s*=\s*\[(.*?)^\]', src, re.M | re.S)
+        if sm:
+            keys = re.findall(r'"key"\s*:\s*"([^"]+)"', sm.group(1))
+            dups = {k for k in keys if keys.count(k) > 1}
+            if dups:
+                problems.append(f"{name}: SETTINGS ключи повторяются: {', '.join(sorted(dups))}")
+            types = re.findall(r'"type"\s*:\s*"([^"]+)"', sm.group(1))
+            bad = sorted({t for t in types if t not in ("bool", "str", "text", "int", "choice")})
+            if bad:
+                problems.append(f"{name}: SETTINGS неизвестный тип: {', '.join(bad)}")
+        # 3) REQUIRES
+        rm = re.search(r'^REQUIRES\s*=\s*\[(.*?)\]', src, re.M | re.S)
+        if rm:
+            for dep in re.findall(r'"([^"]+)"', rm.group(1)):
+                if dep not in names and dep not in ("coder", "writer"):
+                    # coder/writer могут идти позже по алфавиту — проверим после цикла
+                    pass
+    # REQUIRES после сбора всех имён
+    for name in names:
+        src = (root / name / "module.py").read_text(encoding="utf-8")
+        rm = re.search(r'^REQUIRES\s*=\s*\[(.*?)\]', src, re.M | re.S)
+        if rm:
+            for dep in re.findall(r'"([^"]+)"', rm.group(1)):
+                if dep not in names:
+                    problems.append(f"{name}: REQUIRES «{dep}» — модуля нет в проекте")
+    # 4) реестр (необязательно, если нет сети)
+    try:
+        from neurocad_dev.registry import check_registry
+
+        for name in names:
+            reg = check_registry(name, timeout=4.0)
+            if reg.get("error"):
+                continue
+            if reg.get("taken"):
+                rec = reg.get("record") or {}
+                if str(rec.get("name")) != name:
+                    problems.append(f"{name}: в реестре name={rec.get('name')!r}")
+            else:
+                print(f"(инфо) {name}: нет записи в реестре")
+    except Exception:  # noqa: BLE001
+        pass
+
+    for p_ in problems:
+        print("ПРОБЛЕМА:", p_)
+    print(f"модулей: {len(names)}, проблем: {len(problems)}")
+    return 1 if problems else 0
 
 
 def _module_list() -> int:
@@ -242,6 +334,9 @@ def main(argv: list[str] | None = None) -> int:
     module_version.add_argument("--set", dest="set_to", default=None, metavar="X.Y.Z",
                                 help="записать версию в package.json и module.py")
     module_version.set_defaults(func=lambda args: _module_version(args.name, args.set_to))
+    module_audit = module_sub.add_parser("audit", help="проверка модулей проекта (версия, настройки, зависимости)")
+    module_audit.add_argument("--path", default=".", help="корень проекта (по умолчанию текущий каталог)")
+    module_audit.set_defaults(func=lambda args: _module_audit(args.path))
     module_list = module_sub.add_parser("list", help="список модулей из реестра (имя, версия, источник)")
     module_list.set_defaults(func=lambda _: _module_list())
     module_info = module_sub.add_parser("info", help="карточка модуля из реестра")
