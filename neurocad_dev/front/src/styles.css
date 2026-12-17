@@ -105,12 +105,7 @@ textarea {
   align-items: center;
   gap: 20px;
   padding: 0 20px;
-  /* горизонтальная навигация: мягкий серо-голубой градиент слева направо +
-     цветные свечения (синее у бренда, бирюзовое ближе к правому краю) */
-  background:
-    radial-gradient(520px 90px at 4% 120%, rgba(96, 165, 250, 0.20), transparent 70%),
-    radial-gradient(420px 80px at 96% -20%, rgba(134, 216, 196, 0.22), transparent 72%),
-    linear-gradient(90deg, #eef3fb 0%, #f7f9fd 35%, #fbfcfe 55%, #eef3fa 100%);
+  background: rgba(255, 255, 255, 0.86);
   backdrop-filter: saturate(1.2) blur(8px);
   border-bottom: 1px solid var(--line);
   box-shadow: 0 2px 14px rgba(23, 37, 58, 0.06);
@@ -1605,8 +1600,9 @@ input.switch:focus-visible {
   gap: 2px;
   padding: 12px 10px;
   border-right: 1px solid var(--line);
-  /* лёгкий градиент: серое вверху → белое к низу; тень отделяет панель от контента */
-  background: linear-gradient(180deg, #f1f4f8 0%, #f5f7fa 40%, #fbfcfd 75%, #ffffff 100%);
+  /* едва заметный вогнутый градиент: светлее в середине, чуть серее к верху и низу;
+     тень отделяет панель от контента */
+  background: linear-gradient(180deg, #f4f6fa 0%, #fafbfd 18%, #ffffff 50%, #fafbfd 82%, #f4f6fa 100%);
   box-shadow: 4px 0 18px rgba(23, 37, 58, 0.07);
   z-index: 2;
   min-height: 0;
