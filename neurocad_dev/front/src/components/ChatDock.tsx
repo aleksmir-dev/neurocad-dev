@@ -11,7 +11,14 @@
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
 
-import { chatDockOpen, chatDockStoredOpen, setChatDockOpen, subscribeChatDock } from "@/lib/chatdock";
+import {
+  chatDockOpen,
+  chatDockStoredOpen,
+  chatDockSuppressed,
+  setChatDockOpen,
+  subscribeChatDock,
+  subscribeChatDockSuppressed,
+} from "@/lib/chatdock";
 import { activeModuleAgent, subscribeModuleAgent } from "@/lib/moduleAgent";
 import { useChatWidth } from "@/lib/layoutPrefs";
 import {
@@ -65,6 +72,15 @@ export function ChatDock() {
   // Состояние снаружи (кнопка «Чат» в шапке) → панель.
   useEffect(() => subscribeChatDock((next) => setOpen(next)), []);
 
+  // Экран полноэкранного чата (/assistent) прячет док: чат уже на экране.
+  const [suppressed, setSuppressed] = useState<boolean>(() => chatDockSuppressed());
+  useEffect(() => {
+    const sync = (next: boolean) => setSuppressed(next);
+    const unsub = subscribeChatDockSuppressed(sync);
+    sync(chatDockSuppressed());
+    return unsub;
+  }, []);
+
   // Агент открытого модуля (coder, writer, …) — подпись в шапке чата.
   // multiChat: список диалогов/«Новый чат» показываем только модулям, которые
   // его попросили (например, «Генератор кода»); в остальных — один общий чат.
@@ -84,6 +100,9 @@ export function ChatDock() {
 
   const current = widget.current;
   if (!current) return null;
+
+  // Полноэкранный чат модуля — док не нужен.
+  if (suppressed) return null;
 
   // Панель свёрнута — ничего не рисуем: открыть её можно кнопкой «Чат» в
   // шапке (Layout). Отдельной плавающей иконки нет — она мешала контенту.

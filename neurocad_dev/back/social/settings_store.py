@@ -113,6 +113,11 @@ BASE_DEFS: tuple[SettingDef, ...] = (
         env="guest_nav",
         hint="выключено — гостя встречают посадочные страницы (HTML-страницы), навигатор гостю недоступен",
     ),
+    SettingDef(
+        "app.home_path", "app", "Домашняя страница вошедшего (путь модуля)", STR, "",
+        env="home_path",
+        hint="с главной «/» вошедшего уводит сюда, напр. /assistent; пусто — навигатор",
+    ),
     # --- llm (used by the optional starter: chat) ---------------------
     SettingDef(
         "llm.api_key",

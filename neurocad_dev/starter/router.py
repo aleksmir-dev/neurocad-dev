@@ -88,6 +88,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         # него — посадочные страницы (HTML-страницы со slug), доступные гостю
         store = SettingsStore(session, settings)
         guest_nav = bool(await store.get("app.guest_nav"))
+        home_path = str(await store.get("app.home_path") or "")
         if user is None and not guest_nav:
             guest_items: list[dict[str, Any]] = []
             try:
@@ -96,7 +97,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
                 guest_items = await _landing(session, manager, Viewer(None))
             except Exception:  # noqa: BLE001 — htmlpage необязателен
                 guest_items = []
-            return {"items": [], "guest": guest_items, "admin": [], "user": None}
+            return {"items": [], "guest": guest_items, "admin": [], "user": None, "home": home_path}
         items: list[dict[str, Any]] = [dict(NAVIGATOR_ITEM)]
         seen: set[str] = set()
         for module in await nav.available_modules(Viewer(user)):
@@ -128,6 +129,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
             "items": items,
             "admin": admin_items,
             "user": user_public(user) if user is not None else None,
+            "home": home_path,
         }
 
     # =================================================================

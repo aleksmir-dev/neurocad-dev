@@ -46,6 +46,22 @@ export type ModuleAgentProgress = string | { steps: ModuleAgentStep[] };
 export type ModuleAgent = {
   /** имя модуля (как в nc_modules: coder, writer, …) */
   module: string;
+  /**
+   * ключ экземпляра модуля (например ``htmlpage:4`` — карточка-посадочная).
+   * Агент зависит от экземпляра, а не только от модуля: у разных экземпляров
+   * catalog/htmlpage могут быть разные агенты (приветствие, подсказка, промпт).
+   */
+  instance?: string;
+  /** приветствие чата на экране экземпляра (Welcome) */
+  greeting?: string;
+  /** подсказка под приветствием */
+  hint?: string;
+  /**
+   * путь модуля, куда перейти после первого сообщения пользователя в чате
+   * этого экземпляра (например ``/assistent``): сообщение и ответ модели
+   * открываются в полноэкранном чате модуля.
+   */
+  openModulePath?: string;
   /** человекочитаемое имя агента (показывается в шапке чата) */
   title?: string;
   /** системная подсказка агента (добавляется к подсказке ассистента) */
@@ -117,9 +133,9 @@ export function useModuleAgent(agent: ModuleAgent | null): void {
       if (holder().current === agent) setModuleAgent(null);
     };
     // агент-объект может быть создан заново на рендере; пересоздаём только при
-    // смене модуля — сама функция runTool читает свежие данные сама
+    // смене модуля/экземпляра — сама функция runTool читает свежие данные сама
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent?.module]);
+  }, [agent?.module, agent?.instance]);
 }
 
 /** Подписаться на смену агента (обновить заголовок чата). */

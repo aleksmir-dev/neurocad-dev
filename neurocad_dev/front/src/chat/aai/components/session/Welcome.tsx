@@ -1,9 +1,11 @@
 // src/components/session/Welcome.tsx
 
+import { useEffect, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MobileHeader } from './MobileHeader.js'
+import { activeModuleAgent, subscribeModuleAgent, type ModuleAgent } from '../../../../lib/moduleAgent.js'
 
 const chromeHidden = (): boolean =>
   (globalThis as { __neurocadChatChrome__?: boolean }).__neurocadChatChrome__ === false
@@ -39,13 +41,28 @@ function readSource(): string {
   }
 }
 
+/**
+ * Приветствие экземпляра модуля (агент зависит от экземпляра, а не от модуля):
+ * пока открыт экран посадочной — приветствие берётся из агента этой карточки.
+ */
+function useAgent(): ModuleAgent | null {
+  const [agent, setAgent] = useState<ModuleAgent | null>(() => activeModuleAgent())
+  useEffect(() => {
+    const sync = () => setAgent(activeModuleAgent())
+    sync()
+    return subscribeModuleAgent(sync)
+  }, [])
+  return agent
+}
+
 /** New conversation: greeting + input. Centered on desktop; input sticks to bottom on mobile */
 export const Welcome = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const source = readSource()
-  const custom = GREETINGS[source]?.ru
-  const hint = GREETINGS[source]?.hint
+  const agent = useAgent()
+  const custom = agent?.greeting || GREETINGS[source]?.ru
+  const hint = agent?.hint || GREETINGS[source]?.hint
 
   return (
     <div className={styles.container}>

@@ -1770,6 +1770,13 @@ input.switch:focus-visible {
 .chat-dock-close:hover { background: var(--bg-hover); color: inherit; }
 .chat-dock-body { flex: 1; min-height: 0; overflow: hidden; position: relative; }
 .chat-dock-chat { position: relative; height: 100%; min-height: 0; }
+
+/* Полноэкранный чат (модуль «Ассистент», /assistent): на всю высоту main,
+   без отступов — сайдбар чатов + приветствие + ввод как на assistent-ai.ru. */
+.main:has(> .chat-fullscreen) { padding: 0; overflow: hidden; }
+.chat-fullscreen { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.chat-fullscreen-inner { position: relative; flex: 1 1 auto; min-height: 0; }
+.chat-fullscreen-inner > div { position: absolute !important; inset: 0 !important; height: auto !important; top: 0 !important; }
 /* Порт чата на мобильном делает .frame position:fixed во весь экран (для
    полноэкранной мобильной версии). В доке чат всегда внутри своей панели,
    поэтому возвращаем frame к inset:0 контейнера — не вылезает на статусбар. */

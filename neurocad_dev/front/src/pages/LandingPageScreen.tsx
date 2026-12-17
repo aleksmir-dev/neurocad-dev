@@ -5,13 +5,14 @@
 // (/htmlpage/render/<nav_id>). Адрес страницы — под префиксом модуля
 // htmlpage; сама карточка — «HTML-страница» со slug.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, type NavNode } from "@/lib/api";
 import { Alert, Card, CardBody, Empty, Loading } from "@/components/ui";
 import { errorText, isForbidden } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
+import { useModuleAgent } from "@/lib/moduleAgent";
 
 type LandingInfo = { slug: string; navId: number; title: string; url: string; renderUrl: string };
 
@@ -67,6 +68,35 @@ function LandingView({ params }: ModuleEntryProps) {
   }, [refresh]);
 
   useStatusLine(denied ? "Нет доступа" : node ? `Сайт assistent-ai.ru · ${node.name}` : "Сайт assistent-ai.ru");
+
+  // Агент чата — экземпляра (карточки htmlpage со slug), а не модуля:
+  // приветствие и промпт берутся из config.agent карточки, поэтому у разных
+  // посадочных — свои агенты чата. После первого сообщения пользователя
+  // открывается модуль assistent-ai.ru (config.agent.openModulePath), где уже
+  // видны сообщение и ответ модели.
+  const agentCfg = useMemo(() => {
+    const raw = (node?.config as { agent?: Record<string, unknown> } | undefined)?.agent;
+    return raw && typeof raw === "object" ? raw : {};
+  }, [node?.config]);
+  const instAgent = useMemo(() => {
+    if (!info) return null;
+    const prompt = String(agentCfg.prompt ?? "");
+    const greeting = String(agentCfg.greeting ?? "");
+    const hint = String(agentCfg.hint ?? "");
+    const openPath = String(agentCfg.openModulePath ?? "");
+    return {
+      module: "htmlpage",
+      instance: `htmlpage:${info.navId}`,
+      title: node?.name ?? info.title,
+      prompt,
+      greeting,
+      hint,
+      openModulePath: openPath || undefined,
+      tools: [],
+      runTool: async () => ({ content: JSON.stringify({ error: "Инструмент не используется" }), is_error: true }),
+    };
+  }, [info, node?.name, agentCfg]);
+  useModuleAgent(instAgent);
 
   return (
     <div className="page htmlpage-screen landing-screen">

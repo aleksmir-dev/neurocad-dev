@@ -45,4 +45,5 @@ export {
   type ModuleAgentProgress,
 } from "../moduleAgent";
 export { useAuth } from "../auth";
+export { FullChatScreen } from "../../chat/FullChatScreen";
 export type { NavNode, RoleInfo, User } from "../api";

@@ -143,6 +143,9 @@ class AuthSettings(BaseSettings):
     #: выключить (APP_GUEST_NAV=false) — тогда гостя встречают посадочные
     #: страницы (htmlpage) и навигатор гостю недоступен.
     guest_nav: bool = Field(default=True, validation_alias="APP_GUEST_NAV")
+    #: куда уводить вошедшего пользователя с главной («/»): путь модуля,
+    #: например ``/assistent``. Пусто — главная как раньше (навигатор).
+    home_path: str = Field(default="", validation_alias="APP_HOME_PATH")
 
     # --- llm (chat and anything else proxied to the model) -------------
     deepseek_api_key: str = Field(default="", validation_alias="DEEPSEEK_API_KEY")

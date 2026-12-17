@@ -12,7 +12,13 @@ import { useEffect, useMemo, useState, type PropsWithChildren } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
-import { chatDockOpen, subscribeChatDock, toggleChatDock } from "@/lib/chatdock";
+import {
+  chatDockOpen,
+  chatDockSuppressed,
+  subscribeChatDock,
+  subscribeChatDockSuppressed,
+  toggleChatDock,
+} from "@/lib/chatdock";
 import { StatusProvider } from "@/lib/status";
 import { useSidebarLayout } from "@/lib/layoutPrefs";
 import {
@@ -121,6 +127,12 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   const showSidebar = !sidebar.hidden;
   const [chatOpen, setChatOpen] = useState(chatDockOpen);
   useEffect(() => subscribeChatDock(setChatOpen), []);
+  const [chatSuppressed, setChatSuppressed] = useState<boolean>(() => chatDockSuppressed());
+  useEffect(() => {
+    const unsub = subscribeChatDockSuppressed(setChatSuppressed);
+    setChatSuppressed(chatDockSuppressed());
+    return unsub;
+  }, []);
 
   async function doLogout() {
     await logout();
@@ -318,16 +330,19 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           ) : null}
 
           <div className="topbar-user">
-            {/* «Чат» — просто текст, в одном блоке с пользователем/Войти. */}
-            <button
-              type="button"
-              className={`topbar-chat${chatOpen ? " is-open" : ""}`}
-              onClick={() => toggleChatDock()}
-              aria-pressed={chatOpen}
-              title={chatOpen ? "Свернуть чат" : "Открыть чат"}
-            >
-              Чат
-            </button>
+            {/* «Чат» — просто текст, в одном блоке с пользователем/Войти.
+                На экране полноэкранного чата (/assistent) кнопка не нужна. */}
+            {chatSuppressed ? null : (
+              <button
+                type="button"
+                className={`topbar-chat${chatOpen ? " is-open" : ""}`}
+                onClick={() => toggleChatDock()}
+                aria-pressed={chatOpen}
+                title={chatOpen ? "Свернуть чат" : "Открыть чат"}
+              >
+                Чат
+              </button>
+            )}
             {user ? (
               <div className="topbar-account">
                 <NavLink to="/profile" className="topbar-profile" title="Профиль">

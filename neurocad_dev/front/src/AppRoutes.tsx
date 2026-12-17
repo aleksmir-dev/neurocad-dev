@@ -32,20 +32,22 @@ function HomeRoute() {
   const navigate = useNavigate();
   const [redirecting, setRedirecting] = useState(false);
   useEffect(() => {
-    if (loading || user) return;
+    if (loading) return;
     let alive = true;
     api
       .menu()
       .then((res) => {
         if (!alive) return;
-        const first = (res.guest ?? [])[0];
-        if (first?.path) {
+        // вошедшему с главной — домашняя страница проекта (напр. /assistent);
+        // гостю — первая посадочная (когда навигатор гостю выключен)
+        const target = user ? (res.home ?? "") : ((res.guest ?? [])[0]?.path ?? "");
+        if (target && window.location.pathname !== target) {
           setRedirecting(true);
-          navigate(first.path, { replace: true });
+          navigate(target, { replace: true });
         }
       })
       .catch(() => {
-        /* нет меню гостя — покажем навигатор как раньше */
+        /* нет меню — покажем навигатор как раньше */
       });
     return () => {
       alive = false;

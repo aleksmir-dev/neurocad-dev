@@ -623,7 +623,25 @@ export const sendMessage = (targetSessionId: string | null) => {
   persist(sessionId)
   clearSentDraft(targetSessionId)
   void streamReply(sessionId, reply, { history, question })
+  // Первое сообщение в чате экземпляра (посадочная и т.п.): открываем модуль
+  // этого экземпляра (openModulePath, напр. /assistent) — полноэкранный чат
+  // покажет уже отправленное сообщение и ответ модели (та же сессия в сторе).
+  const instanceAgent = activeModuleAgent()
+  if (instanceAgent?.openModulePath && history.length === 0) {
+    openAppRoute(instanceAgent.openModulePath)
+  }
   return true
+}
+
+/** Перейти на SPA-маршрут без перезагрузки (из стора, вне react-router). */
+function openAppRoute(path: string): void {
+  try {
+    if (window.location.pathname === path) return
+    window.history.pushState({}, '', path)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  } catch {
+    window.location.assign(path)
+  }
 }
 
 /** Regenerate reply on current path: add version under original question, don't overwrite old reply and subsequent conversation. */

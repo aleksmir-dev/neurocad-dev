@@ -48,3 +48,32 @@ export function subscribeChatDock(fn: ChatDockListener): () => void {
     listeners.delete(fn);
   };
 }
+
+// ---------------------------------------------------------------------------
+// Подавление дока: на экране полноэкранного чата (модуль «Ассистент», /assistent)
+// правая панель не нужна — чат уже занимает экран. Экран-владелец ставит
+// suppressed=true на время жизни, Layout и ChatDock это видят.
+// ---------------------------------------------------------------------------
+type SuppressListener = (suppressed: boolean) => void;
+const suppressListeners = new Set<SuppressListener>();
+let suppressed = false;
+
+/** Скрыт ли док (экран полноэкранного чата). */
+export function chatDockSuppressed(): boolean {
+  return suppressed;
+}
+
+/** Скрыть/показать док из экрана полноэкранного чата. */
+export function setChatDockSuppressed(value: boolean): void {
+  if (value === suppressed) return;
+  suppressed = value;
+  for (const fn of suppressListeners) fn(suppressed);
+}
+
+/** Подписка на подавление дока. */
+export function subscribeChatDockSuppressed(fn: SuppressListener): () => void {
+  suppressListeners.add(fn);
+  return () => {
+    suppressListeners.delete(fn);
+  };
+}
