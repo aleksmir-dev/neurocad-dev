@@ -22,6 +22,7 @@ type Settings = {
 }
 
 const KEYS = {
+  apiKey: 'chat-demo:api-key',
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',

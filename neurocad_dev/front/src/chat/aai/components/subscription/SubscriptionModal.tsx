@@ -26,7 +26,7 @@ export function SubscriptionModal({ isOpen, onClose }: SubscriptionModalProps) {
 
   // Окно было длиннее экрана: тарифы, пополнение и ключ в одну колонку
   // не влезали. Вкладки показывают по одному блоку за раз.
-  const [tab, setTab] = useState<'plans' | 'topup' | 'key'>('plans')
+  const [tab, setTab] = useState<'plans' | 'topup' | 'key' | 'tokens'>('plans')
 
   // Состояние для текущего тарифа
   const [userStatus, setUserStatus] = useState<{ plan: string; pro_until: string | null } | null>(null)

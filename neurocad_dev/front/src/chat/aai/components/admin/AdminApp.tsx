@@ -1,6 +1,7 @@
 // src/components/admin/AdminApp.tsx — каркас админ-панели
 
 import { useEffect, useState } from 'react'
+import type { JSX } from 'react'
 import styles from './AdminApp.module.css'
 import { Dashboard } from './pages/Dashboard.js'
 import { Clients } from './pages/Clients.js'

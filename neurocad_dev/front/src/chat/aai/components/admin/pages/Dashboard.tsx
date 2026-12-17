@@ -1,6 +1,7 @@
 // src/components/admin/pages/Dashboard.tsx — главный экран админки
 
 import { useEffect, useState } from 'react'
+import type { JSX } from 'react'
 import styles from '../ui/ui.module.css'
 import { api, fmtNum, growthLabel, type Summary, type TimeseriesPoint, type SourceRow, type TechData, type FunnelStep } from '../api.js'
 import { LineChart, BarList, Donut, Funnel } from '../ui/Chart.js'
