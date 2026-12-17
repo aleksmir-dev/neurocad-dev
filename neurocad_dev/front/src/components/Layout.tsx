@@ -16,6 +16,7 @@ import {
   chatDockOpen,
   chatDockSuppressed,
   subscribeChatDock,
+  setChatDockOpen,
   subscribeChatDockSuppressed,
   toggleChatDock,
 } from "@/lib/chatdock";
@@ -311,8 +312,14 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
             onClick={() => {
               // на узком экране (drawer-режим) — обычный drawer,
               // на широком — скрыть/показать колонку меню
-              if (window.matchMedia("(max-width: 960px)").matches) setDrawer((open) => !open);
-              else sidebar.setHidden(!sidebar.hidden);
+              if (window.matchMedia("(max-width: 960px)").matches) {
+                // на узком экране меню и чат — два оверлея: открываем меню —
+                // закрываем чат, чтобы они не перекрывали друг друга
+                setDrawer((open) => {
+                  if (!open) setChatDockOpen(false);
+                  return !open;
+                });
+              } else sidebar.setHidden(!sidebar.hidden);
             }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -336,7 +343,11 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
               <button
                 type="button"
                 className={`topbar-chat${chatOpen ? " is-open" : ""}`}
-                onClick={() => toggleChatDock()}
+                onClick={() => {
+                  // на узком экране: открываем чат — закрываем меню-дровер
+                  if (window.matchMedia("(max-width: 960px)").matches && !chatOpen) setDrawer(false);
+                  toggleChatDock();
+                }}
                 aria-pressed={chatOpen}
                 title={chatOpen ? "Свернуть чат" : "Открыть чат"}
               >

@@ -1722,6 +1722,8 @@ input.switch:focus-visible {
   margin-left: 8px !important; margin-right: 8px !important;
   align-self: stretch;
 }
+/* Подложка дока на узком экране (оверлей поверх контента); на широком не нужна. */
+.chat-dock-backdrop { display: none; }
 .chat-dock-resizer {
   position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;
   cursor: col-resize; z-index: 15; touch-action: none;
@@ -1873,6 +1875,14 @@ input.switch:focus-visible {
     position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100vw) !important;
     max-width: none; height: auto; z-index: 50; box-shadow: var(--shadow-lg);
   }
+  /* подложка под доком: затемняет контент, клик — закрыть док */
+  .chat-dock-backdrop {
+    display: block; position: absolute; inset: 0; z-index: 49;
+    background: rgba(15, 20, 30, .25);
+  }
+  /* сайдбар-дровер и док одновременно не показываются (см. Layout): если оба
+     открыты — дровер под подложкой дока не перекрывает его */
+  .sidebar.sidebar-open { z-index: 45; }
   .chat-dock-resizer, .sidebar-resizer { display: none; }
   /* drawer ширина — фиксированная */
   .sidebar { width: auto; }

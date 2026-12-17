@@ -110,7 +110,14 @@ export function ChatDock() {
 
   const Widget = current;
   return (
-    <aside className="chat-dock" aria-label="Ассистент" style={{ width: chatWidth }}>
+    <>
+      {/* на узком экране док — оверлей: подложка (видна только в @media <=960px), клик — закрыть */}
+      <div
+        className="chat-dock-backdrop"
+        aria-hidden="true"
+        onClick={() => setChatDockOpen(false)}
+      />
+      <aside className="chat-dock" aria-label="Ассистент" style={{ width: chatWidth }}>
       <div
         className="chat-dock-resizer"
         role="separator"
@@ -134,10 +141,11 @@ export function ChatDock() {
           </svg>
         </button>
       </header>
-      <div className="chat-dock-body">
-        <Widget />
-      </div>
-    </aside>
+        <div className="chat-dock-body">
+          <Widget />
+        </div>
+      </aside>
+    </>
   );
 }
 
