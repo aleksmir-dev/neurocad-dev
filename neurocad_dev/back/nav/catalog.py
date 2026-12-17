@@ -66,7 +66,10 @@ def _meta(package: str, name: str) -> tuple[str, str]:
         return name, ""
     document = module.document
     title = getattr(document, "TITLE", None) or getattr(document, "title", None) or name
-    version = getattr(document, "VERSION", None) or getattr(document, "version", None) or ""
+    # версия: package.json модуля (источник истины) → VERSION в module.py
+    from neurocad_dev.core.versioning import module_dir, module_version
+
+    version = module_version(document, module_dir(name, package))
     return str(title)[:200], str(version)[:32]
 
 

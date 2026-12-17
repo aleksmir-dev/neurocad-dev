@@ -105,6 +105,52 @@ def _module_check(name: str) -> int:
     return 1 if (taken is True or res.get("local")) else 0
 
 
+def _module_version(name: str, set_to: str | None = None) -> int:
+    """Версия модуля: package.json (источник истины) + VERSION в module.py.
+
+    ``--set X.Y.Z`` — записать версию в package.json и синхронизировать
+    VERSION в module.py (и поставить git-тег vX.Y.Z в репозитории модуля).
+    """
+    import json
+    import re
+
+    from neurocad_dev.core.versioning import module_dir, read_package_version
+
+    folder = module_dir(name)
+    if folder is None:
+        print(f"модуль app/core/{name} не найден")
+        return 2
+    pkg = folder / "package.json"
+    if set_to:
+        data = {}
+        if pkg.is_file():
+            try:
+                data = json.loads(pkg.read_text(encoding="utf-8"))
+            except ValueError:
+                data = {}
+        data.setdefault("name", f"@neurocad-dev/module-{name}")
+        data.setdefault("private", True)
+        data["version"] = set_to
+        pkg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        mp = folder / "module.py"
+        if mp.is_file():
+            src = mp.read_text(encoding="utf-8")
+            if re.search(r'^VERSION\s*=', src, re.M):
+                src = re.sub(r'^VERSION\s*=\s*"[^"]*"', f'VERSION = "{set_to}"', src, count=1, flags=re.M)
+            else:
+                src = src.rstrip() + f'\nVERSION = "{set_to}"\n'
+            mp.write_text(src, encoding="utf-8")
+        print(f"{name}: version {set_to} (package.json + module.py)")
+        return 0
+    version = read_package_version(folder)
+    if not version:
+        mp = folder / "module.py"
+        m = re.search(r'^VERSION\s*=\s*"([^"]+)"', mp.read_text(encoding="utf-8"), re.M) if mp.is_file() else None
+        version = m.group(1) if m else "(не задана)"
+    print(f"{name}: {version}  ({pkg})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="neurocad-dev", description=__doc__)
     parser.add_argument("--version", action="version", version=f"neurocad-dev {__version__}")
@@ -132,6 +178,11 @@ def main(argv: list[str] | None = None) -> int:
     module_check = module_sub.add_parser("check", help="свободно ли имя модуля в реестре")
     module_check.add_argument("name", help="имя модуля (app/core/<name>)")
     module_check.set_defaults(func=lambda args: _module_check(args.name))
+    module_version = module_sub.add_parser("version", help="версия модуля (package.json + module.py)")
+    module_version.add_argument("name", help="имя модуля (app/core/<name>)")
+    module_version.add_argument("--set", dest="set_to", default=None, metavar="X.Y.Z",
+                                help="записать версию в package.json и module.py")
+    module_version.set_defaults(func=lambda args: _module_version(args.name, args.set_to))
 
     args = parser.parse_args(argv)
     if args.command == "migrate":
