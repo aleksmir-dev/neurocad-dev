@@ -107,7 +107,7 @@ BASE_DEFS: tuple[SettingDef, ...] = (
     SettingDef("smtp.from_email", "smtp", "Адрес отправителя", STR, "", env="SMTP_FROM_EMAIL"),
     SettingDef("smtp.from_name", "smtp", "Имя отправителя", STR, "neurocad-dev", env="SMTP_FROM_NAME"),
     SettingDef("smtp.tls", "smtp", "STARTTLS", BOOL, True, env="SMTP_TLS"),
-    SettingDef("app.base_url", "smtp", "Адрес сайта для ссылок в письмах", STR, "", env="BASE_URL"),
+    SettingDef("app.base_url", "smtp", "Адрес сайта для ссылок в письмах", STR, "", env="app_base_url"),
     # --- llm (used by the optional starter: chat) ---------------------
     SettingDef(
         "llm.api_key",

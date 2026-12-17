@@ -136,6 +136,9 @@ class AuthSettings(BaseSettings):
     smtp_from_name: str = Field(default="neurocad-dev", validation_alias="SMTP_FROM_NAME")
     smtp_tls: bool = Field(default=True, validation_alias="SMTP_TLS")
     smtp_timeout: float = Field(default=15.0, validation_alias="SMTP_TIMEOUT")
+    #: публичный адрес сайта для ссылок в письмах и OAuth-редиректов
+    #: (настройка app.base_url; BASE_URL занят адресом LLM API)
+    app_base_url: str = Field(default="", validation_alias="APP_BASE_URL")
 
     # --- llm (chat and anything else proxied to the model) -------------
     deepseek_api_key: str = Field(default="", validation_alias="DEEPSEEK_API_KEY")
