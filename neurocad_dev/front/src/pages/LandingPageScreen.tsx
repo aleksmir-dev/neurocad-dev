@@ -66,7 +66,7 @@ function LandingView({ params }: ModuleEntryProps) {
     };
   }, [refresh]);
 
-  useStatusLine(denied ? "Нет доступа" : node ? `Посадочная · ${node.name}` : "Посадочная");
+  useStatusLine(denied ? "Нет доступа" : node ? `Сайт assistent-ai.ru · ${node.name}` : "Сайт assistent-ai.ru");
 
   return (
     <div className="page htmlpage-screen landing-screen">
@@ -104,8 +104,10 @@ function LandingView({ params }: ModuleEntryProps) {
 
 /** Маршрут посадочной: /htmlpage/p/<slug>. */
 export const LandingPageScreenModule = defineModule({
-  name: "htmlpage",
-  title: "Посадочная",
+  // имя отдельное от "htmlpage": иначе заголовок модуля перекрыл бы
+  // «HTML-страница» (titles хранятся по имени модуля)
+  name: "assistent-site",
+  title: "Сайт assistent-ai.ru",
   pages: {
     "/htmlpage/p/:slug": (props) => <LandingView {...props} />,
   },
