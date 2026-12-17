@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -39,6 +40,8 @@ from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.social.settings_store import SettingsStore
 from neurocad_dev.starter.models import ChatSession
 from neurocad_dev.utils.llm import MODELS, resolve_llm, upstream_headers
+
+logger = logging.getLogger("neurocad_dev.chat")
 
 __all__ = ["build_chat_router", "normalize_reminder"]
 
@@ -157,6 +160,44 @@ def normalize_reminder(payload: dict[str, Any]) -> dict[str, Any]:
     if not changed:
         return payload
     return {**payload, "messages": out}
+
+
+def _parse_usage(buf: bytes) -> dict[str, Any] | None:
+    """Достать usage из SSE-потока ответа модели (последнее событие с usage)."""
+    import re as _re
+
+    found: dict[str, Any] = {}
+    for line in buf.split(b"\n"):
+        text = line.decode("utf-8", "ignore").strip()
+        if not text.startswith("data:"):
+            continue
+        data = text[5:].strip()
+        if not data or data == "[DONE]":
+            continue
+        try:
+            ev = json.loads(data)
+        except ValueError:
+            continue
+        if isinstance(ev, dict):
+            # usage бывает и на верхнем уровне (message_delta), и внутри
+            # message (message_start) — берём оба, мержим (input из старта,
+            # итоговый output из дельты)
+            u = ev.get("usage")
+            if not isinstance(u, dict) and isinstance(ev.get("message"), dict):
+                u = ev["message"].get("usage")
+            if isinstance(u, dict):
+                merged = dict(found)
+                merged.update(u)
+                found = merged
+    if not found:
+        return None
+    return {
+        "input_tokens": int(found.get("input_tokens") or 0),
+        "output_tokens": int(found.get("output_tokens") or 0),
+        "cache_read_tokens": int(found.get("cache_read_input_tokens") or 0),
+        "cache_write_tokens": int(found.get("cache_creation_input_tokens") or 0),
+        "model": str(found.get("model") or ""),
+    }
 
 
 def build_chat_router(manager: AuthManager) -> APIRouter:
@@ -339,15 +380,34 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             )
 
         body = await request.body()
+        is_message = path.endswith("/messages") and request.method == "POST"
+        parsed_body: dict = {}
         if path.endswith("/messages") and body:
             try:
-                parsed = json.loads(body)
+                parsed_body = json.loads(body)
             except json.JSONDecodeError:
                 return _error(400, "Некорректный JSON")
-            if isinstance(parsed, dict):
-                parsed["model"] = llm.model
-                parsed = normalize_reminder(parsed)
-                body = json.dumps(parsed, ensure_ascii=False).encode("utf-8")
+            if isinstance(parsed_body, dict):
+                parsed_body["model"] = llm.model
+                parsed_body = normalize_reminder(parsed_body)
+                body = json.dumps(parsed_body, ensure_ascii=False).encode("utf-8")
+
+        # Хуки чата (проект): проверка лимитов/тарифа перед вызовом модели.
+        # Хук возвращает dict {"status": int, "body": dict} — это ответ
+        # клиенту (например 402/403), модель не вызывается.
+        chat_user = await manager.resolve_user(session, request) if is_message else None
+        if is_message and chat_user is not None:
+            for hook in (getattr(manager, "chat_hooks", {}) or {}).get("before_message", []):
+                try:
+                    verdict = await hook(session, chat_user, path, parsed_body if isinstance(parsed_body, dict) else {})
+                except Exception as exc:  # noqa: BLE001 — хук не должен ломать чат
+                    logger.warning("chat before_message hook failed: %s", exc)
+                    continue
+                if isinstance(verdict, dict):
+                    return JSONResponse(status_code=int(verdict.get("status") or 403),
+                                        content=verdict.get("body") or {"detail": "Лимит исчерпан"})
+                if verdict is False:
+                    return _error(403, "Запрос отклонён")
 
         headers = upstream_headers(llm, beta=beta, accept=request.headers.get("accept", "text/event-stream"))
         try:
@@ -370,12 +430,25 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             )
 
         async def passthrough():
+            buf = bytearray()  # копим для разбора usage (не больше лимита)
             try:
                 async for chunk in upstream.aiter_raw():
+                    if is_message and len(buf) < 2_000_000:
+                        buf.extend(chunk)
                     yield chunk
             finally:
                 await upstream.aclose()
                 await client.aclose()
+                # after_usage: учёт токенов ответа модели (usage из SSE)
+                if is_message and buf:
+                    usage = _parse_usage(bytes(buf))
+                    if usage:
+                        hooks = (getattr(manager, "chat_hooks", {}) or {}).get("after_usage", [])
+                        for hook in hooks:
+                            try:
+                                await hook(session, chat_user, usage)
+                            except Exception as exc:  # noqa: BLE001
+                                logger.warning("chat after_usage hook failed: %s", exc)
 
         return StreamingResponse(
             passthrough(),

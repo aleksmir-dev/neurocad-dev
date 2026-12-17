@@ -78,6 +78,23 @@ class AuthManager:
         #: провайдеры доп. полей для GET /api/me/status (тариф и т.п.):
         #: project registers an async fn(session, user) -> dict here
         self.status_providers: list[Callable[[AsyncSession, Any], Awaitable[dict[str, Any]]]] = []
+        #: хуки встроенного чата (starter):
+        #: ``before_message(session, user, path, body) -> dict | None`` —
+        #:   проверка лимитов перед запросом к модели; вернул dict — ответ
+        #:   клиенту (статус/тело) вместо вызова модели;
+        #: ``after_usage(session, user, usage: dict) -> None`` — после ответа
+        #:   модели: учёт токенов (usage из SSE: input_tokens/output_tokens...).
+        self.chat_hooks: dict[str, list[Callable[..., Awaitable[Any]]]] = {
+            "before_message": [],
+            "after_usage": [],
+        }
+        #: хуки событий авторизации (проект): после регистрации и подтверждения
+        #: почты — например, подарочный Pro. ``after_register(session, user)``,
+        #: ``after_verify(session, user)``.
+        self.auth_hooks: dict[str, list[Callable[..., Awaitable[Any]]]] = {
+            "after_register": [],
+            "after_verify": [],
+        }
 
     # ---- services ----------------------------------------------------
 
@@ -89,6 +106,7 @@ class AuthManager:
             mailer=self.mailer,
             limiter=self.limiter,
             nav_id=nav_id,
+            hooks=self.auth_hooks,
         )
 
     def admin_service(self, session: AsyncSession, nav_id: int = 0) -> AdminService:

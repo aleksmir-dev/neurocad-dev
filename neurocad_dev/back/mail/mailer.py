@@ -85,12 +85,23 @@ class Mailer:
     def configured(self) -> bool:
         return self.smtp.configured
 
-    async def send(self, to: str, subject: str, text: str, html: str | None = None) -> MailResult:
+    async def send(
+        self,
+        to: str,
+        subject: str,
+        text: str,
+        html: str | None = None,
+        attachments: list[tuple[str, bytes, str]] | None = None,
+    ) -> MailResult:
+        """Отправить письмо. ``attachments`` — ``[(имя, байты, подтип)]`` (pdf/png)."""
         if not self.configured:
             return MailResult(False, "smtp_not_configured")
-        return await asyncio.to_thread(self._send_sync, to, subject, text, html)
+        return await asyncio.to_thread(self._send_sync, to, subject, text, html, attachments)
 
-    def _send_sync(self, to: str, subject: str, text: str, html: str | None) -> MailResult:
+    def _send_sync(
+        self, to: str, subject: str, text: str, html: str | None,
+        attachments: list[tuple[str, bytes, str]] | None = None,
+    ) -> MailResult:
         cfg = self.smtp
         message = EmailMessage()
         message["Subject"] = subject
@@ -100,6 +111,9 @@ class Mailer:
         message.set_content(text)
         if html:
             message.add_alternative(html, subtype="html")
+        for name, content, subtype in attachments or []:
+            maintype = "image" if subtype in ("png", "jpeg", "jpg", "gif") else "application"
+            message.add_attachment(content, maintype=maintype, subtype=subtype, filename=name)
 
         try:
             if cfg.port == 465:

@@ -7,6 +7,8 @@ All rules live here (services), routers only translate HTTP.
 
 from __future__ import annotations
 
+import logging
+
 import secrets
 from datetime import timedelta
 from typing import Any
@@ -41,6 +43,8 @@ from neurocad_dev.back.security.passwords import hash_password, needs_rehash, ve
 from neurocad_dev.back.security.tokens import InvalidToken, create_access_token, decode_access_token
 from neurocad_dev.back.settings import AuthSettings
 from neurocad_dev.back.social.settings_store import SettingsStore
+logger = logging.getLogger("neurocad_dev.auth")
+
 from neurocad_dev.back.users.repository import UserRepository, user_public
 
 __all__ = ["AuthService", "SessionInfo"]
@@ -71,6 +75,7 @@ class AuthService:
         mailer: Mailer,
         limiter: RateLimiter,
         nav_id: int = 0,
+        hooks: dict[str, list[Any]] | None = None,
     ) -> None:
         self.settings = settings
         self.session = session
@@ -80,6 +85,15 @@ class AuthService:
         self.captcha = captcha
         self.mailer = mailer
         self.limiter = limiter
+        #: хуки проекта: after_register(session, user), after_verify(session, user)
+        self.hooks = hooks or {}
+
+    async def _run_hook(self, name: str, user: User) -> None:
+        for hook in self.hooks.get(name, []) or []:
+            try:
+                await hook(self.session, user)
+            except Exception as exc:  # noqa: BLE001 — хук не должен ломать вход
+                logger.warning("auth hook %s failed: %s", name, exc)
 
     # ------------------------------------------------------------------
     # settings (DB overrides beat .env — see SettingsStore)
@@ -408,6 +422,7 @@ class AuthService:
         result: MailResult | None = None
         if not verified:
             result = await self._send_verification(user)
+        await self._run_hook("after_register", user)
         return user, result
 
     async def resend_verification(self, email: str, ip: str | None = None) -> MailResult | None:
@@ -427,6 +442,7 @@ class AuthService:
         user = await self._consume_token(token, VERIFY)
         user.is_verified = True
         await self.session.commit()
+        await self._run_hook("after_verify", user)
         return user
 
     # ------------------------------------------------------------------

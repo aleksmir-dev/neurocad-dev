@@ -116,7 +116,7 @@ BASE_DEFS: tuple[SettingDef, ...] = (
         STR,
         "",
         secret=True,
-        env="DEEPSEEK_API_KEY",
+        env="deepseek_api_key",
         hint="общий ключ сервера; пользователи своих ключей не вводят",
     ),
     SettingDef(
