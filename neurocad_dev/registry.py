@@ -4,7 +4,7 @@
 
 Модуль — папка ``app/core/<name>/`` с ``module.py``; имя глобально уникально
 (оно же ``nc_modules.name`` и префикс URL). Реестр — публичный репозиторий
-``aleksmir-dev/neurocad-modules-registry``: запись = файл ``modules/<name>.json``.
+``neurocad-dev/neurocad-modules-registry``: запись = файл ``modules/<name>.json``.
 
     neurocad-dev module check orders
 
@@ -35,7 +35,7 @@ __all__ = [
 ]
 
 #: репозиторий-реестр имён (``owner/repo``)
-REGISTRY_REPO = "aleksmir-dev/neurocad-modules-registry"
+REGISTRY_REPO = "neurocad-dev/neurocad-modules-registry"
 #: допустимое глобальное имя модуля (как имя папки и префикс URL)
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,30}$")
 #: короткое имя (до 8 символов включительно) — только после ревью владельца реестра

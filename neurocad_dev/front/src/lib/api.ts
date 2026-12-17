@@ -184,7 +184,7 @@ export interface ModuleInfo {
 }
 
 export interface MenuResponse {
-  items: { key: string; title: string; path: string; icon?: string; inMenu?: boolean }[];
+  items: { key: string; title: string; path: string; icon?: string; inMenu?: boolean; hasSettings?: boolean }[];
   admin: { key: string; title: string; path: string; icon?: string }[];
 }
 
@@ -554,4 +554,10 @@ export const api = {
     patch<SettingsPayload>("/admin/settings", { values }),
   adminResetSetting: (key: string) =>
     del<SettingsPayload>(`/admin/settings/${encodeURIComponent(key)}`),
+  // Настройки модуля: единый API для любого модуля, объявившего SETTINGS
+  moduleSettings: (module: string) => get<SettingsPayload>(`/api/${encodeURIComponent(module)}/settings`),
+  moduleSaveSettings: (module: string, values: Record<string, unknown>) =>
+    patch<SettingsPayload>(`/api/${encodeURIComponent(module)}/settings`, { values }),
+  moduleResetSetting: (module: string, key: string) =>
+    del<SettingsPayload>(`/api/${encodeURIComponent(module)}/settings/${encodeURIComponent(key)}`),
 };

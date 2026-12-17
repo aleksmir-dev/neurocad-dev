@@ -189,11 +189,18 @@ def create_app(
 
         from neurocad_dev.back.nav.service import register_module_document
 
+        from neurocad_dev.back.module_settings import build_module_settings_router
+
         for module in discover_modules(auto_discover):
             app.include_module(module)
             if module.document is not None:
                 # UI_PATH/ICON/MENU модуля нужны меню — держим документ под рукой
                 register_module_document(module.name, module.document)
+            # Единый API настроек модуля: модуль объявил SETTINGS — получает
+            # /api/<module>/settings и шестерёнку в сайдбаре без ручных роутов.
+            settings_router = build_module_settings_router(manager, module.name)
+            if settings_router is not None:
+                app.include_router(settings_router)
         package = import_module(auto_discover)
         manager.module_roots[Path(package.__path__[0])] = auto_discover
         logger.info("modules registered: %s", ", ".join(app.modules))

@@ -39,9 +39,10 @@ import {
   IconShield,
   IconSliders,
   IconUsers,
+  IconSettings,
 } from "./icons";
 import { AppFooter, StatusBar } from "./Footer";
-import { registry } from "@/lib/modules";
+import { registry, moduleForPath } from "@/lib/modules";
 import { api } from "@/lib/api";
 import { ChatDock } from "./ChatDock";
 
@@ -87,6 +88,8 @@ function sectionTitle(pathname: string): string {
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
   if (pathname.startsWith("/legal/")) return "Документы";
+  // настройки модуля: /module/<module>/settings
+  if (/^\/module\/[^/]+\/settings\/?/.test(pathname)) return "Настройки модуля";
   // экран модуля с собственным путём (например, /generator)
   try {
     const modTitle = registry().routeTitle(pathname);
@@ -135,8 +138,12 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     return /^\/core\/webapp\/\d+/.test(location.pathname);
   }, [location.pathname]);
 
-  // Модули-экраны с пунктом в меню (объявляются модулем: MENU_SCREEN = True)
-  const [moduleMenu, setModuleMenu] = useState<{ key: string; title: string; path: string; icon?: string; inMenu?: boolean }[]>([]);
+  // Все модули из /api/menu: key, title, path, icon, inMenu и hasSettings.
+  // inMenu — пункт в сайдбаре; hasSettings — у модуля есть блок настроек
+  // (SETTINGS в module.py) → на экране модуля внизу сайдбара шестерёнка.
+  const [allModules, setAllModules] = useState<
+    { key: string; title: string; path: string; icon?: string; inMenu?: boolean; hasSettings?: boolean }[]
+  >([]);
   useEffect(() => {
     if (!isAdmin) return;
     let alive = true;
@@ -144,8 +151,8 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       .menu()
       .then((res) => {
         if (!alive) return;
-        const items = (res.items ?? []).filter((i) => i.inMenu && i.key !== "navigator");
-        setModuleMenu(items.map((i) => ({ key: i.key, title: i.title, path: i.path, icon: i.icon })));
+        const items = (res.items ?? []).filter((i) => i.key !== "navigator");
+        setAllModules(items.map((i) => ({ key: i.key, title: i.title, path: i.path, icon: i.icon, inMenu: i.inMenu, hasSettings: i.hasSettings })));
       })
       .catch(() => {
         /* меню модулей необязательно */
@@ -154,6 +161,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       alive = false;
     };
   }, [isAdmin]);
+  const moduleMenu = useMemo(() => allModules.filter((i) => i.inMenu), [allModules]);
 
   // Экран каталога страниц перехватывает левое меню: «Навигатор» +
   // пункт-название каталога с деревом страниц этого экземпляра.
@@ -231,6 +239,28 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog, moduleMenu]);
 
   const title = sectionTitle(location.pathname);
+
+  // Текущий модуль: экран модуля (/mail, /crm…), карточка (/core/<module>/<id>)
+  // или экран модуля-пункта меню. Если у него объявлен блок настроек — внизу
+  // сайдбара появляется «Настройки» (шестерёнка, как в VS Code).
+  const currentModule = useMemo(() => {
+    const byPage = moduleForPath(location.pathname);
+    if (byPage) return byPage;
+    const card = /^\/core\/([^/]+)\/\d+/.exec(location.pathname);
+    if (card && card[1] !== "webapp") return card[1];
+    for (const mod of allModules) {
+      if (mod.path && mod.path !== "/" && (location.pathname === mod.path || location.pathname.startsWith(mod.path + "/"))) {
+        return mod.key;
+      }
+    }
+    return null;
+  }, [location.pathname, allModules]);
+  const moduleSettings = useMemo(() => {
+    if (!currentModule) return null;
+    const mod = allModules.find((m) => m.key === currentModule);
+    if (!mod || !mod.hasSettings) return null;
+    return { module: currentModule, title: mod.title };
+  }, [currentModule, allModules]);
 
   return (
     <StatusProvider value={setStatus}>
@@ -323,6 +353,19 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 </NavLink>
               ))}
             </nav>
+            {moduleSettings ? (
+              <div className="sidebar-foot">
+                <NavLink
+                  to={`/module/${encodeURIComponent(moduleSettings.module)}/settings`}
+                  className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+                  title={`Настройки модуля «${moduleSettings.title}»`}
+                  onClick={() => setDrawer(false)}
+                >
+                  <IconSettings size={16} />
+                  <span>Настройки</span>
+                </NavLink>
+              </div>
+            ) : null}
             {showSidebar ? (
               <div
                 className="sidebar-resizer"

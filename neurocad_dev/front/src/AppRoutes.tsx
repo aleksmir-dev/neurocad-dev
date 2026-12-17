@@ -15,6 +15,7 @@ import { ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from "./pages/
 import { ProfilePage } from "./pages/ProfilePage";
 import { NavCatalogPage } from "./pages/NavCatalogPage";
 import { ModuleHostPage } from "./pages/ModuleHostPage";
+import { ModuleSettingsPage } from "./pages/ModuleSettingsPage";
 import { LegalPage } from "./pages/LegalPage";
 import { Layout } from "./components/Layout";
 import { matchModulePage } from "./lib/modules";
@@ -150,6 +151,15 @@ export function AppRoutes() {
           element={
             <RequireAuth admin>
               <AdminSettingsPage />
+            </RequireAuth>
+          }
+        />
+        {/* Настройки модуля: у каждого модуля свой блок (SETTINGS в module.py) */}
+        <Route
+          path="module/:module/settings"
+          element={
+            <RequireAuth admin>
+              <ModuleSettingsPage />
             </RequireAuth>
           }
         />

@@ -101,6 +101,8 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
             }
             if module.get("in_menu"):
                 entry["in_menu"] = True
+            if module.get("has_settings"):
+                entry["has_settings"] = True
             items.append(entry)
         admin_items: list[dict[str, Any]] = []
         if user is not None and user.role == "admin":

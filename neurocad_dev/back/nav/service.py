@@ -100,6 +100,20 @@ def _module_meta(name: str) -> dict[str, Any]:
     }
 
 
+def module_settings_definitions(name: str) -> list[dict[str, Any]]:
+    """Объявления настроек модуля (``SETTINGS`` в module.py) или пустой список."""
+    doc = _MODULE_DOCS.get(name)
+    if doc is None:
+        return []
+    raw = getattr(doc, "SETTINGS", None)
+    return list(raw) if raw else []
+
+
+def has_module_settings(name: str) -> bool:
+    """Объявил ли модуль блок настроек (для шестерёнки в сайдбаре)."""
+    return bool(module_settings_definitions(name))
+
+
 def _clean_slug(value: Any) -> str | None:
     """Нормализовать slug карточки-статьи: пустое → None, иначе «YYYYMMDD/HHMMSS»-подобное."""
     if value is None:
@@ -301,6 +315,8 @@ class NavService:
                 item["icon"] = meta["icon"]
             if meta.get("in_menu"):
                 item["in_menu"] = True
+            if module_settings_definitions(row.name):
+                item["has_settings"] = True
             menu = meta.get("menu")
             if isinstance(menu, list) and menu:
                 item["menu"] = menu

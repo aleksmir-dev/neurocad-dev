@@ -43,6 +43,8 @@ export interface ModuleRegistry {
   /** заголовки модулей (title из defineModule) — для шапки/меню */
   titles(): Record<string, string>;
   routeTitle(pathname: string): string | null;
+  /** имя модуля, которому принадлежит путь (экран, карточка /core/<module>/… или null) */
+  moduleForPath(pathname: string): string | null;
 }
 
 /** What a module screen's entry file returns: name + the routes it owns. */
@@ -89,6 +91,14 @@ function createRegistry(): ModuleRegistry {
           return (name && titles.get(name)) || null;
         }
       }
+      return null;
+    },
+    moduleForPath(pathname) {
+      for (const pattern of pages.keys()) {
+        if (matchPath(pattern, pathname)) return pageModule.get(pattern) ?? null;
+      }
+      const core = /^\/core\/([^/]+)\/(\d+)(?:\/|$)/.exec(pathname);
+      if (core) return core[1];
       return null;
     },
   };
@@ -179,4 +189,9 @@ export function folderModule(path: string): string | null {
   const parts = path.split("/");
   const core = parts.lastIndexOf("core");
   return core >= 0 && parts.length > core + 2 ? parts[core + 1] : null;
+}
+
+/** Модуль, которому принадлежит текущий путь (для шестерёнки «Настройки»). */
+export function moduleForPath(pathname: string): string | null {
+  return registry().moduleForPath(pathname);
 }
