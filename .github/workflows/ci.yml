@@ -43,9 +43,10 @@ jobs:
         run: python scripts/smoke_social.py
 
       - name: Nav catalogue, shared space and roles end-to-end
-        run: python scripts/smoke_nav.py
-        run: python scripts/smoke_providers.py
-        run: python scripts/smoke_external.py
+        run: |
+          python scripts/smoke_nav.py
+          python scripts/smoke_providers.py
+          python scripts/smoke_external.py
 
       - name: Editable install check (pip install -e, as consumers do)
         run: |
