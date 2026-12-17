@@ -30,6 +30,9 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
   const [tree, setTree] = useState<CatalogBranch[]>([]);
   const [canWrite, setCanWrite] = useState(false);
   const [defaultPage, setDefaultPage] = useState<number | null>(null);
+  // случайная страница при каждом открытии каталога (настройка модуля catalog)
+  const [randomStart, setRandomStart] = useState(false);
+  const [randomPick, setRandomPick] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
@@ -42,6 +45,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
       setTree(data.tree?.items ?? []);
       setCanWrite(Boolean(data.canWrite));
       setDefaultPage(data.defaultNavId ?? data.tree?.defaultNavId ?? null);
+      setRandomStart(Boolean(data.randomStart));
       setError(null);
       setDenied(false);
       setCatalogSidebar({
@@ -114,8 +118,18 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
   // первая страница дерева — открываем её, если в адресе ещё нет страницы
   const flat = useMemo(() => flattenCatalog(tree), [tree]);
   const firstPage = flat.find((b) => b.navId);
-  // страница по умолчанию: из адреса → заданная в свойствах каталога → первая в дереве
-  const activePage = pageNavId ?? defaultPage ?? firstPage?.navId ?? null;
+  // случайная страница при каждом открытии каталога (если включено в настройках модуля)
+  useEffect(() => {
+    if (!randomStart || pageNavId) return;
+    const ids = flat.filter((b) => b.navId).map((b) => Number(b.navId));
+    if (ids.length === 0) return;
+    setRandomPick(ids[Math.floor(Math.random() * ids.length)]);
+    // пересчитываем только при новом открытии/загрузке каталога
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [randomStart, pageNavId, tree]);
+  // страница по умолчанию: из адреса → случайная (если включено) → заданная в
+  // свойствах каталога → первая в дереве
+  const activePage = pageNavId ?? (randomStart ? randomPick : null) ?? defaultPage ?? firstPage?.navId ?? null;
 
   // ассистент может править и страницу каталога (html_page_*): контекст = открытая страница
   useEffect(() => {

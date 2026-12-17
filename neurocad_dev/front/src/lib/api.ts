@@ -525,12 +525,17 @@ export const api = {
       canWrite: boolean;
       tree: { items: CatalogBranch[]; defaultNavId?: number };
       defaultNavId?: number | null;
+      /** настройка модуля catalog: случайная страница при каждом открытии каталога */
+      randomStart?: boolean;
     }>("/catalog/menu", { nav_id: navId }),
   catalogTree: (navId: number) =>
-    get<{ navId: number; title: string; tree: { items: CatalogBranch[] }; defaultNavId?: number | null }>(
-      "/catalog/tree",
-      { nav_id: navId },
-    ),
+    get<{
+      navId: number;
+      title: string;
+      tree: { items: CatalogBranch[] };
+      defaultNavId?: number | null;
+      randomStart?: boolean;
+    }>("/catalog/tree", { nav_id: navId }),
   catalogSetDefault: (navId: number, pageNavId: number | null) =>
     put<{ ok: boolean; defaultNavId: number | null }>("/catalog/default", { page_nav_id: pageNavId }, { nav_id: navId }),
   catalogSaveTree: (navId: number, items: CatalogBranch[], title?: string) =>
