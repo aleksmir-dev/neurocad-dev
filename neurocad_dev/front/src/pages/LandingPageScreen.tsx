@@ -67,7 +67,7 @@ function LandingView({ params }: ModuleEntryProps) {
     };
   }, [refresh]);
 
-  useStatusLine(denied ? "Нет доступа" : node ? `Сайт assistent-ai.ru · ${node.name}` : "Сайт assistent-ai.ru");
+  useStatusLine(denied ? "Нет доступа" : node ? `Что я умею · ${node.name}` : "Что я умею");
 
   // Агент чата — экземпляра (карточки htmlpage со slug), а не модуля:
   // приветствие и промпт берутся из config.agent карточки, поэтому у разных
@@ -137,7 +137,7 @@ export const LandingPageScreenModule = defineModule({
   // имя отдельное от "htmlpage": иначе заголовок модуля перекрыл бы
   // «HTML-страница» (titles хранятся по имени модуля)
   name: "assistent-site",
-  title: "Сайт assistent-ai.ru",
+  title: "Что я умею",
   pages: {
     "/htmlpage/p/:slug": (props) => <LandingView {...props} />,
   },
