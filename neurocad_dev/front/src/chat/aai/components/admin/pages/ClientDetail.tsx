@@ -45,7 +45,7 @@ export function ClientDetail({ clientId, onClose, onChanged }: Props) {
   const [msg, setMsg] = useState('')
 
   const load = () => {
-    api.get<Detail>(`/api/admin/crm/clients/${clientId}`).then(d => {
+    api.get<Detail>(`/api/crm/clients/${clientId}`).then(d => {
       setDetail(d)
       setNote(d.client.note || '')
     })
@@ -134,7 +134,7 @@ export function ClientDetail({ clientId, onClose, onChanged }: Props) {
                 <button
                   className="aai-btn aai-btn-primary aai-btn-sm"
                   disabled={!!busy}
-                  onClick={() => act('pro', () => api.post(`/api/admin/crm/clients/${c.id}/pro`, { days: Number(days) }))}
+                  onClick={() => act('pro', () => api.post(`/api/crm/clients/${c.id}/pro`, { days: Number(days) }))}
                 >
                   {busy === 'pro' ? '…' : 'Продлить Pro'}
                 </button>
@@ -142,7 +142,7 @@ export function ClientDetail({ clientId, onClose, onChanged }: Props) {
                   <button
                     className="aai-btn aai-btn-ghost aai-btn-sm"
                     disabled={!!busy}
-                    onClick={() => act('off', () => api.post(`/api/admin/crm/clients/${c.id}/pro`, { days: 0 }))}
+                    onClick={() => act('off', () => api.post(`/api/crm/clients/${c.id}/pro`, { days: 0 }))}
                   >
                     Отключить
                   </button>
@@ -154,7 +154,7 @@ export function ClientDetail({ clientId, onClose, onChanged }: Props) {
                   <button
                     className="aai-btn aai-btn-soft aai-btn-sm"
                     disabled={!!busy}
-                    onClick={() => act('verify', () => api.post(`/api/admin/crm/clients/${c.id}/verify`))}
+                    onClick={() => act('verify', () => api.post(`/api/crm/clients/${c.id}/verify`))}
                   >
                     <IconCheck size={14} /> Подтвердить email
                   </button>
@@ -164,7 +164,7 @@ export function ClientDetail({ clientId, onClose, onChanged }: Props) {
                     className="aai-btn aai-btn-soft aai-btn-sm"
                     disabled={!!busy}
                     onClick={() => {
-                      api.post(`/api/admin/impersonate/${c.id}`)
+                      api.post(`/api/impersonate/${c.id}`)
                         .then(() => { window.location.href = '/' })
                         .catch(() => alert('Не удалось войти под пользователем'))
                     }}
@@ -176,7 +176,7 @@ export function ClientDetail({ clientId, onClose, onChanged }: Props) {
                   <button
                     className={`aai-btn ${c.is_active ? 'aai-btn-danger' : 'aai-btn-soft'} aai-btn-sm`}
                     disabled={!!busy}
-                    onClick={() => act('block', () => api.post(`/api/admin/crm/clients/${c.id}/block`, { block: c.is_active }))}
+                    onClick={() => act('block', () => api.post(`/api/crm/clients/${c.id}/block`, { block: c.is_active }))}
                   >
                     {c.is_active ? 'Заблокировать' : 'Разблокировать'}
                   </button>
@@ -187,7 +187,7 @@ export function ClientDetail({ clientId, onClose, onChanged }: Props) {
                     disabled={!!busy}
                     onClick={() => {
                       if (confirm(`Скрыть аккаунт ${c.email}? Данные сохранятся, аккаунт можно восстановить.`)) {
-                        act('delete', () => api.del(`/api/admin/crm/clients/${c.id}`)).then(onClose)
+                        act('delete', () => api.del(`/api/crm/clients/${c.id}`)).then(onClose)
                       }
                     }}
                   >
@@ -210,7 +210,7 @@ export function ClientDetail({ clientId, onClose, onChanged }: Props) {
                   <button
                     className="aai-btn aai-btn-soft aai-btn-sm"
                     disabled={!!busy}
-                    onClick={() => act('note', () => api.post(`/api/admin/crm/clients/${c.id}/note`, { note }))}
+                    onClick={() => act('note', () => api.post(`/api/crm/clients/${c.id}/note`, { note }))}
                   >
                     Сохранить
                   </button>

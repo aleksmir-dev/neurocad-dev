@@ -54,7 +54,7 @@ export function Satellites() {
   const load = async () => {
     try {
       const r = await api.get<{ sites: Site[]; summary: Summary }>(
-        '/api/admin/satellites',
+        '/api/satellites/admin',
       )
       setData(r)
     } catch (e) {
@@ -66,7 +66,7 @@ export function Satellites() {
     setBusy(true)
     setErr('')
     try {
-      await api.post('/api/admin/satellites/check')
+      await api.post('/api/satellites/admin/check')
       await load()
     } catch (e) {
       setErr(String(e))

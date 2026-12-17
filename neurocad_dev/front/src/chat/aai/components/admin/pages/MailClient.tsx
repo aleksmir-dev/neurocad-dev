@@ -70,7 +70,7 @@ export function MailClient() {
 
   const loadFolders = useCallback(async () => {
     try {
-      const d = await api.get<{ folders: Folder[] }>('/api/admin/mail/folders')
+      const d = await api.get<{ folders: Folder[] }>('/api/mail/folders')
       setFolders(d.folders || [])
     } catch (e: any) {
       setErr(e.message || 'IMAP не настроен')
@@ -84,7 +84,7 @@ export function MailClient() {
     setErr('')
     try {
       const d = await api.get<{ letters: Letter[]; total: number; page: number }>(
-        `/api/admin/mail/list?folder=${encodeURIComponent(f)}`
+        `/api/mail/list?folder=${encodeURIComponent(f)}`
         + `&limit=${PER_PAGE}&page=${pg}`
         + `&q=${encodeURIComponent(q)}&unseen=${un}`,
       )
@@ -106,7 +106,7 @@ export function MailClient() {
   const openLetter = async (l: Letter) => {
     try {
       const d = await api.get<FullLetter>(
-        `/api/admin/mail/read?folder=${encodeURIComponent(folder)}&imap_id=${encodeURIComponent(l.imap_id)}`,
+        `/api/mail/read?folder=${encodeURIComponent(folder)}&imap_id=${encodeURIComponent(l.imap_id)}`,
       )
       setLetter(d)
       // отметим прочитанным в списке
@@ -139,7 +139,7 @@ export function MailClient() {
   const openCfg = async () => {
     setCfgMsg('')
     try {
-      const d = await api.get('/api/admin/mail/settings')
+      const d = await api.get('/api/mail/settings')
       setCfg(d)
     } catch {
       /* первичная настройка */
@@ -156,7 +156,7 @@ export function MailClient() {
   const saveCfg = async () => {
     setCfgMsg('')
     try {
-      const d = await api.post<any>('/api/admin/mail/settings', cfg)
+      const d = await api.post<any>('/api/mail/settings', cfg)
       setCfgMsg(d.message || 'Сохранено')
       loadFolders()
     } catch (e: any) {
@@ -187,7 +187,7 @@ export function MailClient() {
   const testCfg = async () => {
     setCfgMsg('Проверяю…')
     try {
-      const d = await api.post<any>('/api/admin/mail/test', {})
+      const d = await api.post<any>('/api/mail/test', {})
       setCfgMsg(d.ok ? `Соединение работает. Папок: ${(d.folders || []).length}` : (d.error || 'Ошибка'))
     } catch (e: any) {
       setCfgMsg(e.message || 'Ошибка')
@@ -469,7 +469,7 @@ function EmailView({ letter, onSent }: { letter: FullLetter; onSent: () => void 
     setBusy(true)
     setMsg('')
     try {
-      const d = await api.post<any>('/api/admin/mail/reply', {
+      const d = await api.post<any>('/api/mail/reply', {
         to: letter.from,
         subject: letter.subject.startsWith('Re:') ? letter.subject : `Re: ${letter.subject}`,
         text: reply,
@@ -523,7 +523,7 @@ function EmailView({ letter, onSent }: { letter: FullLetter; onSent: () => void 
               {letter.attachments.map(a => (
                 <a
                   key={a.index}
-                  href={`/api/admin/mail/attachment?folder=${encodeURIComponent(letter.folder || 'INBOX')}&imap_id=${encodeURIComponent(letter.imap_id)}&index=${a.index}`}
+                  href={`/api/mail/attachment?folder=${encodeURIComponent(letter.folder || 'INBOX')}&imap_id=${encodeURIComponent(letter.imap_id)}&index=${a.index}`}
                   download={a.name}
                   title={`Скачать ${a.name}`}
                   style={{

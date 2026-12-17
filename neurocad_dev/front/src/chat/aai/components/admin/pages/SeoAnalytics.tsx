@@ -29,13 +29,13 @@ export function SeoAnalytics() {
     let cancelled = false
     setLoading(true)
     Promise.all([
-      api.get<TimeseriesPoint[]>(`/api/admin/analytics/timeseries?days=${days}`),
-      api.get<SourceRow[]>(`/api/admin/analytics/sources?days=${days}`),
-      api.get<PageRow[]>(`/api/admin/analytics/pages?days=${days}`),
-      api.get<TechData>(`/api/admin/analytics/tech?days=${days}`),
-      api.get<GeoData>(`/api/admin/analytics/geo?days=${days}`),
-      api.get<LandingRow[]>(`/api/admin/analytics/landing?days=${days}`),
-      api.get<Live>('/api/admin/analytics/live'),
+      api.get<TimeseriesPoint[]>(`/api/analytics/timeseries?days=${days}`),
+      api.get<SourceRow[]>(`/api/analytics/sources?days=${days}`),
+      api.get<PageRow[]>(`/api/analytics/pages?days=${days}`),
+      api.get<TechData>(`/api/analytics/tech?days=${days}`),
+      api.get<GeoData>(`/api/analytics/geo?days=${days}`),
+      api.get<LandingRow[]>(`/api/analytics/landing?days=${days}`),
+      api.get<Live>('/api/analytics/live'),
     ]).then(([s, src, p, t, g, l, lv]) => {
       if (cancelled) return
       setSeries(s); setSources(src); setPages(p); setTech(t); setGeo(g); setLanding(l); setLive(lv)

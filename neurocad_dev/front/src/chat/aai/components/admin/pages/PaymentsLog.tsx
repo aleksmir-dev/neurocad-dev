@@ -53,8 +53,8 @@ export function PaymentsLog() {
   const load = () => {
     setLoading(true)
     Promise.all([
-      api.get<Payment[]>('/api/admin/integrations/payments'),
-      api.get<Receipt[]>('/api/admin/integrations/receipts'),
+      api.get<Payment[]>('/api/integrations/payments'),
+      api.get<Receipt[]>('/api/integrations/receipts'),
     ])
       .then(([p, r]) => { setPayments(p); setReceipts(r) })
       .finally(() => setLoading(false))

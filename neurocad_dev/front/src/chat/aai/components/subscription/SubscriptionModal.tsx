@@ -148,7 +148,7 @@ export function SubscriptionModal({ isOpen, onClose }: SubscriptionModalProps) {
     setIsLoading(true)
 
     try {
-      const res = await fetch('/api/activate-promo', {
+      const res = await fetch('/api/billing/promo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: promoCode }),

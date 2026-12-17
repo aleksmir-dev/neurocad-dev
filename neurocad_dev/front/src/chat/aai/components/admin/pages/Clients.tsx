@@ -31,7 +31,7 @@ export function Clients() {
       if (query) params.set('q', query)
       if (plan) params.set('status', plan)
       if (plan === 'pro' || plan === 'free') { params.delete('status'); params.set('plan', plan) }
-      const res = await api.get<ClientsResponse>(`/api/admin/crm/clients?${params}`)
+      const res = await api.get<ClientsResponse>(`/api/crm/clients?${params}`)
       setData(res)
     } catch (e: any) {
       setError(e.message || 'Ошибка загрузки')

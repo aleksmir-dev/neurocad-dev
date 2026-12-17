@@ -27,7 +27,7 @@ export function AdminModal({ isOpen, onClose }: AdminModalProps) {
     setMailBusy(true)
     setMailMsg('')
     try {
-      const res = await fetch(`/api/admin/crm/clients/${mailTo.id}/email`, {
+      const res = await fetch(`/api/crm/clients/${mailTo.id}/email`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },

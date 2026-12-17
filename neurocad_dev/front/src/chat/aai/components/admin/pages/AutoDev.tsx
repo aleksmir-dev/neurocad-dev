@@ -32,8 +32,8 @@ export function AutoDev() {
   const load = async () => {
     try {
       const [t, s] = await Promise.all([
-        api.get<AutoTask[]>('/api/admin/autodev/tasks'),
-        api.get<Status>('/api/admin/autodev/status'),
+        api.get<AutoTask[]>('/api/autodev/tasks'),
+        api.get<Status>('/api/autodev/status'),
       ])
       setTasks(t)
       setStatus(s)
@@ -54,7 +54,7 @@ export function AutoDev() {
   const run = async (t: AutoTask) => {
     setMsg('')
     try {
-      await api.post(`/api/admin/autodev/tasks/${t.id}/run`)
+      await api.post(`/api/autodev/tasks/${t.id}/run`)
       load()
       setOpenLog(t.id)
     } catch (e: any) {
@@ -64,7 +64,7 @@ export function AutoDev() {
 
   const approve = async (t: AutoTask, deploy: boolean) => {
     try {
-      const res = await api.post<{ deploy_log: string }>(`/api/admin/autodev/tasks/${t.id}/approve`, { deploy })
+      const res = await api.post<{ deploy_log: string }>(`/api/autodev/tasks/${t.id}/approve`, { deploy })
       setMsg(deploy ? `Внедрено${res.deploy_log ? ' и задеплоено' : ''}.` : 'Внедрено в main.')
       load()
     } catch (e: any) {
@@ -149,14 +149,14 @@ export function AutoDev() {
                         <>
                           <button className="aai-btn aai-btn-soft aai-btn-sm" onClick={() => approve(t, false)}><IconCheck size={14} /> Внедрить</button>
                           <button className="aai-btn aai-btn-ghost aai-btn-sm" onClick={() => approve(t, true)} title="Слить и задеплоить на PROD">+ PROD</button>
-                          <button className="aai-btn aai-btn-danger aai-btn-sm" onClick={async () => { await api.post(`/api/admin/autodev/tasks/${t.id}/reject`); load() }}><IconX size={14} /></button>
+                          <button className="aai-btn aai-btn-danger aai-btn-sm" onClick={async () => { await api.post(`/api/autodev/tasks/${t.id}/reject`); load() }}><IconX size={14} /></button>
                         </>
                       ) : null}
                       {t.log ? (
                         <button className="aai-btn aai-btn-ghost aai-btn-sm" onClick={() => setOpenLog(openLog === t.id ? null : t.id)}>Лог</button>
                       ) : null}
                       {t.status !== 'running' ? (
-                        <button className="aai-btn aai-btn-ghost aai-btn-sm" onClick={async () => { if (confirm('Удалить задачу?')) { await api.del(`/api/admin/autodev/tasks/${t.id}`); load() } }}><IconTrash size={13} /></button>
+                        <button className="aai-btn aai-btn-ghost aai-btn-sm" onClick={async () => { if (confirm('Удалить задачу?')) { await api.del(`/api/autodev/tasks/${t.id}`); load() } }}><IconTrash size={13} /></button>
                       ) : (
                         <span className="aai-spinner" style={{ width: 18, height: 18, borderWidth: 2 }} />
                       )}
@@ -190,7 +190,7 @@ function NewAutoTask({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     if (!title.trim()) return
     setSaving(true)
     try {
-      await api.post('/api/admin/autodev/tasks', { title, description: desc, category: cat })
+      await api.post('/api/autodev/tasks', { title, description: desc, category: cat })
       onSaved()
     } finally {
       setSaving(false)

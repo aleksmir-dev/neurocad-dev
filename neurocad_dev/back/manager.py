@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 import os
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -75,6 +75,9 @@ class AuthManager:
         self.captcha = CaptchaService(self.settings)
         self.mailer = Mailer(self.settings)
         self.limiter = RateLimiter()
+        #: провайдеры доп. полей для GET /api/me/status (тариф и т.п.):
+        #: project registers an async fn(session, user) -> dict here
+        self.status_providers: list[Callable[[AsyncSession, Any], Awaitable[dict[str, Any]]]] = []
 
     # ---- services ----------------------------------------------------
 

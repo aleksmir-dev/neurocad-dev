@@ -51,7 +51,7 @@ export function AgentChat({ compact = false }: { compact?: boolean } = {}) {
     const connect = () => {
       if (stopped) return
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
-      ws = new WebSocket(`${proto}://${window.location.host}/ws/agents`)
+      ws = new WebSocket(`${proto}://${window.location.host}/api/agents/ws`)
       ws.onmessage = (ev) => {
         try {
           const d = JSON.parse(ev.data)

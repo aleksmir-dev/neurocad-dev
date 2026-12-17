@@ -16,7 +16,7 @@ export function Marketing({ onOpenArticles }: { onOpenArticles: () => void }) {
   const [error, setError] = useState('')
 
   const load = () => {
-    api.get<MarketingPlan>('/api/admin/marketing/plan')
+    api.get<MarketingPlan>('/api/marketing/plan')
       .then(d => { setData(d); if (!openPhase && d.phases[0]) setOpenPhase(d.phases[0].name) })
       .catch(e => setError(e.message))
   }
@@ -28,7 +28,7 @@ export function Marketing({ onOpenArticles }: { onOpenArticles: () => void }) {
   const p = data.progress
 
   const toggle = async (task: MarketingTask) => {
-    await api.patch(`/api/admin/marketing/tasks/${task.id}`, { done: !task.done })
+    await api.patch(`/api/marketing/tasks/${task.id}`, { done: !task.done })
     load()
   }
 
@@ -155,7 +155,7 @@ export function Marketing({ onOpenArticles }: { onOpenArticles: () => void }) {
                         <button
                           className={styles.chip}
                           style={{ padding: '5px 8px' }}
-                          onClick={async () => { await api.del(`/api/admin/marketing/tasks/${t.id}`); load() }}
+                          onClick={async () => { await api.del(`/api/marketing/tasks/${t.id}`); load() }}
                           title="Удалить"
                         >
                           <IconTrash size={14} />
@@ -203,7 +203,7 @@ function TaskEditor({ task, onClose, onSaved }: { task: MarketingTask; onClose: 
   const [leads, setLeads] = useState(String(task.metric_leads || ''))
   const [cost, setCost] = useState(String(task.metric_cost || ''))
   const save = async () => {
-    await api.patch(`/api/admin/marketing/tasks/${task.id}`, {
+    await api.patch(`/api/marketing/tasks/${task.id}`, {
       result_note: result,
       metric_leads: Number(leads) || 0,
       metric_cost: Number(cost) || 0,
@@ -248,7 +248,7 @@ function NewTask({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
   const [minutes, setMinutes] = useState('30')
   const save = async () => {
     if (!title.trim()) return
-    await api.post('/api/admin/marketing/tasks', {
+    await api.post('/api/marketing/tasks', {
       title, description: desc, channel, phase, est_minutes: Number(minutes) || 30,
     })
     onSaved()

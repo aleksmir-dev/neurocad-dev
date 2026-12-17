@@ -173,7 +173,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         user = await me(request, session)
         if user is None:
             return _json_error(401, "Требуется вход в систему")
-        return {
+        payload: dict[str, Any] = {
             "id": user.id,
             "email": user.email,
             "username": user.username,
@@ -181,6 +181,15 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
             "is_superuser": user.role == "admin",
             "is_verified": user.is_verified,
         }
+        # проектные провайдеры дополняют ответ (тариф: plan/pro_until/...)
+        for provider in getattr(manager, "status_providers", ()) or ():
+            try:
+                extra = await provider(session, user)
+            except Exception:  # noqa: BLE001 — статус не должен падать из-за тарифа
+                continue
+            if isinstance(extra, dict):
+                payload.update(extra)
+        return payload
 
     @router.get("/auth/oauth/available")
     async def oauth_available(

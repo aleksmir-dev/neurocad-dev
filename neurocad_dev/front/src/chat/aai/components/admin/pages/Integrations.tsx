@@ -50,7 +50,7 @@ export function Integrations() {
 
   const load = () => {
     setLoading(true)
-    api.get<Service[]>('/api/admin/integrations/state')
+    api.get<Service[]>('/api/integrations/state')
       .then(setServices)
       .finally(() => setLoading(false))
   }
@@ -156,7 +156,7 @@ function ServiceCard({
     setSaving(true)
     setErr('')
     try {
-      await api.post(`/api/admin/integrations/${svc.service}`, {
+      await api.post(`/api/integrations/${svc.service}`, {
         values,
         is_enabled: enabled,
         is_test_mode: testMode,
@@ -173,7 +173,7 @@ function ServiceCard({
 
   const clearSecret = async () => {
     if (!confirm('Удалить сохранённый секрет? Его придётся ввести заново.')) return
-    await api.post(`/api/admin/integrations/${svc.service}/clear-secret`)
+    await api.post(`/api/integrations/${svc.service}/clear-secret`)
     onSaved('Секрет удалён')
   }
 
@@ -216,7 +216,7 @@ function ServiceCard({
               setToggling(true)
               setErr('')
               try {
-                await api.post(`/api/admin/integrations/${svc.service}/toggle`, {
+                await api.post(`/api/integrations/${svc.service}/toggle`, {
                   is_enabled: next,
                 })
                 setEnabled(next)

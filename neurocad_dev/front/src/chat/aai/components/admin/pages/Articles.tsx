@@ -17,8 +17,8 @@ export function Articles() {
   const [showTopics, setShowTopics] = useState(false)
 
   const load = () => {
-    api.get<PostsResp>('/api/admin/blog/posts').then(setPosts)
-    api.get<Topic[]>('/api/admin/blog/topics').then(setTopics)
+    api.get<PostsResp>('/api/blog/admin/posts').then(setPosts)
+    api.get<Topic[]>('/api/blog/admin/topics').then(setTopics)
   }
   useEffect(load, [])
 
@@ -26,7 +26,7 @@ export function Articles() {
     setBusy(t.slug)
     setMsg('')
     try {
-      const res = await api.post<{ post: BlogPost; tokens: number }>('/api/admin/blog/generate', {
+      const res = await api.post<{ post: BlogPost; tokens: number }>('/api/blog/admin/generate', {
         title: t.title, keywords: t.keywords, slug: t.slug,
       })
       setMsg(`Готово: «${res.post.title}». Черновик открыт на редактирование.`)
@@ -41,12 +41,12 @@ export function Articles() {
   }
 
   const publish = async (p: BlogPost) => {
-    await api.post(`/api/admin/blog/posts/${p.id}/publish`)
+    await api.post(`/api/blog/admin/posts/${p.id}/publish`)
     load()
   }
   const remove = async (p: BlogPost) => {
     if (!confirm(`Удалить статью «${p.title}»?`)) return
-    await api.del(`/api/admin/blog/posts/${p.id}`)
+    await api.del(`/api/blog/admin/posts/${p.id}`)
     load()
   }
 
@@ -214,14 +214,14 @@ function Editor({ post, onClose, onSaved }: { post: BlogPost; onClose: () => voi
 
   useEffect(() => {
     if (!post.body_md) {
-      api.get<BlogPost>(`/api/admin/blog/posts/${post.id}`).then(p => setBody(p.body_md || ''))
+      api.get<BlogPost>(`/api/blog/admin/posts/${post.id}`).then(p => setBody(p.body_md || ''))
     }
   }, [post.id])
 
   const save = async (publishNow: boolean) => {
     setSaving(true)
     try {
-      await api.patch(`/api/admin/blog/posts/${post.id}`, {
+      await api.patch(`/api/blog/admin/posts/${post.id}`, {
         title, description: desc, keywords, body_md: body,
         ...(publishNow ? { status: 'published' } : {}),
       })

@@ -29,11 +29,11 @@ export function Dashboard({ onNavigateTab }: Props) {
     setLoading(true)
     setError('')
     Promise.all([
-      api.get<Summary>(`/api/admin/analytics/summary?days=${days}`),
-      api.get<TimeseriesPoint[]>(`/api/admin/analytics/timeseries?days=${days}`),
-      api.get<SourceRow[]>(`/api/admin/analytics/sources?days=${days}`),
-      api.get<TechData>(`/api/admin/analytics/tech?days=${days}`),
-      api.get<FunnelStep[]>(`/api/admin/analytics/conversion?days=${days}`),
+      api.get<Summary>(`/api/analytics/summary?days=${days}`),
+      api.get<TimeseriesPoint[]>(`/api/analytics/timeseries?days=${days}`),
+      api.get<SourceRow[]>(`/api/analytics/sources?days=${days}`),
+      api.get<TechData>(`/api/analytics/tech?days=${days}`),
+      api.get<FunnelStep[]>(`/api/analytics/conversion?days=${days}`),
     ])
       .then(([s, t, src, te, fn]) => {
         if (cancelled) return

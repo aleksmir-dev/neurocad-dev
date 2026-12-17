@@ -119,7 +119,7 @@ export function Agents() {
   const load = () => {
     setLoading(true)
     setLoadError('')
-    api.get<Overview>('/api/admin/agents/overview')
+    api.get<Overview>('/api/agents/overview')
       .then(d => {
         setData(d)
       })
@@ -152,7 +152,7 @@ export function Agents() {
     const connect = () => {
       if (stop) return
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
-      const url = `${proto}://${window.location.host}/ws/agents`
+      const url = `${proto}://${window.location.host}/api/agents/ws`
       console.log('[WS агентов] подключаюсь:', url)
       ws = new WebSocket(url)
 
@@ -229,7 +229,7 @@ export function Agents() {
   const sendAnswer = async (id: number) => {
     const text = (answer[id] || '').trim()
     if (!text) return
-    await api.post(`/api/admin/agents/requests/${id}/answer`, { answer: text })
+    await api.post(`/api/agents/requests/${id}/answer`, { answer: text })
     setMsg('Ответ передан агенту')
     load()
   }
@@ -263,16 +263,16 @@ export function Agents() {
           <button
             className="aai-btn aai-btn-soft aai-btn-sm"
             disabled={!!busy}
-            onClick={() => act('/api/admin/agents/think', 'Директор подумал')}
+            onClick={() => act('/api/agents/think', 'Директор подумал')}
           >
             <IconSpark size={14} /> {busy.includes('think') ? 'Думает…' : 'Дать план сейчас'}
           </button>
           {data?.stopped ? (
-            <button className="aai-btn aai-btn-primary aai-btn-sm" onClick={() => act('/api/admin/agents/resume', 'Запущено')}>
+            <button className="aai-btn aai-btn-primary aai-btn-sm" onClick={() => act('/api/agents/resume', 'Запущено')}>
               Запустить
             </button>
           ) : (
-            <button className="aai-btn aai-btn-ghost aai-btn-sm" onClick={() => act('/api/admin/agents/stop', 'Остановлено')}>
+            <button className="aai-btn aai-btn-ghost aai-btn-sm" onClick={() => act('/api/agents/stop', 'Остановлено')}>
               Стоп
             </button>
           )}
@@ -285,7 +285,7 @@ export function Agents() {
                 if (!window.confirm(`Отменить задачу #${runningTask.id}?`)) return
                 setBusy('cancel')
                 try {
-                  await api.post('/api/admin/agents/cancel-task', {})
+                  await api.post('/api/agents/cancel-task', {})
                   setMsg('Выполнение задачи отменено')
                   load()
                 } catch (e: any) {
@@ -547,7 +547,7 @@ export function Agents() {
                           onClick={async () => {
                             if (!window.confirm(`Удалить задачу ${t.id}?`)) return
                             try {
-                              await api.post(`/api/admin/agents/tasks/${t.id}/delete`, {})
+                              await api.post(`/api/agents/tasks/${t.id}/delete`, {})
                               load()
                             } catch (e: any) {
                               setMsg(e.message || 'Не удалось удалить')
