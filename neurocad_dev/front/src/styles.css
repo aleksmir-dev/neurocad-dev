@@ -1600,8 +1600,13 @@ input.switch:focus-visible {
   gap: 2px;
   padding: 12px 10px;
   border-right: 1px solid var(--line);
-  /* лёгкий градиент: серое вверху → белое к низу; тень отделяет панель от контента */
-  background: linear-gradient(180deg, #f1f4f8 0%, #f5f7fa 40%, #fbfcfd 75%, #ffffff 100%);
+  /* «живой» фон меню: диагональный серо-голубой градиент + два цветных свечения
+     (синее сверху, бирюзово-персиковое снизу) + лёгкая диагональная штриховка */
+  background:
+    radial-gradient(190px 170px at 88% -6%, rgba(96, 165, 250, 0.22), transparent 70%),
+    radial-gradient(220px 200px at -8% 106%, rgba(134, 216, 196, 0.24), transparent 72%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.42) 0 2px, transparent 2px 14px),
+    linear-gradient(165deg, #e9eef7 0%, #eef3fa 32%, #f6f8fc 62%, #eef2f9 100%);
   box-shadow: 4px 0 18px rgba(23, 37, 58, 0.07);
   z-index: 2;
   min-height: 0;
@@ -1627,8 +1632,13 @@ input.switch:focus-visible {
   padding: 8px 10px; border-radius: var(--radius-sm);
   color: var(--text-muted); font-size: 15.5px;
 }
-.sidebar-link:hover { background: var(--bg-hover); color: var(--text); text-decoration: none; }
-.sidebar-link.active { background: var(--accent-soft); color: var(--accent); }
+.sidebar-link { transition: background-color .15s ease, color .15s ease; }
+.sidebar-link:hover { background: rgba(255, 255, 255, 0.62); color: var(--text); text-decoration: none; }
+.sidebar-link.active {
+  background: linear-gradient(135deg, rgba(219, 232, 255, 0.92), rgba(236, 243, 255, 0.92));
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(23, 37, 58, 0.06), inset 0 0 0 1px rgba(59, 111, 212, 0.14);
+}
 .sidebar-foot { margin-top: auto; padding: 10px 6px 4px; }
 
 .shell-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
