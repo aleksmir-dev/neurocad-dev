@@ -6,6 +6,7 @@
 // htmlpage; сама карточка — «HTML-страница» со slug.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { api, type NavNode } from "@/lib/api";
 import { Alert, Card, CardBody, Empty, Loading } from "@/components/ui";
@@ -18,7 +19,10 @@ type LandingInfo = { slug: string; navId: number; title: string; url: string; re
 
 function LandingView({ params }: ModuleEntryProps) {
   const slug = String(params.slug ?? "").replace(/^\/+|\/+$/g, "");
+  const navigate = useNavigate();
   const [info, setInfo] = useState<LandingInfo | null>(null);
+  // случайная посадочная при каждом открытии каталога (настройка модуля catalog)
+  const [redirecting, setRedirecting] = useState(false);
   const [node, setNode] = useState<NavNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
@@ -53,6 +57,33 @@ function LandingView({ params }: ModuleEntryProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Настройка модуля «Каталог страниц»: случайная страница при каждом открытии.
+  // Если открыта главная посадочная (default) — уводим на случайную из списка.
+  useEffect(() => {
+    if (!slug) return;
+    let alive = true;
+    api
+      .landingList()
+      .then((res) => {
+        if (!alive || !res.randomStart) return;
+        const items = res.items ?? [];
+        const def = res.defaultSlug ?? items[0]?.slug ?? null;
+        if (slug !== def || items.length < 2) return;
+        const others = items.filter((it) => it.slug !== slug);
+        const pick = others[Math.floor(Math.random() * others.length)] ?? items[0];
+        if (pick?.slug) {
+          setRedirecting(true);
+          navigate(`/htmlpage/p/${encodeURIComponent(pick.slug)}`, { replace: true });
+        }
+      })
+      .catch(() => {
+        /* список недоступен — покажем запрошенную страницу */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [slug, navigate]);
 
   // страница правится ассистентом в чате — обновляем iframe по возврату фокуса
   const refresh = useCallback(() => setTick((v) => v + 1), []);
@@ -108,6 +139,13 @@ function LandingView({ params }: ModuleEntryProps) {
         </Card>
       ) : null}
       {error && !denied ? <Alert kind="error">{error}</Alert> : null}
+      {redirecting && !error && !denied ? (
+        <Card>
+          <CardBody>
+            <Loading label="Открываем случайную страницу…" />
+          </CardBody>
+        </Card>
+      ) : null}
       {loading && !info && !error && !denied ? (
         <Card>
           <CardBody>

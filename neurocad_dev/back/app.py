@@ -163,6 +163,18 @@ def create_app(
     app.include_router(build_catalog_router(manager))
     register_module_document(catalog_router.MODULE_NAME, catalog_router)
 
+    # Единый API настроек (GET/PATCH /api/<module>/settings) — и для встроенных
+    # модулей библиотеки, если они объявили SETTINGS (напр. catalog: random_start).
+    from neurocad_dev.back.module_settings import (
+        build_module_settings_router as _build_module_settings,
+    )
+
+    for _doc in (catalog_router, htmlpage_router, htmltemplate_router, webapp_router):
+        if getattr(_doc, "SETTINGS", None):
+            _settings_router = _build_module_settings(manager, _doc.MODULE_NAME)
+            if _settings_router is not None:
+                app.include_router(_settings_router)
+
     if starter:
         # Imported here, not at module import: a project without the starter
         # must not even map its tables.

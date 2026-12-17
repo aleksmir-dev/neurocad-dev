@@ -498,9 +498,11 @@ export const api = {
     post<{ result: Record<string, unknown> }>("/htmlpage/tools/call", body),
   /** посадочные (htmlpage со slug): список и одна по slug (для iframe рендера) */
   landingList: () =>
-    get<{ items: { key: string; title: string; path: string; slug: string; navId: number; icon?: string }[] }>(
-      "/htmlpage/landing",
-    ),
+    get<{
+      items: { key: string; title: string; path: string; slug: string; navId: number; icon?: string }[];
+      randomStart?: boolean;
+      defaultSlug?: string | null;
+    }>("/htmlpage/landing"),
   landingOne: (slug: string) =>
     get<{ slug: string; navId: number; title: string; url: string; renderUrl: string }>(
       `/htmlpage/landing/${encodeURIComponent(slug)}`,

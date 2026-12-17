@@ -65,9 +65,38 @@ MENU_KEY = "catalog"
 #: одна таблица модуля, экземпляр — колонкой nav_id
 TREE_TABLE = "nc_catalog_trees"
 
+#: Настройки модуля «Каталог страниц» (единый блок «Настройки» внизу сайдбара,
+#: хранятся в nc_settings как module.catalog.<key>).
+SETTINGS = [
+    {
+        "key": "random_start",
+        "group": "general",
+        "label": "Случайная страница при каждом открытии каталога",
+        "type": "bool",
+        "default": False,
+        "hint": (
+            "вкл — при открытии каталога (и списка посадочных) каждый раз открывается "
+            "случайная страница из каталога; выкл — страница по умолчанию или первая в дереве"
+        ),
+    },
+]
+
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+async def random_start_enabled(session: AsyncSession, manager: AuthManager) -> bool:
+    """Включена ли настройка каталога «случайная страница при каждом открытии»."""
+    try:
+        from neurocad_dev.back.module_settings import module_setting_value
+
+        value = await module_setting_value(
+            session, MODULE_NAME, "random_start", False, manager.settings.secret_key
+        )
+        return bool(value)
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _empty_tree() -> dict[str, Any]:
@@ -383,6 +412,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             "can_write": bool(access.can_write),
             "tree": row["tree"],
             "default_nav_id": row["tree"].get("default_nav_id"),
+            "random_start": await random_start_enabled(session, manager),
         }
 
     @router.get("/tree")
@@ -398,6 +428,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             "title": row["title"] or node.name,
             "tree": row["tree"],
             "default_nav_id": row["tree"].get("default_nav_id"),
+            "random_start": await random_start_enabled(session, manager),
         }
 
     @router.put("/tree")

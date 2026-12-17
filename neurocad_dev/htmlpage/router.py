@@ -392,7 +392,19 @@ def build_public_router(manager: AuthManager) -> APIRouter:
         """Посадочные страницы, доступные текущему зрителю (гостю — для меню)."""
         mgr: AuthManager = request.app.state.auth
         who = await _viewer(request, session)
-        return {"items": await landing_items(session, mgr, who)}
+        items = await landing_items(session, mgr, who)
+        random_start = False
+        try:
+            from neurocad_dev.catalog.router import random_start_enabled as _rs
+
+            random_start = await _rs(session, mgr)
+        except Exception:  # noqa: BLE001
+            random_start = False
+        return {
+            "items": items,
+            "random_start": random_start,
+            "default_slug": items[0]["slug"] if items else None,
+        }
 
     @router.get("/htmlpage/landing/{slug:path}", include_in_schema=False)
     async def landing_one(
