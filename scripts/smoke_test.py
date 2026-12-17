@@ -27,7 +27,16 @@ from neurocad_dev.utils.security import (
     verify_password,
 )
 
-assert __version__ == "0.8.4"
+# версия в __version__ должна совпадать с pyproject.toml (не хардкодим — чтобы
+# бамп версии не ломал CI)
+import re as _re
+
+_PYPROJECT = Path(__file__).resolve().parent.parent / "pyproject.toml"
+if _PYPROJECT.is_file():
+    _m = _re.search(r'^version\s*=\s*"([^"]+)"', _PYPROJECT.read_text(encoding="utf-8"), _re.M)
+    assert _m, "pyproject.toml: нет version"
+    assert __version__ == _m.group(1), f"__version__ {__version__} != pyproject {_m.group(1)}"
+assert __version__ and _re.match(r"^\d+\.\d+\.\d+", __version__), f"версия не по semver: {__version__}"
 assert set(neurocad_dev.__all__) == {"create_app", "App", "Module", "Settings", "__version__"}
 assert not hasattr(neurocad_dev, "FastAPI"), "FastAPI не должен реэкспортироваться"
 

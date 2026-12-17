@@ -68,8 +68,12 @@ def run() -> None:
         assert r.status_code == 200 and r.json()["profile"]["display_name"] == "Super Admin", r.text
 
         # admin
-        assert client.get("/admin/stats").json()["users"] == 1
-        assert client.get("/admin/users").json()["total"] == 1
+        # preset-пользователи: admin + guest (роль guest, заглушка) — всегда 2
+        users = client.get("/admin/users").json()
+        emails = {u["email"] for u in users.get("items", [])}
+        assert "admin@example.com" in emails and "guest@neurocad.local" in emails, emails
+        assert client.get("/admin/stats").json()["users"] == len(users.get("items", []))
+        assert users["total"] == client.get("/admin/stats").json()["users"]
         r = client.post(
             "/admin/users",
             json={"email": "u1@example.com", "username": "user1", "password": "user-pass-1", "role": "user"},
