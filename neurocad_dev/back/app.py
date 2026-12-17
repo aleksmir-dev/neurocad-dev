@@ -203,6 +203,24 @@ def create_app(
                 app.include_router(settings_router)
         package = import_module(auto_discover)
         manager.module_roots[Path(package.__path__[0])] = auto_discover
+        # Межмодульные зависимости: REQUIRED (REQUIRES) и необязательные (OPTIONAL)
+        # в module.py. Без обязательного соседа модуль не сможет работать —
+        # падаем с понятным списком; опциональные просто отмечаем в логе.
+        registered = set(app.modules)
+        missing_required: dict[str, list[str]] = {}
+        for name, module in app.modules.items():
+            doc = module.document
+            if doc is None:
+                continue
+            req = getattr(doc, "REQUIRES", None) or ()
+            if isinstance(req, str):
+                req = [req]
+            absent = [str(x) for x in req if str(x) not in registered]
+            if absent:
+                missing_required[name] = absent
+        if missing_required:
+            detail = "; ".join(f"{m} требует {', '.join(deps)}" for m, deps in sorted(missing_required.items()))
+            raise RuntimeError(f"модули не подключены (REQUIRES): {detail}")
         logger.info("modules registered: %s", ", ".join(app.modules))
 
     if frontend:
