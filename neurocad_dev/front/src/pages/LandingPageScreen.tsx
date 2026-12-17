@@ -13,7 +13,7 @@ import { errorText, isForbidden } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
 
-type LandingInfo = { slug: string; nav_id: number; title: string; url: string; render_url: string };
+type LandingInfo = { slug: string; navId: number; title: string; url: string; renderUrl: string };
 
 function LandingView({ params }: ModuleEntryProps) {
   const slug = String(params.slug ?? "").replace(/^\/+|\/+$/g, "");
@@ -37,7 +37,7 @@ function LandingView({ params }: ModuleEntryProps) {
       setError(null);
       setDenied(false);
       try {
-        setNode(await api.navNode(data.nav_id));
+        setNode(await api.navNode(data.navId));
       } catch {
         setNode(null);
       }
@@ -89,10 +89,10 @@ function LandingView({ params }: ModuleEntryProps) {
         <Card className="htmlpage-card">
           <CardBody className="htmlpage-frame-wrap">
             <iframe
-              key={`${info.nav_id}-${tick}`}
+              key={`${info.navId}-${tick}`}
               className="htmlpage-frame"
               title={info.title || "Страница"}
-              src={`${info.render_url}?t=${tick}`}
+              src={`${info.renderUrl}?t=${tick}`}
               sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
             />
           </CardBody>
