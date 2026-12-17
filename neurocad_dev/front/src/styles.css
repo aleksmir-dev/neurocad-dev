@@ -1705,12 +1705,11 @@ input.switch:focus-visible {
   background: transparent;
 }
 .chat-dock textarea { font-size: 13px; line-height: 20px; }
-/* поле ввода в доке: уже панели (было на всю ширину — «слишком широкое поле»),
-   с минимальными отступами слева и справа */
-.chat-dock [class*="_welcome_"] { padding: 0 6px 10px; }
+/* поле ввода в доке: во всю ширину панели, отступы слева/справа — минимальные */
+.chat-dock [class*="_welcome_"] { padding: 0 4px 10px; }
 .chat-dock [class*="_inputDock_"] { padding-left: 0; padding-right: 0; }
-.chat-dock [class*="_inputDock_"] > * { max-width: 88%; margin-left: 0; margin-right: 0; }
-.chat-dock [class*="_inputContainer_"] { width: calc(100% - 12px) !important; max-width: calc(100% - 12px) !important; }
+.chat-dock [class*="_inputDock_"] > * { max-width: 100%; margin-left: 0; margin-right: 0; }
+.chat-dock [class*="_inputContainer_"] { width: calc(100% - 8px) !important; max-width: calc(100% - 8px) !important; }
 .chat-dock-resizer {
   position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;
   cursor: col-resize; z-index: 15; touch-action: none;
