@@ -66,12 +66,16 @@ export function ChatDock() {
   useEffect(() => subscribeChatDock((next) => setOpen(next)), []);
 
   // Агент открытого модуля (coder, writer, …) — подпись в шапке чата.
-  const [agentTitle, setAgentTitle] = useState<string>("");
+  // multiChat: список диалогов/«Новый чат» показываем только модулям, которые
+  // его попросили (например, «Генератор кода»); в остальных — один общий чат.
+  const [agent, setAgent] = useState<ReturnType<typeof activeModuleAgent>>(() => activeModuleAgent());
   useEffect(() => {
-    const sync = () => setAgentTitle(activeModuleAgent()?.title ?? "");
+    const sync = () => setAgent(activeModuleAgent());
     sync();
     return subscribeModuleAgent(sync);
   }, []);
+  const agentTitle = agent?.title ?? "";
+  const multiChat = Boolean(agent?.multiChat);
 
   useEffect(() => {
     const narrow = window.matchMedia("(max-width: 960px)").matches;
@@ -97,7 +101,13 @@ export function ChatDock() {
         onPointerDown={startChatDrag}
       />
       <header className="chat-dock-head">
-        <ChatPicker agentTitle={agentTitle} />
+        {multiChat ? (
+          <ChatPicker agentTitle={agentTitle} />
+        ) : (
+          <span className="chat-dock-title">
+            Чат{agentTitle ? <span className="chat-dock-agent">· {agentTitle}</span> : null}
+          </span>
+        )}
         <button type="button" className="chat-dock-close" onClick={() => setChatDockOpen(false)} title="Свернуть">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
