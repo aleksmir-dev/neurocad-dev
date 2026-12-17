@@ -125,10 +125,15 @@ def run() -> None:
         # forgot password (SMTP is not configured: still 200, nothing is revealed)
         assert client.post("/auth/password/forgot", json={"email": "user1@example.com", **_captcha(client)}).status_code == 200
 
-        # SPA + API routing
+        # SPA + API routing. Сборка оболочки (dist/index.html) есть не всегда
+        # (в CI до шага сборки фронта) — SPA-маршруты проверяем, только если она есть.
+        from neurocad_dev.front.server import active_dist
+
+        has_spa = (active_dist() / "index.html").is_file()
         assert client.get("/").status_code == 200
         browser = {"accept": "text/html"}
-        assert client.get("/dashboard", headers=browser).status_code == 200
+        if has_spa:
+            assert client.get("/dashboard", headers=browser).status_code == 200
         assert client.get("/admin/users").status_code == 401  # API, not the SPA
         assert client.get("/auth/unknown").status_code == 404
         assert client.get("/docs").status_code == 200
