@@ -494,6 +494,15 @@ export const api = {
     put<HtmlPageData>("/htmlpage/page", body, { nav_id: navId, page_id: pageId }),
   htmlPageToolCall: (body: { name: string; input: Record<string, unknown>; nav_id?: number | null }) =>
     post<{ result: Record<string, unknown> }>("/htmlpage/tools/call", body),
+  /** посадочные (htmlpage со slug): список и одна по slug (для iframe рендера) */
+  landingList: () =>
+    get<{ items: { key: string; title: string; path: string; slug: string; nav_id: number; icon?: string }[] }>(
+      "/htmlpage/landing",
+    ),
+  landingOne: (slug: string) =>
+    get<{ slug: string; nav_id: number; title: string; url: string; render_url: string }>(
+      `/htmlpage/landing/${encodeURIComponent(slug)}`,
+    ),
 
   // ---- модуль «Шаблон HTML» ------------------------------------------
   htmlTemplateGet: (navId: number, templateId = "index") =>

@@ -1,7 +1,7 @@
 // neurocad_dev/front/src/AppRoutes.tsx
 
 import { useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
 
 import { api } from "./lib/api";
@@ -29,6 +29,7 @@ import { matchModulePage } from "./lib/modules";
 function HomeRoute() {
   // Главная — каталог (навигатор) для вошедшего; у гостя в сайдбаре — «Войти».
   const { user, loading } = useAuth();
+  const navigate = useNavigate();
   const [redirecting, setRedirecting] = useState(false);
   useEffect(() => {
     if (loading || user) return;
@@ -40,7 +41,7 @@ function HomeRoute() {
         const first = (res.guest ?? [])[0];
         if (first?.path) {
           setRedirecting(true);
-          window.location.replace(first.path);
+          navigate(first.path, { replace: true });
         }
       })
       .catch(() => {
@@ -49,7 +50,7 @@ function HomeRoute() {
     return () => {
       alive = false;
     };
-  }, [loading, user]);
+  }, [loading, user, navigate]);
   if (loading || redirecting) return <Splash />;
   return (
     <Layout data-guest={!user || undefined}>

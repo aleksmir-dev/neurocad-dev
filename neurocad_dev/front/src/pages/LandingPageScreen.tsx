@@ -1,0 +1,114 @@
+// neurocad_dev/front/src/pages/LandingPageScreen.tsx
+//
+// Экран посадочной страницы (/htmlpage/p/<slug>) внутри SPA-оболочки:
+// Layout (левое меню посадочных + чат справа) + iframe с HTML-страницей
+// (/htmlpage/render/<nav_id>). Адрес страницы — под префиксом модуля
+// htmlpage; сама карточка — «HTML-страница» со slug.
+
+import { useCallback, useEffect, useState } from "react";
+
+import { api, type NavNode } from "@/lib/api";
+import { Alert, Card, CardBody, Empty, Loading } from "@/components/ui";
+import { errorText, isForbidden } from "@/lib/hooks";
+import { useStatusLine } from "@/lib/status";
+import { defineModule, type ModuleEntryProps } from "@/lib/modules";
+
+type LandingInfo = { slug: string; nav_id: number; title: string; url: string; render_url: string };
+
+function LandingView({ params }: ModuleEntryProps) {
+  const slug = String(params.slug ?? "").replace(/^\/+|\/+$/g, "");
+  const [info, setInfo] = useState<LandingInfo | null>(null);
+  const [node, setNode] = useState<NavNode | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [denied, setDenied] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [tick, setTick] = useState(0);
+
+  const load = useCallback(async () => {
+    if (!slug) {
+      setError("Страница не найдена");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const data = await api.landingOne(slug);
+      setInfo(data);
+      setError(null);
+      setDenied(false);
+      try {
+        setNode(await api.navNode(data.nav_id));
+      } catch {
+        setNode(null);
+      }
+    } catch (err) {
+      if (isForbidden(err)) setDenied(true);
+      else setError(errorText(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // страница правится ассистентом в чате — обновляем iframe по возврату фокуса
+  const refresh = useCallback(() => setTick((v) => v + 1), []);
+  useEffect(() => {
+    const onFocus = () => refresh();
+    const onChanged = () => refresh();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("neurocad:htmlpage-changed", onChanged);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("neurocad:htmlpage-changed", onChanged);
+    };
+  }, [refresh]);
+
+  useStatusLine(denied ? "Нет доступа" : node ? `Посадочная · ${node.name}` : "Посадочная");
+
+  return (
+    <div className="page htmlpage-screen landing-screen">
+      {denied ? (
+        <Card>
+          <CardBody>
+            <Empty title="Нет доступа к странице" description="Страница закрыта для вас." />
+          </CardBody>
+        </Card>
+      ) : null}
+      {error && !denied ? <Alert kind="error">{error}</Alert> : null}
+      {loading && !info && !error && !denied ? (
+        <Card>
+          <CardBody>
+            <Loading label="Загрузка страницы…" />
+          </CardBody>
+        </Card>
+      ) : null}
+      {!denied && info ? (
+        <Card className="htmlpage-card">
+          <CardBody className="htmlpage-frame-wrap">
+            <iframe
+              key={`${info.nav_id}-${tick}`}
+              className="htmlpage-frame"
+              title={info.title || "Страница"}
+              src={`${info.render_url}?t=${tick}`}
+              sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+            />
+          </CardBody>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
+
+/** Маршрут посадочной: /htmlpage/p/<slug>. */
+export const LandingPageScreenModule = defineModule({
+  name: "htmlpage",
+  title: "Посадочная",
+  pages: {
+    "/htmlpage/p/:slug": (props) => <LandingView {...props} />,
+  },
+});
+
+export { LandingView };

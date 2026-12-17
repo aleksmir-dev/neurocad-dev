@@ -341,6 +341,7 @@ async def landing_items(session: AsyncSession, manager: AuthManager, viewer: Vie
             "title": node.name or slug,
             "path": _page_url(slug),
             "slug": slug,
+            "nav_id": node.id,
             "icon": node.icon or "file",
             "landing": True,
         })
@@ -369,30 +370,6 @@ def build_public_router(manager: AuthManager) -> APIRouter:
     """
     router = APIRouter(tags=["htmlpage-public"])
 
-    async def render_page(slug: str, request: Request, session: AsyncSession) -> HTMLResponse:
-        mgr: AuthManager = request.app.state.auth
-        node = await _find_by_slug(session, slug)
-        if node is None:
-            raise HTTPException(status_code=404, detail="Page not found")
-        who = await _viewer(request, session)
-        access = await mgr.nav_service(session).access(node, who)
-        if not access.can_read:
-            raise HTTPException(status_code=403, detail="Нет доступа к карточке")
-        row = await _get_page(session, node.id, "index")
-        html = (row or {}).get("html")
-        if not html:
-            raise HTTPException(status_code=404, detail="Page not found")
-        html = await _apply_card_template(session, node, html)
-        return HTMLResponse(_wrap_public_page(html))
-
-    @router.get("/htmlpage/p/{slug:path}", response_class=HTMLResponse, include_in_schema=False)
-    async def render_by_slug(
-        slug: str,
-        request: Request,
-        session: AsyncSession = Depends(_session_dep),  # noqa: B008
-    ) -> HTMLResponse:
-        return await render_page(slug, request, session)
-
     @router.get("/page/{slug:path}", include_in_schema=False)
     async def legacy_page_slug(
         slug: str,
@@ -416,6 +393,29 @@ def build_public_router(manager: AuthManager) -> APIRouter:
         mgr: AuthManager = request.app.state.auth
         who = await _viewer(request, session)
         return {"items": await landing_items(session, mgr, who)}
+
+    @router.get("/htmlpage/landing/{slug:path}", include_in_schema=False)
+    async def landing_one(
+        slug: str,
+        request: Request,
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Одна посадочная по slug: карточка htmlpage для рендера в SPA (iframe)."""
+        mgr: AuthManager = request.app.state.auth
+        who = await _viewer(request, session)
+        node = await _find_by_slug(session, slug)
+        if node is None:
+            raise HTTPException(status_code=404, detail="Page not found")
+        access = await mgr.nav_service(session).access(node, who)
+        if not access.can_read:
+            raise HTTPException(status_code=403, detail="Нет доступа к карточке")
+        return {
+            "slug": node.slug,
+            "nav_id": node.id,
+            "title": node.name or node.slug,
+            "url": _page_url(node.slug or ""),
+            "render_url": f"/htmlpage/render/{node.id}",
+        }
 
     return router
 

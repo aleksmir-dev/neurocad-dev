@@ -218,7 +218,6 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         to: g.path,
         label: g.title,
         icon: iconFor(g.icon),
-        external: true,
       }));
     }
     const items: MenuItem[] = [
