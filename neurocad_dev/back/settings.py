@@ -139,6 +139,10 @@ class AuthSettings(BaseSettings):
     #: публичный адрес сайта для ссылок в письмах и OAuth-редиректов
     #: (настройка app.base_url; BASE_URL занят адресом LLM API)
     app_base_url: str = Field(default="", validation_alias="APP_BASE_URL")
+    #: показывать ли гостю навигатор (каталог). По умолчанию да; проект может
+    #: выключить (APP_GUEST_NAV=false) — тогда гостя встречают посадочные
+    #: страницы (htmlpage) и навигатор гостю недоступен.
+    guest_nav: bool = Field(default=True, validation_alias="APP_GUEST_NAV")
 
     # --- llm (chat and anything else proxied to the model) -------------
     deepseek_api_key: str = Field(default="", validation_alias="DEEPSEEK_API_KEY")

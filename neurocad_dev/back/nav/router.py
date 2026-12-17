@@ -30,7 +30,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -84,6 +84,13 @@ def build_router(manager: AuthManager) -> APIRouter:
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
     ) -> dict[str, Any]:
         """Каталог; если запрос пришёл на домен ветки — корнем становится она."""
+        # Гостю навигатор можно выключить (app.guest_nav=false): тогда гостя
+        # встречают посадочные страницы, а каталог — только после входа.
+        if not who.is_authenticated:
+            from neurocad_dev.back.social.settings_store import SettingsStore
+
+            if not bool(await SettingsStore(session, manager.settings).get("app.guest_nav")):
+                raise HTTPException(status_code=403, detail="Навигатор доступен после входа")
         branch = await domain_svc.resolve_branch(session, domain_svc.host_of(request))
         if branch is not None:
             # Домен экземпляра webapp — «сайт»: его навигатор = дети этой карточки

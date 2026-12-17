@@ -84,6 +84,19 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         user = await me(request, session)
         nav = manager.nav_service(session)
+        # гостю навигатор можно выключить (app.guest_nav=false): тогда вместо
+        # него — посадочные страницы (HTML-страницы со slug), доступные гостю
+        store = SettingsStore(session, settings)
+        guest_nav = bool(await store.get("app.guest_nav"))
+        if user is None and not guest_nav:
+            guest_items: list[dict[str, Any]] = []
+            try:
+                from neurocad_dev.htmlpage.router import landing_items as _landing
+
+                guest_items = await _landing(session, manager, Viewer(None))
+            except Exception:  # noqa: BLE001 — htmlpage необязателен
+                guest_items = []
+            return {"items": [], "guest": guest_items, "admin": [], "user": None}
         items: list[dict[str, Any]] = [dict(NAVIGATOR_ITEM)]
         seen: set[str] = set()
         for module in await nav.available_modules(Viewer(user)):

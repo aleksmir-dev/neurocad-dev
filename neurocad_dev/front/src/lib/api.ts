@@ -186,6 +186,8 @@ export interface ModuleInfo {
 export interface MenuResponse {
   items: { key: string; title: string; path: string; icon?: string; inMenu?: boolean; hasSettings?: boolean }[];
   admin: { key: string; title: string; path: string; icon?: string }[];
+  /** посадочные страницы для гостя (когда навигатор гостю выключен) */
+  guest?: { key: string; title: string; path: string; icon?: string }[];
 }
 
 /** HTML-страница модуля «HTML-страница» (данные в nc_e<nav_id>_pages). */

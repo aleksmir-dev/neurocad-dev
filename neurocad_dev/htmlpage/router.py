@@ -302,29 +302,78 @@ def _wrap_public_page(html: str) -> str:
     return out
 
 
-def build_public_router(manager: AuthManager) -> APIRouter:
-    """Публичные адреса статей (без префикса модуля): /page/<YYYYMMDD>/<HHMMSS>.
+def _page_url(slug: str) -> str:
+    """Публичный адрес страницы — под префиксом модуля (не в корне URL)."""
+    return f"/htmlpage/p/{slug.strip('/')}"
 
-    Карточка HTML-страницы со ``slug`` открывается по своему старому адресу
-    (как на neurocad.ru) — сервер отдаёт HTML страницы напрямую.
+
+async def landing_items(session: AsyncSession, manager: AuthManager, viewer: Viewer) -> list[dict[str, Any]]:
+    """HTML-страницы со ``slug``, доступные зрителю (для меню посадочных).
+
+    Возвращает ``[{key, title, path, url, slug, icon}]`` — ``path`` это
+    публичный адрес страницы (``/htmlpage/p/<slug>``).
+    """
+    svc = manager.nav_service(session)
+    rows = (
+        await session.execute(
+            select(NavNode)
+            .where(
+                NavNode.module == MODULE_NAME,
+                NavNode.slug.is_not(None),
+                NavNode.is_delete.is_(False),
+            )
+            .order_by(NavNode.sort_order, NavNode.id)
+        )
+    ).scalars().all()
+    items: list[dict[str, Any]] = []
+    for node in rows:
+        slug = str(node.slug or "").strip()
+        if not slug:
+            continue
+        try:
+            access = await svc.access(node, viewer)
+        except Exception:  # noqa: BLE001
+            continue
+        if not access.can_read:
+            continue
+        items.append({
+            "key": f"landing:{slug}",
+            "title": node.name or slug,
+            "path": _page_url(slug),
+            "slug": slug,
+            "icon": node.icon or "file",
+            "landing": True,
+        })
+    return items
+
+
+async def _find_by_slug(session: AsyncSession, slug: str) -> NavNode | None:
+    clean = slug.strip("/")
+    node = (
+        await session.execute(
+            select(NavNode).where(NavNode.slug == clean, NavNode.is_delete.is_(False))
+        )
+    ).scalar_one_or_none()
+    if node is None or node.module != MODULE_NAME:
+        return None
+    return node
+
+
+def build_public_router(manager: AuthManager) -> APIRouter:
+    """Публичные адреса HTML-страниц.
+
+    Основной адрес — под префиксом модуля: ``/htmlpage/p/<slug>``.
+    Старый ``/page/<slug>`` (как на neurocad.ru) отвечает 301-редиректом на новый.
+    ``GET /htmlpage/landing`` — публичный список посадочных страниц, доступных
+    гостю (для меню в левой панели).
     """
     router = APIRouter(tags=["htmlpage-public"])
 
-    @router.get("/page/{slug:path}", response_class=HTMLResponse, include_in_schema=False)
-    async def render_by_slug(
-        slug: str,
-        request: Request,
-        session: AsyncSession = Depends(_session_dep),  # noqa: B008
-    ) -> HTMLResponse:
-        clean = slug.strip("/")
-        node = (
-            await session.execute(
-                select(NavNode).where(NavNode.slug == clean, NavNode.is_delete.is_(False))
-            )
-        ).scalar_one_or_none()
-        if node is None or node.module != MODULE_NAME:
-            raise HTTPException(status_code=404, detail="Page not found")
+    async def render_page(slug: str, request: Request, session: AsyncSession) -> HTMLResponse:
         mgr: AuthManager = request.app.state.auth
+        node = await _find_by_slug(session, slug)
+        if node is None:
+            raise HTTPException(status_code=404, detail="Page not found")
         who = await _viewer(request, session)
         access = await mgr.nav_service(session).access(node, who)
         if not access.can_read:
@@ -334,8 +383,39 @@ def build_public_router(manager: AuthManager) -> APIRouter:
         if not html:
             raise HTTPException(status_code=404, detail="Page not found")
         html = await _apply_card_template(session, node, html)
-        html = _wrap_public_page(html)
-        return HTMLResponse(html)
+        return HTMLResponse(_wrap_public_page(html))
+
+    @router.get("/htmlpage/p/{slug:path}", response_class=HTMLResponse, include_in_schema=False)
+    async def render_by_slug(
+        slug: str,
+        request: Request,
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> HTMLResponse:
+        return await render_page(slug, request, session)
+
+    @router.get("/page/{slug:path}", include_in_schema=False)
+    async def legacy_page_slug(
+        slug: str,
+        request: Request,
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ):
+        """Старый корневой адрес /page/<slug> → 301 на /htmlpage/p/<slug>."""
+        from fastapi.responses import RedirectResponse
+
+        node = await _find_by_slug(session, slug)
+        if node is None:
+            raise HTTPException(status_code=404, detail="Page not found")
+        return RedirectResponse(url=_page_url(slug), status_code=301)
+
+    @router.get("/htmlpage/landing", include_in_schema=False)
+    async def landing_list(
+        request: Request,
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Посадочные страницы, доступные текущему зрителю (гостю — для меню)."""
+        mgr: AuthManager = request.app.state.auth
+        who = await _viewer(request, session)
+        return {"items": await landing_items(session, mgr, who)}
 
     return router
 

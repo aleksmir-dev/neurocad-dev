@@ -108,6 +108,11 @@ BASE_DEFS: tuple[SettingDef, ...] = (
     SettingDef("smtp.from_name", "smtp", "Имя отправителя", STR, "neurocad-dev", env="SMTP_FROM_NAME"),
     SettingDef("smtp.tls", "smtp", "STARTTLS", BOOL, True, env="SMTP_TLS"),
     SettingDef("app.base_url", "smtp", "Адрес сайта для ссылок в письмах", STR, "", env="app_base_url"),
+    SettingDef(
+        "app.guest_nav", "app", "Гостю доступен навигатор (каталог)", BOOL, True,
+        env="guest_nav",
+        hint="выключено — гостя встречают посадочные страницы (HTML-страницы), навигатор гостю недоступен",
+    ),
     # --- llm (used by the optional starter: chat) ---------------------
     SettingDef(
         "llm.api_key",
@@ -194,6 +199,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = BASE_DEFS + _provider_defs()
 _BY_KEY: dict[str, SettingDef] = {d.key: d for d in SETTING_DEFS}
 
 GROUP_TITLES = {
+    "app": "Сайт",
     "auth": "Регистрация и защита",
     "sessions": "Сессии и лимиты",
     "smtp": "Почта",

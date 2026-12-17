@@ -56,7 +56,16 @@ function BrandMark() {
   );
 }
 
-type MenuItem = { to: string; label: string; icon: React.ReactNode; end?: boolean; absolute?: boolean; depth?: number };
+type MenuItem = {
+  to: string;
+  label: string;
+  icon: React.ReactNode;
+  end?: boolean;
+  absolute?: boolean;
+  depth?: number;
+  /** ссылка на серверную страницу (полная навигация, не SPA-маршрут) */
+  external?: boolean;
+};
 
 /** Заголовок раздела в шапке — по адресу (VS Code: заголовок активной вкладки). */
 function sectionTitle(pathname: string): string {
@@ -144,15 +153,21 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   const [allModules, setAllModules] = useState<
     { key: string; title: string; path: string; icon?: string; inMenu?: boolean; hasSettings?: boolean }[]
   >([]);
+  // Меню гостя: посадочные страницы (HTML-страницы со slug), когда навигатор
+  // гостю выключен (app.guest_nav=false). Без «Навигатора».
+  const [guestMenu, setGuestMenu] = useState<{ key: string; title: string; path: string; icon?: string }[]>([]);
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!isAdmin && !isGuestUser) return;
     let alive = true;
     api
       .menu()
       .then((res) => {
         if (!alive) return;
-        const items = (res.items ?? []).filter((i) => i.key !== "navigator");
-        setAllModules(items.map((i) => ({ key: i.key, title: i.title, path: i.path, icon: i.icon, inMenu: i.inMenu, hasSettings: i.hasSettings })));
+        if (isAdmin) {
+          const items = (res.items ?? []).filter((i) => i.key !== "navigator");
+          setAllModules(items.map((i) => ({ key: i.key, title: i.title, path: i.path, icon: i.icon, inMenu: i.inMenu, hasSettings: i.hasSettings })));
+        }
+        setGuestMenu((res.guest ?? []).map((i) => ({ key: i.key, title: i.title, path: i.path, icon: i.icon })));
       })
       .catch(() => {
         /* меню модулей необязательно */
@@ -160,7 +175,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     return () => {
       alive = false;
     };
-  }, [isAdmin]);
+  }, [isAdmin, isGuestUser]);
   const moduleMenu = useMemo(() => allModules.filter((i) => i.inMenu), [allModules]);
 
   // Экран каталога страниц перехватывает левое меню: «Навигатор» +
@@ -195,6 +210,16 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       const nav = mapped.filter((m) => m.key === "navigator");
       const rest = mapped.filter((m) => m.key !== "navigator");
       return [...nav, ...rest];
+    }
+    // Гость: если навигатор ему выключен (есть посадочные) — в меню только они,
+    // «Навигатора» нет.
+    if (isGuestUser && guestMenu.length > 0) {
+      return guestMenu.map((g) => ({
+        to: g.path,
+        label: g.title,
+        icon: iconFor(g.icon),
+        external: true,
+      }));
     }
     const items: MenuItem[] = [
       { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
@@ -236,7 +261,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       return [{ ...nav }, rootItem, ...treeItems];
     }
     return items;
-  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog, moduleMenu]);
+  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog, moduleMenu, guestMenu]);
 
   const title = sectionTitle(location.pathname);
 
@@ -339,7 +364,18 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         >
           <aside className={`sidebar ${drawer ? "sidebar-open" : ""}`} aria-label="Меню">
             <nav className="sidebar-nav">
-              {menu.map((item) => (
+              {menu.map((item) =>
+                item.external ? (
+                  <a
+                    key={item.to + item.label}
+                    href={item.to}
+                    className="sidebar-link"
+                    onClick={() => setDrawer(false)}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </a>
+                ) : (
                 <NavLink
                   key={item.to + item.label}
                   to={item.to}
@@ -351,7 +387,8 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                   {item.icon}
                   <span>{item.label}</span>
                 </NavLink>
-              ))}
+                ),
+              )}
             </nav>
             {moduleSettings ? (
               <div className="sidebar-foot">

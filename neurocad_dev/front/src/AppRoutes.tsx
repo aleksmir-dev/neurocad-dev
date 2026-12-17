@@ -1,7 +1,10 @@
 // neurocad_dev/front/src/AppRoutes.tsx
 
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
+
+import { api } from "./lib/api";
 
 import { useAuth } from "./lib/auth";
 import { Card, Loading } from "./components/ui";
@@ -20,12 +23,34 @@ import { LegalPage } from "./pages/LegalPage";
 import { Layout } from "./components/Layout";
 import { matchModulePage } from "./lib/modules";
 
-/** "/" is public: a guest without a session still sees the shared catalogue. */
+/** "/" is public: a guest without a session still sees the shared catalogue,
+ *  unless the project turned the guest navigator off — then the guest is sent
+ *  to the first landing page (HTML-страница со slug, серверный рендер). */
 function HomeRoute() {
-  // Главная — каталог (навигатор) для гостя и для вошедшего: одна оболочка
-  // (шапка + сайдбар + подвал), у гостя в сайдбаре есть «Войти».
+  // Главная — каталог (навигатор) для вошедшего; у гостя в сайдбаре — «Войти».
   const { user, loading } = useAuth();
-  if (loading) return <Splash />;
+  const [redirecting, setRedirecting] = useState(false);
+  useEffect(() => {
+    if (loading || user) return;
+    let alive = true;
+    api
+      .menu()
+      .then((res) => {
+        if (!alive) return;
+        const first = (res.guest ?? [])[0];
+        if (first?.path) {
+          setRedirecting(true);
+          window.location.replace(first.path);
+        }
+      })
+      .catch(() => {
+        /* нет меню гостя — покажем навигатор как раньше */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [loading, user]);
+  if (loading || redirecting) return <Splash />;
   return (
     <Layout data-guest={!user || undefined}>
       <NavCatalogPage />
