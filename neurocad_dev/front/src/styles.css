@@ -1917,9 +1917,10 @@ input.switch:focus-visible {
 /* ---- модуль «HTML-страница» --------------------------------------------- */
 /* Экран-страница (htmlpage / каталог) занимает всю высоту main: статусбар и
    подвал прижаты к низу окна, статья растягивается на всю высоту. */
-/* Экран-страница на всю высоту: убираем нижний отступ main — пустая
-   полоса между подсказкой и статусбаром исчезает. */
-.main:has(> .page.htmlpage-screen) { padding-bottom: 24px; }
+/* Экран-страница на всю высоту: снизу — полоса статусбара (24px) + такой же
+   отступ до карточки, как слева/справа (12px) — карточка не прилипает к
+   статусбару. */
+.main:has(> .page.htmlpage-screen) { padding-bottom: 36px; }
 .main > .page.htmlpage-screen { height: 100%; }
 .htmlpage-screen { display: flex; flex-direction: column; min-height: 0; }
 .catalog-default { flex-wrap: nowrap; white-space: nowrap; }
