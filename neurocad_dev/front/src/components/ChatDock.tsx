@@ -123,9 +123,10 @@ export function ChatDock() {
         {multiChat ? (
           <ChatPicker agentTitle={agentTitle} />
         ) : (
-          <span className="chat-dock-title">
-            Чат{agentTitle ? <span className="chat-dock-agent">· {agentTitle}</span> : null}
-          </span>
+          <div className="chat-dock-heading">
+            <span className="chat-dock-title">Ассистент</span>
+            {agentTitle ? <span className="chat-dock-agent">{agentTitle}</span> : null}
+          </div>
         )}
         <button type="button" className="chat-dock-close" onClick={() => setChatDockOpen(false)} title="Свернуть">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
