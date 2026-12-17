@@ -60,6 +60,11 @@ Releases = "https://github.com/aleksmir-dev/neurocad-dev/releases"
 packages = ["neurocad_dev"]
 
 [tool.hatch.build]
+# собранная оболочка (vite build → neurocad_dev/front/dist) лежит в .gitignore,
+# но должна попасть в wheel: artifacts обходит VCS-ignore
+artifacts = [
+    "neurocad_dev/front/dist",
+]
 exclude = [
     "**/__pycache__",
     "**/*.py[cod]",
