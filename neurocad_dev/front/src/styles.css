@@ -220,9 +220,8 @@ textarea {
   overflow-y: auto;
   overflow-x: hidden;        /* никакой горизонтальной полосы у колонки контента */
   padding: 10px 12px 12px;
-  /* градиент контента: светлое сверху → темнее к низу */
-  background: linear-gradient(180deg, #fbfcfe 0%, #f1f4f9 55%, #dfe6ef 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  /* фон контента — как раньше; лёгкий градиент живёт под текстом статьи (в самой статье) */
+  background: var(--bg);
 }
 .main > .page,
 .main > .stack {
@@ -1602,7 +1601,7 @@ input.switch:focus-visible {
   padding: 12px 10px;
   border-right: 1px solid var(--line);
   /* лёгкий градиент: серое вверху → белое к низу; тень отделяет панель от контента */
-  background: linear-gradient(180deg, #e6ebf2 0%, #eef2f7 38%, #f9fbfd 72%, #ffffff 100%);
+  background: linear-gradient(180deg, #f1f4f8 0%, #f5f7fa 40%, #fbfcfd 75%, #ffffff 100%);
   box-shadow: 4px 0 18px rgba(23, 37, 58, 0.07);
   z-index: 2;
   min-height: 0;
