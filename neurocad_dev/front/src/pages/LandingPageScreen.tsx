@@ -36,6 +36,7 @@ function LandingView({ params }: ModuleEntryProps) {
       return;
     }
     setLoading(true);
+    setInfo(null);
     try {
       const data = await api.landingOne(slug);
       setInfo(data);
@@ -52,6 +53,11 @@ function LandingView({ params }: ModuleEntryProps) {
     } finally {
       setLoading(false);
     }
+  }, [slug]);
+
+  // при смене slug (переход на случайную посадочную) сбрасываем заглушку
+  useEffect(() => {
+    setRedirecting(false);
   }, [slug]);
 
   useEffect(() => {
@@ -139,7 +145,7 @@ function LandingView({ params }: ModuleEntryProps) {
         </Card>
       ) : null}
       {error && !denied ? <Alert kind="error">{error}</Alert> : null}
-      {redirecting && !error && !denied ? (
+      {redirecting && !info && !error && !denied ? (
         <Card>
           <CardBody>
             <Loading label="Открываем случайную страницу…" />
