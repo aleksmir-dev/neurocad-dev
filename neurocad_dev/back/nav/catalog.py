@@ -21,6 +21,7 @@ from importlib import import_module
 from pathlib import Path
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.nav.models import NavModule, utcnow
@@ -116,7 +117,24 @@ class ModuleCatalog:
                 row.last_synced_at = now
                 logger.info("module %s is no longer present in %s (kept in the catalogue)", name, root)
 
-        await self.session.commit()
+        try:
+            await self.session.commit()
+        except IntegrityError:
+            # Гонка двух воркеров при первом старте нового модуля: оба увидели
+            # его в папке и вставили строку — второй падает на UNIQUE(name).
+            # Откатываемся и добираем уже созданную строку первым воркером.
+            await self.session.rollback()
+            rows2 = {r.name: r for r in (await self.session.execute(select(NavModule))).scalars().all()}
+            for name in present:
+                row = rows2.get(name)
+                if row is None:
+                    continue
+                title, version = _meta(package, name)
+                row.title = title
+                row.version = version
+                row.is_present = True
+                row.last_synced_at = now
+            await self.session.commit()
         return present
 
     async def sync_all(self, groups: dict[Path, str]) -> None:
