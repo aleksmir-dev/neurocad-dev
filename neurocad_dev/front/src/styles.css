@@ -1886,13 +1886,13 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 @media (max-width: 960px) {
   /* мобильная версия: логотип с «Ассистент» слева, заголовок раздела по
      центру шапки, кнопка меню (аккордеон) справа; на широком экране — как раньше */
-  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 8px; }
-  .brand { grid-column: 1; justify-self: start; min-width: 0; }
+  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 8px; }
+  .brand { grid-column: 1; grid-row: 1; justify-self: start; min-width: 0; }
   .topbar-title {
-    grid-column: 2; position: static; transform: none;
+    grid-column: 2; grid-row: 1; position: static; transform: none;
     max-width: 46vw; min-width: 0; justify-content: center; text-align: center;
   }
-  .menu-toggle { grid-column: 3; justify-self: end; }
+  .menu-toggle { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; }
   .shell-body { grid-template-columns: minmax(0, 1fr); }
   .sidebar { display: none; }
   .sidebar.sidebar-open {
