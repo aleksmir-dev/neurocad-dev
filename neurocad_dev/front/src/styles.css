@@ -140,7 +140,7 @@ textarea {
   justify-content: center;
   max-width: 45%;
   min-width: 0;
-  font-size: 15.5px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -1914,7 +1914,13 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 }
 @media (max-width: 760px) {
   .topbar { height: var(--header-h); flex-wrap: nowrap; padding: 0 10px; gap: 6px; }
-  .topbar-title { font-size: 14px; padding-left: 8px; flex: 1 1 auto; min-width: 0; }
+  /* заголовок раздела на узком экране — крупнее и в потоке (между брендом и
+     правым краем), чтобы не налезал на название логотипа */
+  .topbar-title {
+    position: static; transform: none; flex: 1 1 auto; min-width: 0;
+    max-width: none; justify-content: flex-start;
+    font-size: 17px; padding-left: 8px;
+  }
   .topbar-chat { font-size: 13px; padding: 4px 6px; }
   .topbar-account .hide-sm { display: none; }
   .app-statusbar { min-height: 22px; padding: 2px 10px; font-size: 11.5px; }
