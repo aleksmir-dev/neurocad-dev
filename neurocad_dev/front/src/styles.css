@@ -1931,7 +1931,7 @@ input.switch:focus-visible {
 /* Экран-страница на всю высоту: снизу — полоса статусбара (24px) + такой же
    отступ до карточки, как слева/справа (12px) — карточка не прилипает к
    статусбару. */
-.main:has(> .page.htmlpage-screen) { padding-bottom: 36px; }
+.main:has(> .page.htmlpage-screen) { padding-bottom: 36px; background: #ffffff; }
 .main > .page.htmlpage-screen { height: 100%; }
 .htmlpage-screen { display: flex; flex-direction: column; min-height: 0; }
 .catalog-default { flex-wrap: nowrap; white-space: nowrap; }
