@@ -94,7 +94,7 @@ function HtmlTemplateView({ navId }: ModuleEntryProps) {
               className="htmlpage-frame"
               title={node?.name ?? "Шаблон HTML"}
               src={`/htmltemplate/render/${navId}?t=${tick}`}
-              sandbox="allow-scripts allow-forms allow-modals allow-same-origin"
+              sandbox="allow-scripts allow-forms allow-modals allow-same-origin allow-top-navigation-by-user-activation"
             />
           </CardBody>
         </Card>

@@ -302,6 +302,27 @@ def _wrap_public_page(html: str) -> str:
     return out
 
 
+def _force_top_target(html: str) -> str:
+    """Ссылки из iframe-страницы открывать в основном окне SPA, а не в iframe.
+
+    В iframe (/htmlpage/render/<id>) <a href="/..."> по умолчанию
+    грузит SPA внутри iframe; <base target="_top"> (вместе с
+    allow-top-navigation-by-user-activation в sandbox) ведёт переход в
+    основное окно — например, кнопка «Попробовать бесплатно» открывает
+    полноэкранный чат /assistent.
+    """
+    if not html or "<base" in html.lower():
+        return html
+    tag = '<base target="_top">'
+    lower = html.lower()
+    i = lower.find("<head")
+    if i >= 0:
+        j = html.find(">", i)
+        if j > 0:
+            return html[: j + 1] + tag + html[j + 1:]
+    return tag + html
+
+
 def _page_url(slug: str) -> str:
     """Публичный адрес страницы — под префиксом модуля (не в корне URL)."""
     return f"/htmlpage/p/{slug.strip('/')}"
@@ -518,6 +539,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         if (row or {}).get("html"):
             html = await _apply_card_template(session, node, html)
             html = _wrap_public_page(html)
+            html = _force_top_target(html)
         # не кешировать iframe-страницу: правки (контент/фон/стили) видны сразу
         return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
