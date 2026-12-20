@@ -508,7 +508,8 @@ def build_router(manager: AuthManager) -> APIRouter:
         if (row or {}).get("html"):
             html = await _apply_card_template(session, node, html)
             html = _wrap_public_page(html)
-        return HTMLResponse(html)
+        # не кешировать iframe-страницу: правки (контент/фон/стили) видны сразу
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
     # ---- инструменты LLM ------------------------------------------------
     # Клиент чата (tool-loop) вызывает POST /htmlpage/tools/call с именем
