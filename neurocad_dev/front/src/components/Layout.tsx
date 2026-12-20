@@ -332,7 +332,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           </button>
           <NavLink to="/" className="brand">
             <BrandMark />
-            <span className="hide-sm">{config?.appTitle ?? "neurocad-dev"}</span>
+            <span className="brand-name">{config?.appTitle ?? "neurocad-dev"}</span>
           </NavLink>
           {title ? (
             <span className="topbar-title" aria-current="page">
