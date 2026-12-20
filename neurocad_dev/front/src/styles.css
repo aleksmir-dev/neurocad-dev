@@ -1674,28 +1674,28 @@ input.switch:focus-visible {
   --dsw-alias-markdown-code-block-banner: transparent;
   --dsw-alias-markdown-placeholder: transparent;
   --dsw-alias-markdown-tag: transparent;
-  /* шрифт сообщений — как в чате Deep Code (VSCode): 13px/20px, а не 16px/28px */
-  --dsw-font-markdown-base: 13px/20px var(--dsw-font-family);
-  --dsw-font-markdown-base-strong: 600 13px/20px var(--dsw-font-family);
-  --dsw-font-markdown-h1: 700 18px/24px var(--dsw-font-family);
-  --dsw-font-markdown-h2: 700 16px/22px var(--dsw-font-family);
-  --dsw-font-markdown-h3: 600 15px/21px var(--dsw-font-family);
-  --dsw-font-markdown-h4: 600 14px/20px var(--dsw-font-family);
-  --dsw-font-markdown-table: 13px/20px var(--dsw-font-family);
-  --dsw-font-markdown-table-head: 500 13px/20px var(--dsw-font-family);
-  --dsw-font-markdown-small: 13px/20px var(--dsw-font-family);
-  --dsw-font-markdown-small-strong: 600 13px/20px var(--dsw-font-family);
-  --dsw-font-markdown-code: 12.5px/19px var(--ds-font-family-code);
-  --dsw-font-markdown-code-block: 12.5px/19px var(--ds-font-family-code);
-  --dsw-font-s-strong-14: 500 13px/20px var(--dsw-font-family);
-  font-size: 13px;
+  /* шрифт сообщений чата в доке — крупнее (15px/22px) для читаемости */
+  --dsw-font-markdown-base: 15px/22px var(--dsw-font-family);
+  --dsw-font-markdown-base-strong: 600 15px/22px var(--dsw-font-family);
+  --dsw-font-markdown-h1: 700 20px/26px var(--dsw-font-family);
+  --dsw-font-markdown-h2: 700 18px/24px var(--dsw-font-family);
+  --dsw-font-markdown-h3: 600 16px/22px var(--dsw-font-family);
+  --dsw-font-markdown-h4: 600 15px/22px var(--dsw-font-family);
+  --dsw-font-markdown-table: 15px/22px var(--dsw-font-family);
+  --dsw-font-markdown-table-head: 500 15px/22px var(--dsw-font-family);
+  --dsw-font-markdown-small: 14px/20px var(--dsw-font-family);
+  --dsw-font-markdown-small-strong: 600 14px/20px var(--dsw-font-family);
+  --dsw-font-markdown-code: 14px/21px var(--ds-font-family-code);
+  --dsw-font-markdown-code-block: 14px/21px var(--ds-font-family-code);
+  --dsw-font-s-strong-14: 500 15px/22px var(--dsw-font-family);
+  font-size: 15px;
 }
 /* Сообщения пользователя и поле ввода: как в чате Deep Code — 13px
    (CSS-модули чата хешируют имена: пузырь — *_bubble_*, исходник — [class*=...]) */
 .chat-dock [class*="_bubble_"] {
-  font-size: 13px;
-  line-height: 20px;
-  padding: 8px 14px;
+  font-size: 15px;
+  line-height: 22px;
+  padding: 9px 14px;
   /* прямоугольник со скруглёнными углами, фон — как у чата (светло-серый),
      а не голубая «пузырь-плашка» */
   background: var(--dsw-alias-bg-base);
@@ -1713,9 +1713,12 @@ input.switch:focus-visible {
 .chat-dock .md-code-block > pre {
   background: transparent;
 }
-.chat-dock textarea { font-size: 13px; line-height: 20px; }
+.chat-dock textarea { font-size: 15px; line-height: 22px; }
 /* поле ввода в доке: во всю ширину панели, отступы слева/справа одинаковые */
 .chat-dock [class*="_welcome_"] { padding: 0 8px 10px; }
+.chat-dock [class*="_greeting_"] { font-size: 16px; line-height: 24px; }
+.chat-dock [class*="_hint_"] { font-size: 14px; }
+.chat-dock [class*="_caveat_"] { font-size: 11.5px; }
 .chat-dock [class*="_inputDock_"] { padding-left: 0; padding-right: 0; }
 .chat-dock [class*="_inputDock_"] > * { width: 100%; max-width: 100%; margin-left: 0; margin-right: 0; }
 .chat-dock [class*="_inputContainer_"] {
