@@ -48,6 +48,8 @@ import {
   IconSliders,
   IconUsers,
   IconSettings,
+  IconChat,
+  IconUser,
 } from "./icons";
 import { AppFooter, StatusBar } from "./Footer";
 import { registry, moduleForPath } from "@/lib/modules";
@@ -415,6 +417,57 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                   <span>{item.label}</span>
                 </NavLink>
                 ),
+              )}
+            </nav>
+            {/* Мобильное меню (аккордеон, drawer на узком экране): в него
+                попадают и элементы горизонтального (верхнего) меню — «Чат»,
+                «Войти» / профиль и «Выйти», — чтобы всё было в одном месте.
+                На широком экране блок скрыт (они и так в топбаре). */}
+            <nav className="sidebar-nav sidebar-nav-mobile" aria-label="Мобильное меню">
+              {!chatSuppressed ? (
+                <button
+                  type="button"
+                  className="sidebar-link"
+                  onClick={() => {
+                    setDrawer(false);
+                    setChatDockOpen(true);
+                  }}
+                >
+                  <IconChat size={16} />
+                  <span>Чат</span>
+                </button>
+              ) : null}
+              {user ? (
+                <>
+                  <NavLink
+                    to="/profile"
+                    className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+                    onClick={() => setDrawer(false)}
+                  >
+                    <IconUser size={16} />
+                    <span>Профиль</span>
+                  </NavLink>
+                  <button
+                    type="button"
+                    className="sidebar-link"
+                    onClick={() => {
+                      setDrawer(false);
+                      void doLogout();
+                    }}
+                  >
+                    <IconLogout size={16} />
+                    <span>Выйти</span>
+                  </button>
+                </>
+              ) : (
+                <NavLink
+                  to="/login"
+                  className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+                  onClick={() => setDrawer(false)}
+                >
+                  <IconUser size={16} />
+                  <span>Войти</span>
+                </NavLink>
               )}
             </nav>
             {moduleSettings ? (

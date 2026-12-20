@@ -194,6 +194,13 @@ export const IconFile = (p: P) => (
   </svg>
 );
 
+/** Чат — пузырь сообщения (мобильное меню). */
+export const IconChat = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H10l-4.5 3.5V16h-1A2.5 2.5 0 0 1 2 13.5z" />
+  </svg>
+);
+
 /** ".." — leave the folder you are in. */
 export const IconUp = (p: P) => (
   <svg {...base(p)}>
