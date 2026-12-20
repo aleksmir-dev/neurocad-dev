@@ -1628,6 +1628,8 @@ input.switch:focus-visible {
   padding: 8px 10px; border-radius: var(--radius-sm);
   color: var(--text-muted); font-size: 15.5px;
 }
+/* иконка пункта меню не сжимается, когда подпись длинная и переносится в 2–3 строки */
+.sidebar-link > svg { flex: none; }
 .sidebar-link:hover { background: var(--bg-hover); color: var(--text); text-decoration: none; }
 .sidebar-link.active { background: var(--accent-soft); color: var(--accent); }
 .sidebar-foot { margin-top: auto; padding: 10px 6px 4px; }
