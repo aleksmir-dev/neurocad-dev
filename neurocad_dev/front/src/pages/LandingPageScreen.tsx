@@ -1,8 +1,8 @@
 // neurocad_dev/front/src/pages/LandingPageScreen.tsx
 //
 // Экран посадочной страницы (/htmlpage/p/<slug>) внутри SPA-оболочки:
-// Layout (левое меню посадочных + чат справа) + iframe с HTML-страницей
-// (/htmlpage/render/<nav_id>). Адрес страницы — под префиксом модуля
+// Layout (левое меню посадочных + чат справа) + HTML-страница прямо в div
+// (HtmlPageBody, без iframe). Адрес страницы — под префиксом модуля
 // htmlpage; сама карточка — «HTML-страница» со slug.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -14,8 +14,9 @@ import { errorText, isForbidden } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
 import { useModuleAgent } from "@/lib/moduleAgent";
+import { HtmlPageBody } from "@/components/HtmlPageBody";
 
-type LandingInfo = { slug: string; navId: number; title: string; url: string; renderUrl: string };
+type LandingInfo = { slug: string; navId: number; title: string; url: string; renderUrl: string; html?: string };
 
 function LandingView({ params }: ModuleEntryProps) {
   const slug = String(params.slug ?? "").replace(/^\/+|\/+$/g, "");
@@ -27,7 +28,8 @@ function LandingView({ params }: ModuleEntryProps) {
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [tick, setTick] = useState(0);
+  // HTML страницы для div-рендера (HtmlPageBody); обновляем только если изменился
+  const [html, setHtml] = useState("");
 
   const load = useCallback(async () => {
     if (!slug) {
@@ -37,9 +39,11 @@ function LandingView({ params }: ModuleEntryProps) {
     }
     setLoading(true);
     setInfo(null);
+    setHtml("");
     try {
       const data = await api.landingOne(slug);
       setInfo(data);
+      setHtml(data.html ?? "");
       setError(null);
       setDenied(false);
       try {
@@ -93,8 +97,21 @@ function LandingView({ params }: ModuleEntryProps) {
     };
   }, [slug, navigate]);
 
-  // страница правится ассистентом в чате — обновляем iframe по возврату фокуса
-  const refresh = useCallback(() => setTick((v) => v + 1), []);
+  // страница правится ассистентом в чате — перечитываем HTML по возврату фокуса.
+  // Без пересоздания узла: если разметка не изменилась — ничего не трогаем
+  // (раньше iframe пересоздавался и статья «мигала» при каждом фокусе).
+  const refresh = useCallback(() => {
+    if (!slug) return;
+    api
+      .landingOne(slug)
+      .then((data) => {
+        setInfo(data);
+        setHtml((prev) => (prev === (data.html ?? "") ? prev : data.html ?? ""));
+      })
+      .catch(() => {
+        /* необязательно: оставляем показанное */
+      });
+  }, [slug]);
   useEffect(() => {
     const onFocus = () => refresh();
     const onChanged = () => refresh();
@@ -164,13 +181,7 @@ function LandingView({ params }: ModuleEntryProps) {
       {!denied && info ? (
         <Card className="htmlpage-card">
           <CardBody className="htmlpage-frame-wrap">
-            <iframe
-              key={`${info.navId}-${tick}`}
-              className="htmlpage-frame"
-              title={info.title || "Страница"}
-              src={`${info.renderUrl}?t=${tick}`}
-              sandbox="allow-scripts allow-forms allow-modals allow-same-origin allow-top-navigation-by-user-activation"
-            />
+            <HtmlPageBody html={html} />
           </CardBody>
         </Card>
       ) : null}

@@ -4,7 +4,7 @@
 //
 // Каталог — дерево-оглавление, ссылающееся на карточки «HTML-страница».
 // Ручного редактора дерева нет: дерево правит агент (LLM в чате) инструментами
-// catalog_* ; экран показывает выбранную страницу (iframe htmlpage) и
+// catalog_* ; экран показывает выбранную страницу (htmlpage, прямо в div) и
 // публикует дерево в сайдбар (Layout перехватывает левое меню: «Навигатор» +
 // пункт-название каталога с деревом страниц).
 
@@ -17,6 +17,7 @@ import { IconRefresh } from "@/components/icons";
 import { errorText, isForbidden } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
+import { HtmlPageBody } from "@/components/HtmlPageBody";
 import {
   flattenCatalog,
   setCatalogSidebar,
@@ -36,7 +37,8 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
-  const [tick, setTick] = useState(0);
+  // HTML выбранной страницы (для div-рендера без iframe)
+  const [pageHtml, setPageHtml] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -85,24 +87,6 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
     };
   }, [navId]);
 
-  // ассистент правит каталог/страницу в чате — перечитываем дерево и iframe
-  const refresh = useCallback(() => {
-    setTick((v) => v + 1);
-    void load();
-  }, [load]);
-  useEffect(() => {
-    const onFocus = () => refresh();
-    const onChanged = () => refresh();
-    window.addEventListener("focus", onFocus);
-    window.addEventListener("neurocad:htmlpage-changed", onChanged);
-    window.addEventListener("neurocad:catalog-changed", onChanged);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("neurocad:htmlpage-changed", onChanged);
-      window.removeEventListener("neurocad:catalog-changed", onChanged);
-    };
-  }, [refresh]);
-
   const setDefaultPageAction = useCallback(
     async (id: number | null) => {
       try {
@@ -130,6 +114,41 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
   // страница по умолчанию: из адреса → случайная (если включено) → заданная в
   // свойствах каталога → первая в дереве
   const activePage = pageNavId ?? (randomStart ? randomPick : null) ?? defaultPage ?? firstPage?.navId ?? null;
+
+  // активная страница → её HTML (div-рендер). Перечитываем только если
+  // разметка изменилась — без пересоздания узла (нет мигания при фокусе).
+  const fetchPageHtml = useCallback(async (id: number) => {
+    try {
+      const data = await api.htmlPageDiv(id);
+      const next = data.html ?? "";
+      setPageHtml((prev) => (prev === next ? prev : next));
+    } catch {
+      /* страница могла быть удалена — оставим как есть */
+    }
+  }, []);
+  useEffect(() => {
+    if (activePage) void fetchPageHtml(activePage);
+    else setPageHtml("");
+  }, [activePage, fetchPageHtml]);
+
+  // ассистент правит каталог/страницу в чате — перечитываем дерево и страницу
+  const refresh = useCallback(() => {
+    void load();
+    if (activePage) void fetchPageHtml(activePage);
+  }, [load, activePage, fetchPageHtml]);
+  useEffect(() => {
+    const onFocus = () => refresh();
+    const onChanged = () => refresh();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("neurocad:htmlpage-changed", onChanged);
+    window.addEventListener("neurocad:catalog-changed", onChanged);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("neurocad:htmlpage-changed", onChanged);
+      window.removeEventListener("neurocad:catalog-changed", onChanged);
+    };
+  }, [refresh]);
+
 
   // ассистент может править и страницу каталога (html_page_*): контекст = открытая страница
   useEffect(() => {
@@ -224,13 +243,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
             }
           />
           <CardBody className="htmlpage-frame-wrap">
-            <iframe
-              key={`${activePage}-${tick}`}
-              className="htmlpage-frame"
-              title={activeBranch?.title || "Страница"}
-              src={`/htmlpage/render/${activePage}?t=${tick}`}
-              sandbox="allow-scripts allow-forms allow-modals allow-same-origin allow-top-navigation-by-user-activation"
-            />
+            <HtmlPageBody html={pageHtml} />
           </CardBody>
         </Card>
       ) : null}

@@ -16,6 +16,8 @@
 
 from __future__ import annotations
 
+import re
+
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -312,6 +314,28 @@ _TOP_NAV_SCRIPT = (
 )
 
 
+def _to_div_html(html: str) -> str:
+    """HTML-страница → фрагмент для показа в ``<div>`` (без iframe).
+
+    Фрагмент (без ``<body>``) отдаётся как есть. Полный документ: стили/линки
+    из ``<head>`` + содержимое ``<body>`` (включая его ``<script>``).
+    """
+    if not html or "<body" not in html.lower():
+        return html
+    html = _wrap_public_page(html)
+    lower = html.lower()
+    b0 = lower.find("<body")
+    if b0 < 0:
+        return html
+    b0 = html.find(">", b0) + 1
+    b1 = lower.rfind("</body>")
+    head = html[:b0]
+    styles = "".join(re.findall(r"<style[^>]*>.*?</style>", head, re.S | re.I))
+    links = "".join(re.findall(r"<link[^>]+>", head, re.I))
+    body = html[b0:b1] if b1 > b0 else html[b0:]
+    return styles + links + body
+
+
 def _inject_top_nav(html: str) -> str:
     """Ссылки /... из iframe-страницы открывать в основном окне SPA.
 
@@ -460,12 +484,17 @@ def build_public_router(manager: AuthManager) -> APIRouter:
         access = await mgr.nav_service(session).access(node, who)
         if not access.can_read:
             raise HTTPException(status_code=403, detail="Нет доступа к карточке")
+        row = await _get_page(session, node.id, "index")
+        raw_html = (row or {}).get("html") or ""
+        if raw_html:
+            raw_html = await _apply_card_template(session, node, raw_html)
         return {
             "slug": node.slug,
             "nav_id": node.id,
             "title": node.name or node.slug,
             "url": _page_url(node.slug or ""),
             "render_url": f"/htmlpage/render/{node.id}",
+            "html": _to_div_html(raw_html),
         }
 
     return router
@@ -550,6 +579,21 @@ def build_router(manager: AuthManager) -> APIRouter:
             html = _inject_top_nav(html)
         # не кешировать iframe-страницу: правки (контент/фон/стили) видны сразу
         return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+
+    @router.get("/div/{nav_id}", include_in_schema=False)
+    async def div_html(
+        nav_id: int,
+        request: Request,
+        page_id: str = Query("index"),
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> dict[str, Any]:
+        """HTML страницы (JSON) для рендера в ``<div>`` без iframe."""
+        node, _ = await _access(request, session, nav_id)
+        row = await _get_page(session, nav_id, page_id)
+        raw = (row or {}).get("html") or ""
+        if raw:
+            raw = await _apply_card_template(session, node, raw)
+        return {"html": _to_div_html(raw), "title": node.name or ""}
 
     # ---- инструменты LLM ------------------------------------------------
     # Клиент чата (tool-loop) вызывает POST /htmlpage/tools/call с именем

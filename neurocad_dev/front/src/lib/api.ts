@@ -506,9 +506,12 @@ export const api = {
       defaultSlug?: string | null;
     }>("/htmlpage/landing"),
   landingOne: (slug: string) =>
-    get<{ slug: string; navId: number; title: string; url: string; renderUrl: string }>(
+    get<{ slug: string; navId: number; title: string; url: string; renderUrl: string; html?: string }>(
       `/htmlpage/landing/${encodeURIComponent(slug)}`,
     ),
+  /** HTML страницы для рендера в <div> (без iframe) */
+  htmlPageDiv: (navId: number, pageId = "index") =>
+    get<{ html: string; title: string }>(`/htmlpage/div/${navId}`, { page_id: pageId }),
 
   // ---- модуль «Шаблон HTML» ------------------------------------------
   htmlTemplateGet: (navId: number, templateId = "index") =>

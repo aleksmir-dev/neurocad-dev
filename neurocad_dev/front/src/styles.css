@@ -1958,6 +1958,14 @@ input.switch:focus-visible {
 .htmlpage-card > .card-body { flex: 1 1 auto; min-height: 0; display: flex; padding: 0; }
 .htmlpage-frame-wrap { padding: 0 !important; overflow: hidden; border-radius: inherit; }
 .htmlpage-frame { width: 100%; height: 100%; min-height: 0; flex: 1 1 auto; border: 0; background: #fff; display: block; }
+/* содержимое HTML-страницы прямо в div (без iframe): скроллится само */
+.htmlpage-body { width: 100%; min-height: 0; flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; background: #fff; display: block; }
+/* HTML-страница вставляет свои <style> в документ — её правила для body/html
+   перекрыли бы каркас; возвращаем базовые стили body (специфичность выше) */
+html body { font-family: var(--font); font-size: 16px; line-height: 1.5; color: var(--text); background: var(--bg); }
+/* min-height:100vh страницы в iframe = высота контейнера; в div это высота
+   окна (больше) — из-за этого была бы лишняя вертикальная прокрутка */
+.htmlpage-body > .lp-page { min-height: 100%; }
 .htmlpage-hint { margin: 6px 2px 4px; font-size: 12.5px; flex: none; }
 
 /* ---- каталог страниц: дерево в сайдбаре -------------------------------- */

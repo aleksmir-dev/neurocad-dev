@@ -4,8 +4,8 @@
 //
 // Редактора у модуля нет: страницу создаёт и правит ассистент из чата
 // (инструменты html_page_get / html_page_set / html_page_append через
-// /htmlpage/tools/call). Экран только ПОКАЗЫВАЕТ страницу в iframe —
-// содержимое приходит с того же origin из /htmlpage/render/{navId}.
+// /htmlpage/tools/call). Экран только ПОКАЗЫВАЕТ страницу прямо в div
+// (HtmlPageBody, без iframe) — HTML приходит из /htmlpage/div/{navId}.
 
 import { useCallback, useEffect, useState } from "react";
 
@@ -15,12 +15,13 @@ import { IconRefresh } from "@/components/icons";
 import { errorText, isForbidden, useAsync } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
+import { HtmlPageBody } from "@/components/HtmlPageBody";
 
 function HtmlPageView({ navId }: ModuleEntryProps) {
   const [node, setNode] = useState<NavNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
-  const [tick, setTick] = useState(0);
+  const [pageHtml, setPageHtml] = useState("");
   const { loading } = useAsync(async () => {
     try {
       const next = await api.navNode(navId);
@@ -43,9 +44,26 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
     };
   }, [navId]);
 
-  // После ответа ассистента страница могла измениться — обновляем iframe
+  // HTML страницы (div-рендер). Перечитываем по фокусу/событию — если
+  // разметка не изменилась, ничего не перерисовываем (нет мигания).
+  const loadHtml = useCallback(async (id: number) => {
+    try {
+      const data = await api.htmlPageDiv(id);
+      const next = data.html ?? "";
+      setPageHtml((prev) => (prev === next ? prev : next));
+    } catch {
+      /* оставляем показанное */
+    }
+  }, []);
+  useEffect(() => {
+    void loadHtml(navId);
+  }, [navId, loadHtml]);
+
+  // После ответа ассистента страница могла измениться — обновляем
   // при возврате фокуса в окно (LLM правит из чата справа).
-  const refresh = useCallback(() => setTick((v) => v + 1), []);
+  const refresh = useCallback(() => {
+    void loadHtml(navId);
+  }, [loadHtml, navId]);
   useEffect(() => {
     const onFocus = () => refresh();
     const onChanged = () => refresh();
@@ -89,13 +107,7 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
       {!denied && (node || !error) ? (
         <Card className="htmlpage-card">
           <CardBody className="htmlpage-frame-wrap">
-            <iframe
-              key={tick}
-              className="htmlpage-frame"
-              title={node?.name ?? "HTML-страница"}
-              src={`/htmlpage/render/${navId}?t=${tick}`}
-              sandbox="allow-scripts allow-forms allow-modals allow-same-origin allow-top-navigation-by-user-activation"
-            />
+            <HtmlPageBody html={pageHtml} />
           </CardBody>
         </Card>
       ) : null}
