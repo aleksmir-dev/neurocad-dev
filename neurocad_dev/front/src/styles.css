@@ -1937,6 +1937,10 @@ input.switch:focus-visible {
    отступ до карточки, как слева/справа (12px) — карточка не прилипает к
    статусбару. */
 .main:has(> .page.htmlpage-screen) { padding-bottom: 36px; background: #ffffff; }
+/* экран посадочной: сайдбар без тени — зазор между меню и карточкой страницы
+   заливается белым (сейчас тень давала сероватую полосу) */
+.app-shell:has(.page.htmlpage-screen) .sidebar { box-shadow: none; }
+.app-shell:has(.page.htmlpage-screen) .shell-content { background: #ffffff; }
 .main > .page.htmlpage-screen { height: 100%; }
 .htmlpage-screen { display: flex; flex-direction: column; min-height: 0; }
 .catalog-default { flex-wrap: nowrap; white-space: nowrap; }
