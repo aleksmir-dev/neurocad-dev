@@ -1903,6 +1903,9 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
   .chat-dock-resizer, .sidebar-resizer { display: none; }
   /* drawer ширина — фиксированная */
   .sidebar { width: auto; }
+  /* на узком экране «Чат» и «Войти»/профиль перенесены в мобильное меню
+     (аккордеон) — в топбаре не дублируем */
+  .topbar-user { display: none; }
 }
 @media (max-width: 760px) {
   .topbar { height: var(--header-h); flex-wrap: nowrap; padding: 0 10px; gap: 6px; }
