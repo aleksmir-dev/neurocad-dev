@@ -74,8 +74,10 @@ function LandingView({ params }: ModuleEntryProps) {
       .then((res) => {
         if (!alive || !res.randomStart) return;
         const items = res.items ?? [];
-        const def = res.defaultSlug ?? items[0]?.slug ?? null;
-        if (slug !== def || items.length < 2) return;
+        // defaultSlug — только «главная» посадочная (slug landing); если её нет,
+        // случайный старт не срабатывает (иначе случайно уводило бы с page-1)
+        const def = res.defaultSlug ?? null;
+        if (!def || slug !== def || items.length < 2) return;
         const others = items.filter((it) => it.slug !== slug);
         const pick = others[Math.floor(Math.random() * others.length)] ?? items[0];
         if (pick?.slug) {

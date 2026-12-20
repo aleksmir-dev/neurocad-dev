@@ -302,25 +302,35 @@ def _wrap_public_page(html: str) -> str:
     return out
 
 
-def _force_top_target(html: str) -> str:
-    """Ссылки из iframe-страницы открывать в основном окне SPA, а не в iframe.
+_TOP_NAV_SCRIPT = (
+    "<script>(function(){document.addEventListener('click',function(e){"
+    "var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;"
+    "if(a.target==='_blank'||a.hasAttribute('download'))return;"
+    r"var h=a.getAttribute('href')||'', abs=/^https?:\/\//i.test(h);"
+    "if(!((h.charAt(0)==='/'&&h.charAt(1)!=='/')||abs))return;"
+    "e.preventDefault();(window.top||window).location.href=a.href;});})();</script>"
+)
+
+
+def _inject_top_nav(html: str) -> str:
+    """Ссылки /... из iframe-страницы открывать в основном окне SPA.
 
     В iframe (/htmlpage/render/<id>) <a href="/..."> по умолчанию
-    грузит SPA внутри iframe; <base target="_top"> (вместе с
-    allow-top-navigation-by-user-activation в sandbox) ведёт переход в
-    основное окно — например, кнопка «Попробовать бесплатно» открывает
-    полноэкранный чат /assistent.
+    грузит SPA внутри iframe; скрипт-перехватчик ведёт переход в основное
+    окно (вместе с allow-top-navigation-by-user-activation в sandbox),
+    напр. «Попробовать бесплатно» открывает полноэкранный чат /assistent.
+    Якоря #... остаются внутри iframe. Только при показе в iframe
+    (в обычном окне скрипт ничего не меняет: там ссылки и так работают).
     """
-    if not html or "<base" in html.lower():
+    if not html:
         return html
-    tag = '<base target="_top">'
     lower = html.lower()
     i = lower.find("<head")
     if i >= 0:
         j = html.find(">", i)
         if j > 0:
-            return html[: j + 1] + tag + html[j + 1:]
-    return tag + html
+            return html[: j + 1] + _TOP_NAV_SCRIPT + html[j + 1 :]
+    return _TOP_NAV_SCRIPT + html
 
 
 def _page_url(slug: str) -> str:
@@ -422,15 +432,13 @@ def build_public_router(manager: AuthManager) -> APIRouter:
         except Exception:  # noqa: BLE001
             random_start = False
         # «главная» посадочная (для случайного старта): карточка со slug
-        # ``landing``, а не просто первая в списке (первой может быть любая
-        # пустая/новая страница). Если такой нет — первая в списке.
+        # ``landing``. Если такой нет (удалена) — случайный старт не
+        # срабатывает (default_slug = None), а не цепляет первую в списке.
         default_slug = None
         for it in items:
             if it.get("slug") == "landing":
                 default_slug = "landing"
                 break
-        if default_slug is None and items:
-            default_slug = items[0]["slug"]
         return {
             "items": items,
             "random_start": random_start,
@@ -539,7 +547,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         if (row or {}).get("html"):
             html = await _apply_card_template(session, node, html)
             html = _wrap_public_page(html)
-            html = _force_top_target(html)
+            html = _inject_top_nav(html)
         # не кешировать iframe-страницу: правки (контент/фон/стили) видны сразу
         return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
