@@ -188,6 +188,8 @@ export interface MenuResponse {
   admin: { key: string; title: string; path: string; icon?: string }[];
   /** посадочные страницы для гостя (когда навигатор гостю выключен) */
   guest?: { key: string; title: string; path: string; icon?: string }[];
+  /** главная посадочная для гостя (куда вести с «/»), напр. /htmlpage/p/landing */
+  guestHome?: string;
   /** куда уводить вошедшего с главной («/»), например /assistent */
   home?: string;
 }

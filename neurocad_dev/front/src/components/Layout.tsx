@@ -40,6 +40,7 @@ import {
 import { Avatar, Badge } from "./ui";
 import {
   IconGrid,
+  IconFile,
   IconKey,
   IconModules,
   IconLogout,
@@ -206,6 +207,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         case "sliders": return <IconSliders size={16} />;
         case "user": return <IconUsers size={16} />;
         case "shield": return <IconShield size={16} />;
+        case "file": case "page": case "doc": return <IconFile size={16} />;
         default: return <IconGrid size={16} />;
       }
     };

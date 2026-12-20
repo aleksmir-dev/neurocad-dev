@@ -186,6 +186,14 @@ export const IconCard = (p: P) => (
   </svg>
 );
 
+/** A document (HTML-page / landing card). */
+export const IconFile = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M6.5 3.5h7l5 5v12a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 20.5v-15A1.5 1.5 0 0 1 6.5 3.5z" />
+    <path d="M13.5 3.5v5h5" />
+  </svg>
+);
+
 /** ".." — leave the folder you are in. */
 export const IconUp = (p: P) => (
   <svg {...base(p)}>

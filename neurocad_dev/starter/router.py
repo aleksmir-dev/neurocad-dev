@@ -97,7 +97,21 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
                 guest_items = await _landing(session, manager, Viewer(None))
             except Exception:  # noqa: BLE001 — htmlpage необязателен
                 guest_items = []
-            return {"items": [], "guest": guest_items, "admin": [], "user": None, "home": home_path}
+            # главная посадочная (с чего начинать гостю на «/»): карточка со
+            # slug «landing», а не просто первая в списке меню (первой может
+            # быть любая новая/пустая страница)
+            guest_home = next(
+                (g["path"] for g in guest_items if g.get("slug") == "landing"),
+                guest_items[0]["path"] if guest_items else "",
+            )
+            return {
+                "items": [],
+                "guest": guest_items,
+                "guest_home": guest_home,
+                "admin": [],
+                "user": None,
+                "home": home_path,
+            }
         items: list[dict[str, Any]] = [dict(NAVIGATOR_ITEM)]
         seen: set[str] = set()
         for module in await nav.available_modules(Viewer(user)):

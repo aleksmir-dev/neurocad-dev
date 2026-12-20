@@ -400,10 +400,20 @@ def build_public_router(manager: AuthManager) -> APIRouter:
             random_start = await _rs(session, mgr)
         except Exception:  # noqa: BLE001
             random_start = False
+        # «главная» посадочная (для случайного старта): карточка со slug
+        # ``landing``, а не просто первая в списке (первой может быть любая
+        # пустая/новая страница). Если такой нет — первая в списке.
+        default_slug = None
+        for it in items:
+            if it.get("slug") == "landing":
+                default_slug = "landing"
+                break
+        if default_slug is None and items:
+            default_slug = items[0]["slug"]
         return {
             "items": items,
             "random_start": random_start,
-            "default_slug": items[0]["slug"] if items else None,
+            "default_slug": default_slug,
         }
 
     @router.get("/htmlpage/landing/{slug:path}", include_in_schema=False)

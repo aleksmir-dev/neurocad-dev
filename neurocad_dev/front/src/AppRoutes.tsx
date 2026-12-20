@@ -39,8 +39,10 @@ function HomeRoute() {
       .then((res) => {
         if (!alive) return;
         // вошедшему с главной — домашняя страница проекта (напр. /assistent);
-        // гостю — первая посадочная (когда навигатор гостю выключен)
-        const target = user ? (res.home ?? "") : ((res.guest ?? [])[0]?.path ?? "");
+        // гостю — главная посадочная (guestHome), иначе первая из списка
+        const target = user
+          ? (res.home ?? "")
+          : (res.guestHome || (res.guest ?? [])[0]?.path || "");
         if (target && window.location.pathname !== target) {
           setRedirecting(true);
           navigate(target, { replace: true });
