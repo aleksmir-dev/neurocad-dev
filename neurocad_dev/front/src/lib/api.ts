@@ -186,7 +186,11 @@ export interface ModuleInfo {
 }
 
 export interface MenuResponse {
-  items: { key: string; title: string; path: string; icon?: string; inMenu?: boolean; hasSettings?: boolean }[];
+  items: {
+    key: string; title: string; path: string; icon?: string; inMenu?: boolean; hasSettings?: boolean;
+    /** объявление индивидуального левого меню экземпляра модуля (MENU в module.py) */
+    menu?: { key?: string; title?: string; path?: string; icon?: string; end?: boolean; admin?: boolean }[];
+  }[];
   admin: { key: string; title: string; path: string; icon?: string }[];
   /** посадочные страницы для гостя (когда навигатор гостю выключен) */
   guest?: { key: string; title: string; path: string; icon?: string }[];

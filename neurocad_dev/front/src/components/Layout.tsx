@@ -164,10 +164,13 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   }, [location.pathname]);
 
   // Все модули из /api/menu: key, title, path, icon, inMenu и hasSettings.
-  // inMenu — пункт в сайдбаре; hasSettings — у модуля есть блок настроек
-  // (SETTINGS в module.py) → на экране модуля внизу сайдбара шестерёнка.
+  // hasSettings — у модуля есть блок настроек (SETTINGS в module.py) →
+  // на экране модуля внизу сайдбара шестерёнка.
+  // menu — объявление индивидуального левого меню экрана-экземпляра модуля
+  // (MENU в module.py), с подстановкой :navId.
+  type ModMenuDecl = { key?: string; title?: string; path?: string; icon?: string; end?: boolean; admin?: boolean };
   const [allModules, setAllModules] = useState<
-    { key: string; title: string; path: string; icon?: string; inMenu?: boolean; hasSettings?: boolean }[]
+    { key: string; title: string; path: string; icon?: string; inMenu?: boolean; hasSettings?: boolean; menu?: ModMenuDecl[] }[]
   >([]);
   // Меню гостя: посадочные страницы (HTML-страницы со slug), когда навигатор
   // гостю выключен (app.guest_nav=false). Без «Навигатора».
@@ -181,7 +184,13 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         if (!alive) return;
         if (isAdmin) {
           const items = (res.items ?? []).filter((i) => i.key !== "navigator");
-          setAllModules(items.map((i) => ({ key: i.key, title: i.title, path: i.path, icon: i.icon, inMenu: i.inMenu, hasSettings: i.hasSettings })));
+          setAllModules(
+            items.map((i) => ({
+              key: i.key, title: i.title, path: i.path, icon: i.icon,
+              inMenu: i.inMenu, hasSettings: i.hasSettings,
+              menu: (i as { menu?: ModMenuDecl[] }).menu,
+            })),
+          );
         }
         setGuestMenu((res.guest ?? []).map((i) => ({ key: i.key, title: i.title, path: i.path, icon: i.icon })));
       })
@@ -193,6 +202,11 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     };
   }, [isAdmin, isGuestUser]);
   const moduleMenu = useMemo(() => allModules.filter((i) => i.inMenu), [allModules]);
+
+  // Экземпляр модуля в адресе: /core/<module>/<navId>[/...]
+  const instMatch = /^\/core\/([^/]+)\/(\d+)(?:\/|$)/.exec(location.pathname);
+  const instModule = instMatch ? decodeURIComponent(instMatch[1]) : null;
+  const instNavId = instMatch ? Number(instMatch[2]) : null;
 
   // Экран каталога страниц перехватывает левое меню: «Навигатор» +
   // пункт-название каталога с деревом страниц этого экземпляра.
@@ -246,10 +260,8 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     }
     if (isAdmin) {
       const base = webappNavId;
-      // модули-экраны, которые сами просят пункт в меню (in_menu в /api/menu; напр. «Генератор»)
-      for (const mod of moduleMenu) {
-        items.push({ to: mod.path, label: mod.title, icon: iconFor(mod.icon), end: true });
-      }
+      // Модули в общем левом меню не перечисляем: экземпляры модулей живут в
+      // «Навигаторе», а у экрана экземпляра — своё меню модуля (см. ниже).
       items.push(
         { to: menuPath({ key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview" }, base), label: "Обзор", icon: <IconShield size={16} />, end: true },
         { to: menuPath({ key: "users", title: "Пользователи", path: "/core/webapp/:navId/users" }, base), label: "Пользователи", icon: <IconUsers size={16} /> },
@@ -271,8 +283,24 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       } as MenuItem & { depth?: number }));
       return [{ ...nav }, ...treeItems];
     }
+    if (instModule && instModule !== "webapp" && instNavId !== null) {
+      // Экран экземпляра модуля (/core/<module>/<navId>): левое меню своё у
+      // каждого модуля — объявленное им (MENU в module.py, :navId подставляется
+      // номером экземпляра). Не объявлено — только «Навигатор» (выход).
+      const nav: MenuItem = { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true };
+      const decl = allModules.find((m) => m.key === instModule)?.menu ?? [];
+      const extra: MenuItem[] = decl
+        .filter((it) => (!it.admin || isAdmin) && it.key !== "navigator" && it.path)
+        .map((it) => ({
+          to: String(it.path).replace(":navId", String(instNavId)),
+          label: String(it.title || it.key || ""),
+          icon: iconFor(it.icon),
+          end: Boolean(it.end),
+        }));
+      return [nav, ...extra];
+    }
     return items;
-  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog, moduleMenu, guestMenu]);
+  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog, instModule, instNavId, allModules, guestMenu]);
 
   // заголовок страницы в топбаре: на экране каталога — название экземпляра
   // (из свойств карточки, напр. «Что я умею»), иначе — по разделу

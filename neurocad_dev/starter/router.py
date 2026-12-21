@@ -131,6 +131,11 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
                 entry["in_menu"] = True
             if module.get("has_settings"):
                 entry["has_settings"] = True
+            # объявление меню модуля (MENU в module.py) — индивидуальное левое
+            # меню экрана-экземпляра этого модуля
+            decl = module.get("menu")
+            if isinstance(decl, list) and decl:
+                entry["menu"] = decl
             items.append(entry)
         admin_items: list[dict[str, Any]] = []
         if user is not None and user.role == "admin":
