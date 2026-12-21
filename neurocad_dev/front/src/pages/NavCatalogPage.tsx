@@ -175,11 +175,21 @@ export function NavCatalogPage() {
   }
 
   // «Выше»/«Ниже»: карточка меняется местами с соседней (sort_order).
+  // Сначала мгновенно меняем местами в списке (как в пятнашках, без
+  // перезагрузки и «мигания» сетки), потом сохраняем порядок на сервере;
+  // при ошибке — откат к прежнему порядку.
   async function reorder(node: NavNode, direction: "up" | "down") {
+    const idx = items.findIndex((it) => it.id === node.id);
+    const swap = direction === "up" ? idx - 1 : idx + 1;
+    if (idx < 0 || swap < 0 || swap >= items.length) return;
+    const prev = items;
+    const next = [...items];
+    [next[idx], next[swap]] = [next[swap], next[idx]];
+    setItems(next);
     try {
       await api.navReorder(node.id, direction);
-      await load(folderId);
     } catch (err) {
+      setItems(prev);
       setError(errorText(err));
     }
   }
