@@ -30,9 +30,17 @@ function HomeRoute() {
   // Главная — каталог (навигатор) для вошедшего; у гостя в сайдбаре — «Войти».
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Пункт меню «Навигатор» ведёт на /?nav=1 — это явный запрос дерева
+  // навигатора: не редиректим на домашнюю страницу проекта (напр. /assistent).
+  const skipLanding = new URLSearchParams(location.search).get("nav") === "1";
   const [redirecting, setRedirecting] = useState(false);
   useEffect(() => {
     if (loading) return;
+    if (skipLanding) {
+      setRedirecting(false);
+      return;
+    }
     let alive = true;
     api
       .menu()
@@ -54,7 +62,7 @@ function HomeRoute() {
     return () => {
       alive = false;
     };
-  }, [loading, user, navigate]);
+  }, [loading, user, navigate, skipLanding]);
   if (loading || redirecting) return <Splash />;
   return (
     <Layout data-guest={!user || undefined}>
