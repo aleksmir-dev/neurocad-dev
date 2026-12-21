@@ -1211,32 +1211,34 @@ input.switch:focus-visible {
 
 .nav-grid {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
+/* Карточка элемента навигатора (как карточка модуля): левый клик — открыть,
+   правый — выделить и показать toolbox (меню действий). */
 .nav-card {
   display: flex;
-  flex-direction: column;
+  align-items: flex-start;
   gap: 10px;
   padding: 14px 16px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  transition: border-color 0.15s ease;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.nav-card:hover {
-  border-color: var(--line-strong);
+.nav-card:hover { border-color: var(--line-strong); }
+.nav-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* выделена правым кликом (открыт toolbox) */
+.nav-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.nav-card--readonly {
-  background: var(--bg);
-}
-.nav-card-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
+.nav-card--up { border-style: dashed; }
 .nav-card-icon {
   display: inline-flex;
   align-items: center;
@@ -1248,37 +1250,67 @@ input.switch:focus-visible {
   background: var(--accent-soft);
   color: var(--accent);
 }
-.nav-card-icon--link {
-  background: var(--bg-subtle);
-  color: var(--text-muted);
-}
 .nav-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
 .nav-card-name {
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.nav-card-meta {
-  font-size: 13px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.nav-card-desc {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-muted);
-}
-.nav-card-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: auto;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-weight: 600;
 }
+.nav-card-sub { font-size: 12.5px; }
+.nav-card-desc { font-size: 13px; line-height: 1.45; }
+.nav-grid-empty { grid-column: 1 / -1; padding: 12px 4px; font-size: 13.5px; }
+
+/* Toolbox — меню действий для выделенной правым кликом карточки навигатора. */
+.nav-toolbox {
+  position: fixed;
+  z-index: 80;
+  min-width: 200px;
+  max-width: 260px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+.nav-toolbox-title {
+  padding: 4px 8px 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nav-toolbox-item {
+  display: block;
+  width: 100%;
+  padding: 7px 8px;
+  text-align: left;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.nav-toolbox-item:hover { background: var(--bg-hover); }
+.nav-toolbox-item:disabled { opacity: 0.5; cursor: default; }
+.nav-toolbox-item--danger { color: var(--danger); }
+.nav-toolbox-item--danger:hover { background: var(--danger-soft); }
+.nav-toolbox-note { padding: 4px 8px; font-size: 12px; }
 .nav-create {
   margin-bottom: 16px;
   grid-column: 1 / -1;

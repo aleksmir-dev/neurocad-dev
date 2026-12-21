@@ -12,7 +12,7 @@
 // Shared space  = subtrees a superadmin marked as common: visible to everyone
 // whose role may read the module, read-only for any visitor.
 // A guest sees only the shared space and gets no switch at all.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { api, isCard, isFolder } from "@/lib/api";
@@ -81,6 +81,11 @@ export function NavCatalogPage() {
   const [bin, setBin] = useState<TrashItem[] | null>(null);
   // домен ветки (п.13): какой узел редактируем
   const [domainFor, setDomainFor] = useState<NavNode | null>(null);
+  // Правый клик по карточке: выделяем её и показываем toolbox (меню действий)
+  // в позиции курсора. Слева — открытие одним кликом (папка — вход, карточка — запуск).
+  const [menu, setMenu] = useState<{ node: NavNode; x: number; y: number } | null>(null);
+  // «Переместить» из toolbox: какой узел перемещаем
+  const [moveFor, setMoveFor] = useState<NavNode | null>(null);
 
   const current = trail.length ? trail[trail.length - 1] : null;
   const parent = trail.length > 1 ? trail[trail.length - 2] : null;
@@ -288,85 +293,107 @@ export function NavCatalogPage() {
               <SkeletonRows rows={4} columns={3} />
             </CardBody>
           </Card>
+        ) : items.length === 0 && trail.length === 0 ? (
+          <Card>
+            <CardBody>
+              <Empty
+                title={isGuest ? "Общих карточек пока нет" : "Пока пусто"}
+                description={
+                  isGuest
+                    ? "Суперадмин ещё не открыл общие карточки."
+                    : "Создайте папку для группировки или карточку, открывающую модуль."
+                }
+              />
+            </CardBody>
+          </Card>
         ) : (
-          <div className="table-wrap">
-            <table className="table nav-table">
-              <tbody>
-                {/* ".." is always the first row: it leaves the current folder */}
-                <tr className="nav-up" role="button" tabIndex={0} onClick={goUp}>
-                  <td className="nowrap">
-                    <span className="nav-card-icon nav-card-icon--folder">
-                      <IconUp size={16} />
-                    </span>
-                    <span className="nav-name">..</span>
-                  </td>
-                  <td className="muted">
+          <div className="nav-grid">
+            {trail.length > 0 ? (
+              <button
+                type="button"
+                className="nav-card nav-card--up"
+                onClick={goUp}
+                title="На уровень выше"
+              >
+                <span className="nav-card-icon nav-card-icon--folder">
+                  <IconUp size={18} />
+                </span>
+                <span className="nav-card-title">
+                  <span className="nav-card-name">..</span>
+                  <span className="nav-card-sub muted">
                     {current ? (parent ? `В папке «${parent.name}»` : "Каталог") : "Верхний уровень"}
-                  </td>
-                  <td colSpan={2} />
-                  <td className="nowrap" style={{ textAlign: "right" }}>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="btn-icon"
-                      onClick={(e: React.MouseEvent) => {
-                        e.stopPropagation();
-                        void load(space, folderId);
-                      }}
-                      title="Обновить"
-                      aria-label="Обновить"
-                    >
-                      <IconRefresh size={15} />
-                    </Button>
-                  </td>
-                </tr>
-
-                {items.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} style={{ padding: 0, border: 0 }}>
-                      <Empty
-                        title={current ? "Папка пуста" : isGuest ? "Общих карточек пока нет" : "Пока пусто"}
-                        description={
-                          current
-                            ? "Нажмите «Добавить» — новый элемент попадёт именно в эту папку."
-                            : isGuest
-                              ? "Суперадмин ещё не открыл общие карточки."
-                              : "Создайте папку для группировки или карточку, открывающую модуль."
-                        }
-                      />
-                    </td>
-                  </tr>
-                ) : null}
-
-                {items.map((node) => (
-                  <NavRow
-                    key={node.id}
-                    node={node}
-                    onInto={() => enter(node)}
-                    onOpen={() => openCard(node)}
-                    onDelete={() => void remove(node)}
-                    onMove={(parentId) => void move(node, parentId)}
-                    onDomain={() => setDomainFor(node)}
-                    onShare={
-                      isAdmin === true && !node.parentId
-                        ? async (shared) => {
-                            try {
-                              await api.navShare(node.id, shared);
-                              toast(shared ? "Ветка стала общей" : "Ветка снова личная", "success");
-                              await load(space, folderId);
-                            } catch (err) {
-                              setError(errorText(err));
-                            }
-                          }
-                        : null
-                    }
-                  />
-                ))}
-              </tbody>
-            </table>
+                  </span>
+                </span>
+              </button>
+            ) : null}
+            {items.map((node) => (
+              <NavCard
+                key={node.id}
+                node={node}
+                selected={menu?.node.id === node.id}
+                onOpen={() => (isFolder(node.cardType) ? enter(node) : openCard(node))}
+                onContext={(x, y) => setMenu({ node, x, y })}
+              />
+            ))}
+            {trail.length > 0 && items.length === 0 ? (
+              <div className="nav-grid-empty muted">
+                Папка пуста — нажмите «Добавить», новый элемент попадёт именно в эту папку.
+              </div>
+            ) : null}
           </div>
         )}
       </div>
+      {menu ? (
+        <NavToolbox
+          node={menu.node}
+          x={menu.x}
+          y={menu.y}
+          isAdmin={isAdmin === true}
+          onClose={() => setMenu(null)}
+          onOpen={() => {
+            if (isFolder(menu.node.cardType)) enter(menu.node);
+            else openCard(menu.node);
+            setMenu(null);
+          }}
+          onMove={() => {
+            setMoveFor(menu.node);
+            setMenu(null);
+          }}
+          onDomain={() => {
+            setDomainFor(menu.node);
+            setMenu(null);
+          }}
+          onShare={
+            isAdmin === true && !menu.node.parentId
+              ? async (shared) => {
+                  try {
+                    await api.navShare(menu.node.id, shared);
+                    toast(shared ? "Ветка стала общей" : "Ветка снова личная", "success");
+                    await load(space, folderId);
+                  } catch (err) {
+                    setError(errorText(err));
+                  }
+                }
+              : null
+          }
+          onDelete={() => {
+            const node = menu.node;
+            setMenu(null);
+            void remove(node);
+          }}
+        />
+      ) : null}
+      {moveFor ? (
+        <MoveDialog
+          node={moveFor}
+          onClose={() => setMoveFor(null)}
+          onMove={async (parentId) => {
+            const node = moveFor;
+            setMoveFor(null);
+            await move(node, parentId);
+          }}
+        />
+      ) : null}
       {domainFor ? (
         <DomainDialog
           node={domainFor}
@@ -495,109 +522,167 @@ function DomainDialog({
   );
 }
 
-/* ---------------------------------------------------------------- rows */
+/* ---------------------------------------------------------------- cards */
 
-function NavRow({
+/** Карточка элемента навигатора (папка или карточка-модуль).
+ *  Левый клик — открыть (папка — войти, карточка — запустить).
+ *  Правый клик — выделить карточку и показать toolbox (меню действий). */
+function NavCard({
   node,
-  onInto,
+  selected,
   onOpen,
-  onDelete,
-  onMove,
-  onShare,
-  onDomain,
+  onContext,
 }: {
   node: NavNode;
-  onInto: () => void;
+  selected: boolean;
   onOpen: () => void;
-  onDelete: () => void;
-  onMove: (parentId: number | null) => void;
-  onShare: ((shared: boolean) => void) | null;
-  onDomain?: (() => void) | null;
+  onContext: (x: number, y: number) => void;
 }) {
   const folder = isFolder(node.cardType);
   const kids = node.children?.length ?? 0;
-  const [moving, setMoving] = useState(false);
-
   return (
-    <tr className={folder ? "nav-row--folder" : "nav-row--card"}>
-      <td className="nowrap" onDoubleClick={folder ? onInto : onOpen}>
-        <span className={`nav-card-icon nav-card-icon--${node.cardType}`}>
-          {folder ? <IconFolder size={16} /> : <IconSettings size={16} />}
+    <button
+      type="button"
+      className={`nav-card${folder ? " nav-card--folder" : " nav-card--item"}${selected ? " is-selected" : ""}`}
+      onClick={onOpen}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onContext(e.clientX, e.clientY);
+      }}
+      title={folder ? "Открыть папку" : "Открыть карточку"}
+    >
+      <span className={`nav-card-icon nav-card-icon--${node.cardType === "folder" ? "folder" : "card"}`}>
+        {folder ? <IconFolder size={18} /> : <IconSettings size={18} />}
+      </span>
+      <span className="nav-card-title">
+        <span className="nav-card-name">
+          {node.name}
+          {node.isShared ? <Badge kind="accent">общая</Badge> : null}
+          {node.domain ? (
+            <Badge kind={node.domainStatus === "verified" ? "ok" : "warn"}>{node.domain}</Badge>
+          ) : null}
         </span>
-        <span className="nav-name">{node.name}</span>
-        {node.isShared ? (
-          <span style={{ marginLeft: 8 }}>
-            <Badge kind="accent">общая</Badge>
-          </span>
-        ) : null}
-        {node.domain ? (
-          <span style={{ marginLeft: 8 }} title={node.domainStatus ?? ""}>
-            <Badge kind={node.domainStatus === "verified" ? "ok" : "warn"}>
-              {node.domain}
-            </Badge>
-          </span>
-        ) : null}
-      </td>
-      <td className="muted">
-        {folder ? (kids ? `${kids} внутри` : "пусто") : `карточка · ${node.module ?? "—"}`}
-        {node.description ? <span className="faint"> · {node.description}</span> : null}
-      </td>
-      <td className="nowrap">
-        {node.canEdit ? (
-          moving ? (
-            <MoveSelect
-              node={node}
-              onCancel={() => setMoving(false)}
-              onMove={(parentId) => {
-                setMoving(false);
-                onMove(parentId);
-              }}
-            />
-          ) : (
-            <Button size="sm" variant="ghost" onClick={() => setMoving(true)}>
-              Переместить
-            </Button>
-          )
-        ) : (
-          <Badge kind="default">просмотр</Badge>
-        )}
-      </td>
-      <td className="nowrap">
-        {onShare ? (
-          <Button size="sm" variant="ghost" onClick={() => onShare(!node.isShared)}>
-            {node.isShared ? "Сделать личной" : "Сделать общей"}
-          </Button>
-        ) : null}
-      </td>
-      <td className="actions-cell">
-        {folder ? (
-          <Button size="sm" variant="primary" onClick={onInto}>
-            Открыть
-          </Button>
-        ) : (
-          <Button size="sm" variant="primary" onClick={onOpen} disabled={!node.module}>
-            Запустить
-          </Button>
-        )}
-        {onDomain && node.canEdit ? (
-          <Button size="sm" variant="ghost" onClick={onDomain} title="Домен ветки">
-            Домен
-          </Button>
-        ) : null}
-        {node.canEdit ? (
-          <Button
-            size="sm"
-            variant="danger"
-            className="btn-icon"
-            onClick={onDelete}
-            title="Удалить"
-            aria-label="Удалить"
-          >
-            <IconTrash size={14} />
-          </Button>
-        ) : null}
-      </td>
-    </tr>
+        <span className="nav-card-sub muted">
+          {folder ? (kids ? `${kids} внутри` : "пусто") : `карточка · ${node.module ?? "—"}`}
+        </span>
+        {node.description ? <span className="nav-card-desc faint">{node.description}</span> : null}
+      </span>
+    </button>
+  );
+}
+
+/** Toolbox — меню действий для выделенной правым кликом карточки. */
+function NavToolbox({
+  node,
+  x,
+  y,
+  isAdmin,
+  onClose,
+  onOpen,
+  onMove,
+  onDomain,
+  onShare,
+  onDelete,
+}: {
+  node: NavNode;
+  x: number;
+  y: number;
+  isAdmin: boolean;
+  onClose: () => void;
+  onOpen: () => void;
+  onMove: () => void;
+  onDomain: () => void;
+  onShare: ((shared: boolean) => void) | null;
+  onDelete: () => void;
+}) {
+  const folder = isFolder(node.cardType);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && e.target instanceof Node && ref.current.contains(e.target)) return;
+      onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  // не вылезать за правый/нижний край окна
+  const left = Math.max(8, Math.min(x, (typeof window !== "undefined" ? window.innerWidth : 1024) - 220));
+  const top = Math.max(8, Math.min(y, (typeof window !== "undefined" ? window.innerHeight : 768) - 220));
+  return (
+    <div ref={ref} className="nav-toolbox" style={{ left, top }} role="menu" aria-label="Действия">
+      <div className="nav-toolbox-title" title={node.name}>
+        {node.name}
+      </div>
+      <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onOpen} disabled={!folder && !node.module}>
+        {folder ? "Открыть папку" : "Запустить карточку"}
+      </button>
+      {node.canEdit ? (
+        <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onMove}>
+          Переместить…
+        </button>
+      ) : null}
+      {node.canEdit ? (
+        <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onDomain}>
+          Домен ветки…
+        </button>
+      ) : null}
+      {onShare ? (
+        <button
+          type="button"
+          className="nav-toolbox-item"
+          role="menuitem"
+          onClick={() => {
+            const next = !node.isShared;
+            onClose();
+            onShare(next);
+          }}
+        >
+          {node.isShared ? "Сделать личной" : "Сделать общей"}
+        </button>
+      ) : null}
+      {node.canEdit ? (
+        <button
+          type="button"
+          className="nav-toolbox-item nav-toolbox-item--danger"
+          role="menuitem"
+          onClick={onDelete}
+        >
+          Удалить
+        </button>
+      ) : null}
+      {!node.canEdit && !folder ? (
+        <div className="nav-toolbox-note muted">Только просмотр{isAdmin ? "" : ""}</div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Модалка «Переместить» из toolbox. */
+function MoveDialog({
+  node,
+  onClose,
+  onMove,
+}: {
+  node: NavNode;
+  onClose: () => void;
+  onMove: (parentId: number | null) => void | Promise<void>;
+}) {
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="card card-pad modal-card" onClick={(e) => e.stopPropagation()}>
+        <h3 style={{ marginTop: 0 }}>Переместить «{node.name}»</h3>
+        <MoveSelect node={node} onCancel={onClose} onMove={(parentId) => void onMove(parentId)} />
+      </div>
+    </div>
   );
 }
 
