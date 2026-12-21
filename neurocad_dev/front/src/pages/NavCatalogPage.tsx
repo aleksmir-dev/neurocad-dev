@@ -41,6 +41,7 @@ import {
   IconUp,
 } from "@/components/icons";
 import { SkeletonRows } from "@/components/Skeleton";
+import { NavPropsDialog } from "@/components/NavPropsDialog";
 import { errorText } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
 
@@ -86,6 +87,8 @@ export function NavCatalogPage() {
   const [menu, setMenu] = useState<{ node: NavNode; x: number; y: number } | null>(null);
   // «Переместить» из toolbox: какой узел перемещаем
   const [moveFor, setMoveFor] = useState<NavNode | null>(null);
+  // «Свойства» экземпляра (из toolbox): название, порядок, каталог страниц и т.п.
+  const [propsFor, setPropsFor] = useState<NavNode | null>(null);
 
   const current = trail.length ? trail[trail.length - 1] : null;
   const parent = trail.length > 1 ? trail[trail.length - 2] : null;
@@ -355,6 +358,10 @@ export function NavCatalogPage() {
             else openCard(menu.node);
             setMenu(null);
           }}
+          onProps={() => {
+            setPropsFor(menu.node);
+            setMenu(null);
+          }}
           onMove={() => {
             setMoveFor(menu.node);
             setMenu(null);
@@ -380,6 +387,22 @@ export function NavCatalogPage() {
             const node = menu.node;
             setMenu(null);
             void remove(node);
+          }}
+        />
+      ) : null}
+      {propsFor ? (
+        <NavPropsDialog
+          node={propsFor}
+          onClose={() => setPropsFor(null)}
+          onSaved={() => {
+            const n = propsFor;
+            setPropsFor(null);
+            toast("Свойства сохранены", "success");
+            void load(space, folderId);
+            if (n.module === "catalog") {
+              // каталог мог измениться: перечитаем экран каталога
+              window.dispatchEvent(new Event("neurocad:catalog-changed"));
+            }
           }}
         />
       ) : null}
@@ -580,6 +603,7 @@ function NavToolbox({
   isAdmin,
   onClose,
   onOpen,
+  onProps,
   onMove,
   onDomain,
   onShare,
@@ -591,6 +615,7 @@ function NavToolbox({
   isAdmin: boolean;
   onClose: () => void;
   onOpen: () => void;
+  onProps: () => void;
   onMove: () => void;
   onDomain: () => void;
   onShare: ((shared: boolean) => void) | null;
@@ -625,6 +650,11 @@ function NavToolbox({
       <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onOpen} disabled={!folder && !node.module}>
         {folder ? "Открыть папку" : "Запустить карточку"}
       </button>
+      {node.canEdit ? (
+        <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onProps}>
+          Свойства…
+        </button>
+      ) : null}
       {node.canEdit ? (
         <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onMove}>
           Переместить…

@@ -135,6 +135,8 @@ export interface NavNode {
   domainStatus: string | null;
   domainCheckedAt?: string | null;
   sharedRootId: number | null;
+  /** кастомный адрес карточки (slug): /htmlpage/p/<slug> */
+  slug?: string | null;
   config: Record<string, unknown>;
   canEdit: boolean;
   isOwner: boolean;
@@ -463,6 +465,7 @@ export const api = {
     sortOrder: number;
     parentId: number | null;
     cardType: NavCardType;
+    slug: string | null;
   }>) => patch<NavNode>(`/nav/${id}`, body),
   /** Folders for the "move to…" select; ``exclude`` drops a node with its subtree. */
   navFolders: (exclude?: number) => get<NavFolder[]>("/nav/folders", { exclude }),
