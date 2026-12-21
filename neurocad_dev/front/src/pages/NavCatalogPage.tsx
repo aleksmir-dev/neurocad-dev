@@ -612,22 +612,22 @@ function NavCard({
           <button
             type="button"
             className="nav-card-move-btn"
-            title="Переставить выше"
-            aria-label="Переставить выше"
+            title="Переставить влево"
+            aria-label="Переставить влево"
             disabled={!onUp}
             onClick={onUp}
           >
-            <IconUp size={12} />
+            <IconChevron size={12} className="nav-card-move-left" />
           </button>
           <button
             type="button"
             className="nav-card-move-btn"
-            title="Переставить ниже"
-            aria-label="Переставить ниже"
+            title="Переставить вправо"
+            aria-label="Переставить вправо"
             disabled={!onDown}
             onClick={onDown}
           >
-            <IconChevron size={12} className="nav-card-move-down" />
+            <IconChevron size={12} />
           </button>
         </span>
       ) : null}
@@ -704,7 +704,7 @@ function NavToolbox({
             disabled={!onUp}
             onClick={() => onUp?.()}
           >
-            Переставить выше
+            Переставить влево
           </button>
           <button
             type="button"
@@ -713,7 +713,7 @@ function NavToolbox({
             disabled={!onDown}
             onClick={() => onDown?.()}
           >
-            Переставить ниже
+            Переставить вправо
           </button>
         </>
       ) : null}
