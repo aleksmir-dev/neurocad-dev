@@ -791,6 +791,41 @@ class NavService:
         await self._flush_unique(node)
         return serialise(node, access=await self.access(node, viewer))
 
+    async def reorder(self, viewer: Viewer, nav_id: int, direction: str) -> dict[str, Any]:
+        """Переставить карточку (папку) на уровень выше/ниже среди соседей.
+
+        Меняется местами с соседней карточкой того же уровня (тот же
+        ``parent_id``). Порядок хранится в ``sort_order``; после перестановки
+        соседям проставляются свежие номера 10, 20, 30… (одинаковый порядок,
+        как в ``children``/``tree``: sort_order, имя, id).
+        """
+        if direction not in ("up", "down"):
+            raise ValidationFailed("Направление: up или down", code="invalid_direction")
+        node = await self._require(nav_id)
+        access = await self.access(node, viewer)
+        if not access.can_edit:
+            raise ForbiddenAction("Нет прав на изменение порядка", code="read_only")
+
+        stmt = select(NavNode).where(
+            NavNode.is_delete.is_(False),
+            NavNode.parent_id.is_(None) if node.parent_id is None else NavNode.parent_id == node.parent_id,
+        )
+        siblings = list((await self.session.execute(stmt)).scalars().all())
+        siblings.sort(key=lambda r: (r.sort_order, r.name.lower(), r.id))
+        idx = next((i for i, r in enumerate(siblings) if r.id == node.id), None)
+        if idx is None:
+            raise NotFound("Карточка не найдена")
+        swap = idx - 1 if direction == "up" else idx + 1
+        if swap < 0 or swap >= len(siblings):
+            # уже крайняя — ничего не меняем
+            return serialise(node, access=access)
+        siblings[idx], siblings[swap] = siblings[swap], siblings[idx]
+        for i, row in enumerate(siblings):
+            row.sort_order = (i + 1) * 10
+        await self.session.commit()
+        await self.session.refresh(node)
+        return serialise(node, access=await self.access(node, viewer))
+
     async def delete(self, viewer: Viewer, nav_id: int) -> None:
         """Soft delete of the node and everything below it."""
         node = await self._require(nav_id)

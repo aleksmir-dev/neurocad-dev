@@ -44,6 +44,7 @@ from neurocad_dev.back.schemas import (
     NavCreateIn,
     NavFolderOut,
     NavMoveIn,
+    NavReorderIn,
     NavCardRoleIn,
     NavTreeOut,
     NavUpdateIn,
@@ -355,6 +356,16 @@ def build_router(manager: AuthManager) -> APIRouter:
         svc: NavService = Depends(nav),  # noqa: B008
     ) -> dict[str, Any]:
         return await svc.update(who, nav_id, **payload.model_dump(exclude_unset=True))
+
+    @router.post("/nav/{nav_id}/reorder")
+    async def reorder(
+        nav_id: int,
+        payload: NavReorderIn,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        svc: NavService = Depends(nav),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Переставить карточку выше/ниже среди соседей (``direction``: up/down)."""
+        return await svc.reorder(who, nav_id, payload.direction)
 
     @router.put("/nav/{nav_id}/move")
     async def move(

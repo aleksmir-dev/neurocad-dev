@@ -1276,6 +1276,26 @@ input.switch:focus-visible {
   font-size: 13px; line-height: 1.45;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
+/* кнопки порядка на карточке: ↑ выше / ↓ ниже (меняются местами с соседней) */
+.nav-card { position: relative; }
+.nav-card-move {
+  position: absolute; top: 6px; right: 6px;
+  display: inline-flex; flex-direction: column; gap: 2px;
+  opacity: 0; transition: opacity 0.15s ease;
+}
+.nav-card:hover .nav-card-move,
+.nav-card:focus-within .nav-card-move,
+.nav-card.is-selected .nav-card-move { opacity: 1; }
+.nav-card-move-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 20px; padding: 0;
+  border: 1px solid var(--line); border-radius: 5px;
+  background: var(--bg-elevated); color: var(--text-muted);
+  cursor: pointer;
+}
+.nav-card-move-btn:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.nav-card-move-btn:disabled { opacity: 0.35; cursor: default; }
+.nav-card-move-down { transform: rotate(90deg); }
 .nav-grid-empty { grid-column: 1 / -1; padding: 12px 4px; font-size: 13.5px; }
 
 /* Toolbox — меню действий для выделенной правым кликом карточки навигатора. */

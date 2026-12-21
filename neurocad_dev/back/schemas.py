@@ -289,6 +289,12 @@ class NavUpdateIn(BaseModel):
     slug: str | None = Field(default=None, max_length=64)
 
 
+class NavReorderIn(BaseModel):
+    """``/nav/{id}/reorder``: куда переставить карточку среди соседей."""
+
+    direction: Literal["up", "down"]
+
+
 class NavMoveIn(BaseModel):
     """``/nav/{id}/move``: the only field that matters is the new parent.
 

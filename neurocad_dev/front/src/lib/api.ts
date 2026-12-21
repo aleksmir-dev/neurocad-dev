@@ -476,6 +476,9 @@ export const api = {
   /** Put a card or folder into another folder (``null`` — the top level). */
   navMove: (id: number, parentId: number | null) =>
     put<NavNode>(`/nav/${id}/move`, { parentId }),
+  /** Переставить карточку выше/ниже среди соседей (меняется местами с соседней). */
+  navReorder: (id: number, direction: "up" | "down") =>
+    post<NavNode>(`/nav/${id}/reorder`, { direction }),
   navDelete: (id: number) => del<{ ok: boolean }>(`/nav/${id}`),
   navRestore: (id: number) => post<NavNode>(`/nav/${id}/restore`),
   navTrash: (limit = 50) => get<{ items: TrashItem[] }>("/nav/trash", { limit }),

@@ -174,6 +174,16 @@ export function NavCatalogPage() {
     }
   }
 
+  // «Выше»/«Ниже»: карточка меняется местами с соседней (sort_order).
+  async function reorder(node: NavNode, direction: "up" | "down") {
+    try {
+      await api.navReorder(node.id, direction);
+      await load(folderId);
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }
+
   function enter(node: NavNode) {
     setTrail((prev) => [...prev, { id: node.id, name: node.name, canEdit: node.canEdit }]);
   }
@@ -307,13 +317,15 @@ export function NavCatalogPage() {
                 </span>
               </button>
             ) : null}
-            {items.map((node) => (
+            {items.map((node, idx) => (
               <NavCard
                 key={node.id}
                 node={node}
                 selected={menu?.node.id === node.id}
                 onOpen={() => (isFolder(node.cardType) ? enter(node) : openCard(node))}
                 onContext={(x, y) => setMenu({ node, x, y })}
+                onUp={node.canEdit && idx > 0 ? () => void reorder(node, "up") : undefined}
+                onDown={node.canEdit && idx < items.length - 1 ? () => void reorder(node, "down") : undefined}
               />
             ))}
             {trail.length > 0 && items.length === 0 ? (
@@ -339,6 +351,26 @@ export function NavCatalogPage() {
             setPropsFor(menu.node);
             setMenu(null);
           }}
+          onUp={
+            menu.node.canEdit && items.findIndex((it) => it.id === menu.node.id) > 0
+              ? () => {
+                  const node = menu.node;
+                  setMenu(null);
+                  void reorder(node, "up");
+                }
+              : null
+          }
+          onDown={
+            menu.node.canEdit &&
+            items.findIndex((it) => it.id === menu.node.id) >= 0 &&
+            items.findIndex((it) => it.id === menu.node.id) < items.length - 1
+              ? () => {
+                  const node = menu.node;
+                  setMenu(null);
+                  void reorder(node, "down");
+                }
+              : null
+          }
           onMove={() => {
             setMoveFor(menu.node);
             setMenu(null);
@@ -519,19 +551,30 @@ function NavCard({
   selected,
   onOpen,
   onContext,
+  onUp,
+  onDown,
 }: {
   node: NavNode;
   selected: boolean;
   onOpen: () => void;
   onContext: (x: number, y: number) => void;
+  onUp?: () => void;
+  onDown?: () => void;
 }) {
   const folder = isFolder(node.cardType);
   const kids = node.children?.length ?? 0;
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       className={`nav-card${folder ? " nav-card--folder" : " nav-card--item"}${selected ? " is-selected" : ""}`}
       onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -554,7 +597,31 @@ function NavCard({
         </span>
         {node.description ? <span className="nav-card-desc faint">{node.description}</span> : null}
       </span>
-    </button>
+      {onUp || onDown ? (
+        <span className="nav-card-move" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="nav-card-move-btn"
+            title="Переставить выше"
+            aria-label="Переставить выше"
+            disabled={!onUp}
+            onClick={onUp}
+          >
+            <IconUp size={12} />
+          </button>
+          <button
+            type="button"
+            className="nav-card-move-btn"
+            title="Переставить ниже"
+            aria-label="Переставить ниже"
+            disabled={!onDown}
+            onClick={onDown}
+          >
+            <IconChevron size={12} className="nav-card-move-down" />
+          </button>
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -566,6 +633,8 @@ function NavToolbox({
   onClose,
   onOpen,
   onProps,
+  onUp,
+  onDown,
   onMove,
   onDomain,
   onDelete,
@@ -576,6 +645,8 @@ function NavToolbox({
   onClose: () => void;
   onOpen: () => void;
   onProps: () => void;
+  onUp: (() => void) | null;
+  onDown: (() => void) | null;
   onMove: () => void;
   onDomain: () => void;
   onDelete: () => void;
@@ -613,6 +684,28 @@ function NavToolbox({
         <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onProps}>
           Свойства…
         </button>
+      ) : null}
+      {onUp || onDown ? (
+        <>
+          <button
+            type="button"
+            className="nav-toolbox-item"
+            role="menuitem"
+            disabled={!onUp}
+            onClick={() => onUp?.()}
+          >
+            Переставить выше
+          </button>
+          <button
+            type="button"
+            className="nav-toolbox-item"
+            role="menuitem"
+            disabled={!onDown}
+            onClick={() => onDown?.()}
+          >
+            Переставить ниже
+          </button>
+        </>
       ) : null}
       {node.canEdit ? (
         <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onMove}>
