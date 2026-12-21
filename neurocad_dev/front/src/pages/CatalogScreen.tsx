@@ -188,7 +188,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
                 onChange={(e) => void setDefaultPageAction(e.target.value ? Number(e.target.value) : null)}
                 title="Какая страница открывается при входе в каталог"
               >
-                <option value="">первая в дереве</option>
+                <option value="">Первая в дереве</option>
                 {flat
                   .filter((b) => b.navId)
                   .map((b) => (

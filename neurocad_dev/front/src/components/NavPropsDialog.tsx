@@ -163,7 +163,11 @@ export function NavPropsDialog({
             />
           </Field>
           <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-            <Field label="Порядок в меню" htmlFor="navp-sort">
+            <Field
+              label="Порядок в меню"
+              htmlFor="navp-sort"
+              hint="Чем меньше число — тем выше пункт (у посадочных −1000…−950)"
+            >
               <input
                 id="navp-sort"
                 className="input"
@@ -261,7 +265,7 @@ export function NavPropsDialog({
                 value={defaultPage ? String(defaultPage) : ""}
                 onChange={(e) => setDefaultPage(e.target.value ? Number(e.target.value) : null)}
               >
-                <option value="">первая в списке</option>
+                <option value="">Первая в списке</option>
                 {(catalogItems ?? [])
                   .filter((b) => b.navId)
                   .map((b) => (

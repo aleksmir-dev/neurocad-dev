@@ -405,7 +405,9 @@ def build_router(manager: AuthManager) -> APIRouter:
         """Пункт меню экземпляра каталога: название каталога + дерево страниц."""
         node, access = await _access(request, session, nav_id)
         row = await _get_row(session, nav_id)
-        title = row["title"] or node.name or "Каталог"
+        # название экземпляра — из имени карточки (его меняют в навигаторе);
+        # row["title"] — старый заголовок из nc_catalog_trees (fallback)
+        title = node.name or row["title"] or "Каталог"
         return {
             "nav_id": nav_id,
             "title": title,
@@ -425,7 +427,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         row = await _get_row(session, nav_id)
         return {
             "nav_id": nav_id,
-            "title": row["title"] or node.name,
+            "title": node.name or row["title"],
             "tree": row["tree"],
             "default_nav_id": row["tree"].get("default_nav_id"),
             "random_start": await random_start_enabled(session, manager),
