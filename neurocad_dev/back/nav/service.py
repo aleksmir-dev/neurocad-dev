@@ -70,8 +70,8 @@ class Viewer:
 
     @property
     def spaces(self) -> tuple[str, ...]:
-        """Which space switch the UI may offer (guests never get one)."""
-        return (SPACE_SHARED,) if not self.is_authenticated else (SPACE_PERSONAL, SPACE_SHARED)
+        """Пространство одно — личное дерево (деления на «личное/общее» нет)."""
+        return (SPACE_PERSONAL,)
 
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         return f"<Viewer user={self.user_id} role={self.role}>"
@@ -196,21 +196,24 @@ class NavService:
         return {module for module, (can_read, _) in rights.items() if can_read}
 
     async def tree(self, viewer: Viewer, space: str = SPACE_PERSONAL) -> list[dict[str, Any]]:
-        """Top-level cards of the requested space, each with its visible children."""
-        if space not in (SPACE_PERSONAL, SPACE_SHARED):
-            raise ValidationFailed("Неизвестное пространство", code="unknown_space")
-        if space == SPACE_SHARED:
-            rows = await self._shared_rows(viewer)
-        elif not viewer.is_authenticated:
+        """Дерево навигатора для зрителя (деления на «личное/общее» нет).
+
+        * суперадмин — корень всего дерева (папка «Пользователи» и его карточки);
+        * пользователь — своя личная папка (одним корнем) + карточки, открытые
+          его роли (``nc_nav_roles``);
+        * гость — только карточки, открытые роли guest.
+        """
+        if not viewer.is_authenticated:
             # гость: своё ему не нужно, но карточки, открытые роли guest, показываем
             rows = await self._role_granted_rows(viewer)
         else:
             rows = await self._own_rows(viewer)
-            seen = {row.id for row in rows}
-            for extra in await self._role_granted_rows(viewer):
-                if extra.id not in seen:
-                    seen.add(extra.id)
-                    rows.append(extra)
+            if not viewer.is_superadmin:
+                seen = {row.id for row in rows}
+                for extra in await self._role_granted_rows(viewer):
+                    if extra.id not in seen:
+                        seen.add(extra.id)
+                        rows.append(extra)
 
         modules = await self.visible_modules(viewer)
         allowed = [row for row in rows if self._module_readable(row, modules, viewer)]
@@ -297,12 +300,15 @@ class NavService:
         """
         if not viewer.is_authenticated:
             return []
+        return await self._module_items(viewer, all_modules=False)
+
+    async def _module_items(self, viewer: Viewer, *, all_modules: bool = False) -> list[dict[str, Any]]:
         stmt = select(NavModule).where(NavModule.is_present.is_(True)).order_by(NavModule.name)
         rows = (await self.session.execute(stmt)).scalars().all()
-        visible = await self.visible_modules(viewer)
+        visible = set() if all_modules else await self.visible_modules(viewer)
         out: list[dict[str, Any]] = []
         for row in rows:
-            if not (viewer.is_superadmin or row.name in visible):
+            if not (all_modules or viewer.is_superadmin or row.name in visible):
                 continue
             if row.name == WEBAPP_MODULE and not self.app_provider:
                 # модуль webapp не предлагается для карточек (каркас — одно приложение)
@@ -326,12 +332,11 @@ class NavService:
         return out
 
     async def folders(self, viewer: Viewer, exclude: int | None = None) -> list[dict[str, Any]]:
-        """Every folder of the viewer's own tree, flattened with a ``depth``.
+        """Папки, куда можно переместить карточку (плоско, с ``depth``).
 
-        Feeds the "move to…" select: the root is not listed (it is offered
-        separately as "верхний уровень"), and ``exclude`` drops the node being
-        moved together with everything below it — otherwise the select would
-        offer a cycle.
+        Суперадмин видит все папки дерева (в т.ч. личные папки пользователей);
+        пользователь — свою личную папку и её подпапки. ``exclude`` исключает
+        перемещаемый узел вместе со всем, что под ним (иначе вышел бы цикл).
         """
         if not viewer.is_authenticated:
             return []
@@ -339,7 +344,6 @@ class NavService:
             (
                 await self.session.execute(
                     select(NavNode).where(
-                        NavNode.user_id == viewer.user_id,
                         NavNode.is_delete.is_(False),
                         # "link" is the legacy folder name, rewritten by the 0004
                         # migration; until a database runs it, both must count
@@ -350,6 +354,34 @@ class NavService:
             .scalars()
             .all()
         )
+        own_folder: NavNode | None = None
+        if not viewer.is_superadmin:
+            own_folder = (
+                await self.session.execute(
+                    select(NavNode).where(
+                        NavNode.system_key == f"{self.USER_KEY}{viewer.user_id}",
+                        NavNode.is_delete.is_(False),
+                    )
+                )
+            ).scalar_one_or_none()
+            if own_folder is not None:
+                # личная папка пользователя — корень его видимого дерева
+                allowed = {own_folder.id}
+                frontier = [own_folder.id]
+                by_parent: dict[int | None, list[NavNode]] = {}
+                for row in rows:
+                    by_parent.setdefault(row.parent_id, []).append(row)
+                while frontier:
+                    nxt: list[int] = []
+                    for pid in frontier:
+                        for row in by_parent.get(pid, []):
+                            if row.id not in allowed:
+                                allowed.add(row.id)
+                                nxt.append(row.id)
+                    frontier = nxt
+                rows = [row for row in rows if row.id in allowed]
+            else:
+                rows = [row for row in rows if row.user_id == viewer.user_id]
         by_id = {row.id: row for row in rows}
         blocked: set[int] = set()
         if exclude is not None:
@@ -365,7 +397,14 @@ class NavService:
                 out.append({"id": kid.id, "name": kid.name, "depth": depth})
                 walk(kid.id, depth + 1, seen | {kid.id})
 
-        walk(None, 0, set())
+        if own_folder is not None:
+            # своя личная папка — тоже вариант («переместить в корень»),
+            # затем её подпапки
+            if own_folder.id not in blocked:
+                out.append({"id": own_folder.id, "name": own_folder.name, "depth": 0})
+                walk(own_folder.id, 1, {own_folder.id})
+        else:
+            walk(None, 0, set())
         return out
 
     @staticmethod
@@ -544,17 +583,11 @@ class NavService:
             return Access(can_read=True, can_write=True, is_owner=True, is_superadmin=True)
 
         is_owner = viewer.user_id is not None and row.user_id == viewer.user_id
-        is_public = row.shared_root_id is not None
         granted = await self._visible_by_role(row, viewer)
 
         if is_owner:
-            writable = await roles.can_access(viewer.role, row.module, write=True)
-            return Access(can_read=True, can_write=writable, is_owner=True, is_superadmin=False)
-        if is_public:
-            readable = await roles.can_access(viewer.role, row.module)
-            can_write = bool(granted and granted[1])
-            return Access(can_read=readable or bool(granted and granted[0]), can_write=can_write,
-                          is_owner=False, is_superadmin=False)
+            # владелец (личной папки) — полные права на свои карточки
+            return Access(can_read=True, can_write=True, is_owner=True, is_superadmin=False)
         if granted is not None and granted[0]:
             # роль на карточке: модуль ещё должен быть ей доступен (права роли
             # на модуль), иначе карточку не открыть — но сам узел виден
@@ -616,9 +649,22 @@ class NavService:
             stmt = stmt.where(NavNode.user_id.in_(superadmins))
         return list((await self.session.execute(stmt)).scalars().all())
 
+    async def creatable_modules(self, viewer: Viewer) -> list[dict[str, Any]]:
+        """Модули для диалога «Добавить» в навигаторе.
+
+        Пользователь создаёт карточки в своей личной папке (полные права у
+        владельца), поэтому список — все установленные модули (кроме webapp);
+        гостю создавать нечего. Формат тот же, что у ``available_modules``.
+        """
+        if not viewer.is_authenticated:
+            return []
+        return await self._module_items(viewer, all_modules=True)
+
     def _module_readable(self, row: NavNode, modules: set[str], viewer: Viewer) -> bool:
         if viewer.is_superadmin:
             return True
+        if viewer.user_id is not None and row.user_id == viewer.user_id:
+            return True  # свои карточки (личная папка) видны независимо от прав роли
         if not row.module:
             return True  # a plain link card
         if is_webapp(row):
@@ -657,25 +703,36 @@ class NavService:
         elif not module:
             raise ValidationFailed("Для карточки выберите модуль", code="module_required")
 
+        parent: NavNode | None = None
+        if parent_id is not None:
+            parent = await self._require_parent(parent_id, viewer)
+        elif not viewer.is_superadmin:
+            # вне своей личной папки создавать можно только суперадмину
+            raise ForbiddenAction(
+                "Создавать карточки вне своей личной папки может только суперадмин",
+                code="not_your_tree",
+            )
+
+        owner_id = await self._owner_id_for(parent, viewer)
+
         if module is not None:
             if module == WEBAPP_MODULE and not self.app_provider:
                 # как будто модуля нет: каркас — одно приложение
                 raise ValidationFailed("Модуль не установлен", code="module_missing")
-            if not await self.roles.can_access(viewer.role, module):
-                raise ForbiddenAction("Нет доступа к этому модулю", code="module_forbidden")
+            # в своей папке пользователь создаёт карточку любого модуля (полные
+            # права у владельца); вне её — суперадмин, ему права роли не нужны
+            if owner_id != viewer.user_id or viewer.is_superadmin:
+                if not await self.roles.can_access(viewer.role, module):
+                    raise ForbiddenAction("Нет доступа к этому модулю", code="module_forbidden")
             entry = (await self.session.execute(select(NavModule).where(NavModule.name == module))).scalar_one_or_none()
             if entry is None or not entry.is_present:
                 raise ValidationFailed("Модуль не установлен", code="module_missing")
 
-        parent: NavNode | None = None
-        if parent_id is not None:
-            parent = await self._require_parent(parent_id, viewer)
-
         if sort_order is None:
-            sort_order = await self._next_sort(viewer.user_id, parent.id if parent else None)
+            sort_order = await self._next_sort(owner_id, parent.id if parent else None)
 
         node = NavNode(
-            user_id=viewer.user_id,
+            user_id=owner_id,
             parent_id=parent.id if parent else None,
             module=module,
             card_type=card_type,
@@ -996,6 +1053,27 @@ class NavService:
             await self.session.delete(grant)
             await self.session.commit()
 
+    async def _owner_id_for(self, parent: NavNode | None, viewer: Viewer) -> int:
+        """Владелец новой карточки.
+
+        Если создают внутри личной папки пользователя (или её подпапки) —
+        владелец этот пользователь: полные права на карточку по умолчанию у
+        него и у суперадмина. Вне личных папок — тот, кто создаёт.
+        """
+        if parent is None:
+            return viewer.user_id
+        cursor: NavNode | None = parent
+        seen: set[int] = set()
+        while cursor is not None and cursor.id not in seen:
+            seen.add(cursor.id)
+            key = getattr(cursor, "system_key", None) or ""
+            if key.startswith(self.USER_KEY):
+                return cursor.user_id
+            cursor = (
+                await self.session.get(NavNode, cursor.parent_id) if cursor.parent_id else None
+            )
+        return viewer.user_id
+
     async def _require(self, nav_id: int) -> NavNode:
         node = await self.session.get(NavNode, nav_id)
         if node is None or node.is_delete:
@@ -1067,7 +1145,9 @@ class NavService:
         # они (и суперадмин) могут создавать внутри неё карточки-разделы.
         if is_webapp(parent) and self._inside_webapp(parent, viewer):
             return parent
-        if parent.user_id != viewer.user_id:
+        # Суперадмин может создавать карточки и папки в любом месте дерева (в т.ч.
+        # в личных папках пользователей); остальные — только в своём дереве.
+        if not viewer.is_superadmin and parent.user_id != viewer.user_id:
             raise ForbiddenAction("Нельзя добавить карточку в чужое дерево", code="not_your_tree")
         if parent.card_type not in (CARD_TYPE_FOLDER, "link"):
             raise ValidationFailed(
@@ -1108,6 +1188,10 @@ class NavService:
 
     async def _move(self, node: NavNode, parent_id: int | None, viewer: Viewer) -> None:
         if parent_id is None:
+            if not viewer.is_superadmin:
+                raise ForbiddenAction(
+                    "Переместить на верхний уровень может только суперадмин", code="not_your_tree"
+                )
             node.parent_id = None
         else:
             if parent_id == node.id:

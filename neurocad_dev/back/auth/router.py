@@ -69,7 +69,9 @@ def build_router(manager: AuthManager) -> APIRouter:
         smtp = await store.smtp()
         social = [PublicProvider(**p.public_config()) for p in await store.enabled_providers()]
         viewer = Viewer(await manager.resolve_user(session, request))
-        modules = await manager.nav_service(session).available_modules(viewer)
+        # модули для диалога «Добавить» в навигаторе: пользователь создаёт
+        # карточки в своей личной папке — список всех модулей (пока он вошёл)
+        modules = await manager.nav_service(session).creatable_modules(viewer)
         return PublicConfig(
             app_title=settings.app_title,
             env=settings.env,

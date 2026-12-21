@@ -2,12 +2,12 @@
 
 """``/nav`` — the catalogue of cards, and ``/core`` — module catalogue for superadmins.
 
-Reading works for guests too (shared space only); writing needs a session,
+Reading works for guests too (role-granted cards only); writing needs a session,
 and editing a card needs ownership. Opening a card goes through
 ``GET /nav/{id}``: it returns the card and its children, and the module itself
 decides what a visitor may do inside.
 
-    GET    /nav/tree?space=personal|shared
+    GET    /nav/tree                (дерево: у суперадмина — всё, у пользователя — своя папка)
     GET    /nav/folders?exclude={id}   folders for the "move to…" select
     POST   /nav
     GET    /nav/{id}
@@ -15,7 +15,6 @@ decides what a visitor may do inside.
     PUT    /nav/{id}/move          change the parent (root when ``null``)
     DELETE /nav/{id}
     POST   /nav/{id}/restore
-    POST   /nav/{id}/share        (superadmin / owner)
     GET    /core/modules          (superadmin)
     GET    /core/roles            (superadmin)
     POST   /core/roles            create a role
@@ -46,7 +45,6 @@ from neurocad_dev.back.schemas import (
     NavFolderOut,
     NavMoveIn,
     NavCardRoleIn,
-    NavShareIn,
     NavTreeOut,
     NavUpdateIn,
     RoleCreateIn,
@@ -102,7 +100,7 @@ def build_router(manager: AuthManager) -> APIRouter:
 
                 landing_id, landing_module = await _webapp_landing(session, branch.id)
                 return {
-                    "space": "shared",
+                    "space": "personal",
                     "spaces": list(who.spaces),
                     "is_guest": not who.is_authenticated,
                     "items": items,
@@ -114,20 +112,23 @@ def build_router(manager: AuthManager) -> APIRouter:
                 }
             items = [await svc.node(branch.id, who)]
             return {
-                "space": "shared",
+                "space": "personal",
                 "spaces": list(who.spaces),
                 "is_guest": not who.is_authenticated,
                 "items": items,
                 "domain": branch.domain,
                 "root_id": branch.id,
             }
-        items = await svc.tree(who, space)
+        # space query оставлен для совместимости, но пространство одно —
+        # «личное» (у каждого пользователя своя папка), деления на личное/общее нет
+        del space
+        items = await svc.tree(who)
         # корневой webapp (домен сайта): стартовая карточка из его настроек
         from neurocad_dev.webapp.module import landing_nav_id as _webapp_landing
 
         landing_id, landing_module = await _webapp_landing(session, 0)
         return {
-            "space": space if space in who.spaces else who.spaces[0],
+            "space": "personal",
             "spaces": list(who.spaces),
             "is_guest": not who.is_authenticated,
             "items": items,
@@ -412,15 +413,6 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         await svc.remove_card_role(who, nav_id, role_code)
         return {"status": "ok"}
-
-    @router.post("/nav/{nav_id}/share")
-    async def share(
-        nav_id: int,
-        payload: NavShareIn,
-        who: Viewer = Depends(manager.viewer()),  # noqa: B008
-        svc: NavService = Depends(nav),  # noqa: B008
-    ) -> dict[str, Any]:
-        return await svc.set_shared(who, nav_id, payload.shared)
 
     # ---- module catalogue (superadmin) ---------------------------------
 

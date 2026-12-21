@@ -8,15 +8,15 @@
 //
 // ".." is always the first row: it leaves the folder you are in.
 //
-// Personal space = the user's own tree (editable by the owner only).
-// Shared space  = subtrees a superadmin marked as common: visible to everyone
-// whose role may read the module, read-only for any visitor.
-// A guest sees only the shared space and gets no switch at all.
+// Дерево одно (без делений на «личное/общее пространство»): у каждого
+// пользователя своя личная папка — он создаёт карточки в ней; в остальных
+// местах карточки и папки создаёт только суперадмин (в т.ч. в личных папках
+// пользователей — тогда владелец карточки этот пользователь).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { api, isCard, isFolder } from "@/lib/api";
-import type { NavCardType, NavDomainInfo, NavFolder, NavNode, NavSpace, TrashItem } from "@/lib/api";
+import type { NavCardType, NavDomainInfo, NavFolder, NavNode, TrashItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   Alert,
@@ -45,14 +45,11 @@ import { NavPropsDialog } from "@/components/NavPropsDialog";
 import { errorText } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
 
-const SPACE_LABEL: Record<NavSpace, string> = {
-  personal: "Личное пространство",
-  shared: "Общее пространство",
-};
-
 interface Crumb {
   id: number;
   name: string;
+  /** можно ли в этой папке создавать карточки (право редактирования) */
+  canEdit?: boolean;
 }
 
 export function NavCatalogPage() {
@@ -62,9 +59,7 @@ export function NavCatalogPage() {
   const location = useLocation();
   /** folders opened so far, top level first */
   const [trail, setTrail] = useState<Crumb[]>([]);
-  const [space, setSpace] = useState<NavSpace>("personal");
   const [items, setItems] = useState<NavNode[]>([]);
-  const [spaces, setSpaces] = useState<NavSpace[]>(["personal", "shared"]);
   const [isGuest, setIsGuest] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,25 +89,27 @@ export function NavCatalogPage() {
   const parent = trail.length > 1 ? trail[trail.length - 2] : null;
   const folderId = current?.id ?? null;
 
-  // Строка контекста в статусбаре (VS Code): пространство, права, содержимое.
+  // Строка контекста в статусбаре (VS Code): права, содержимое.
   useStatusLine(
     isGuest
-      ? `Общее пространство · Только просмотр · ${items.length} на уровне`
-      : `${SPACE_LABEL[space]} · ${current ? `Папка «${current.name}»` : "Верхний уровень"} · ${items.length} внутри`,
+      ? `Только просмотр · ${items.length} на уровне`
+      : `${current ? `Папка «${current.name}»` : "Верхний уровень"} · ${items.length} внутри`,
   );
 
   const skipLanding = new URLSearchParams(location.search).get("nav") === "1";
-  const load = useCallback(async (wanted: NavSpace, folder: number | null) => {
+  const load = useCallback(async (folder: number | null) => {
     setLoading(true);
     setError(null);
     try {
       if (folder !== null) {
         const node = await api.navNode(folder);
         setItems(node.children ?? []);
-        setTrail((node.path ?? [{ id: node.id, name: node.name }]).map((p) => ({ id: p.id, name: p.name })));
+        const crumbs = (node.path ?? [{ id: node.id, name: node.name }]).map((p) => ({ id: p.id, name: p.name }));
+        // право на добавление в текущей папке — из самой папки (последний пункт пути)
+        setTrail(crumbs.map((c, i) => (i === crumbs.length - 1 ? { ...c, canEdit: node.canEdit } : c)));
         return;
       }
-      const tree = await api.navTree(wanted);
+      const tree = await api.navTree("personal");
       // домен экземпляра webapp: на "/" открываем стартовую карточку (если задана).
       // Пункт меню «Навигатор» ведёт на /?nav=1 — там стартовую карточку НЕ открываем:
       // пользователь явно попросил дерево навигатора.
@@ -121,9 +118,7 @@ export function NavCatalogPage() {
         return;
       }
       setItems(tree.items);
-      setSpaces(tree.spaces);
       setIsGuest(tree.isGuest);
-      setSpace(tree.space);
       setTrail([]);
     } catch (err) {
       setError(errorText(err));
@@ -133,9 +128,9 @@ export function NavCatalogPage() {
   }, [skipLanding, navigate]);
 
   useEffect(() => {
-    void load(space, folderId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only on space / folder
-  }, [space, folderId, load]);
+    void load(folderId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only on folder
+  }, [folderId, load]);
 
   const loadBin = useCallback(async () => {
     try {
@@ -151,7 +146,7 @@ export function NavCatalogPage() {
     try {
       await api.navDelete(node.id);
       toast("Удалено — вернуть можно из корзины", "success");
-      await load(space, folderId);
+      await load(folderId);
       if (bin !== null) await loadBin();
     } catch (err) {
       setError(errorText(err));
@@ -162,7 +157,7 @@ export function NavCatalogPage() {
     try {
       await api.navRestore(item.id);
       toast(`«${item.name}» возвращена`, "success");
-      await load(space, folderId);
+      await load(folderId);
       await loadBin();
     } catch (err) {
       setError(errorText(err));
@@ -173,14 +168,14 @@ export function NavCatalogPage() {
     try {
       await api.navMove(node.id, parentId);
       toast(`«${node.name}» перемещена`, "success");
-      await load(space, folderId);
+      await load(folderId);
     } catch (err) {
       setError(errorText(err));
     }
   }
 
   function enter(node: NavNode) {
-    setTrail((prev) => [...prev, { id: node.id, name: node.name }]);
+    setTrail((prev) => [...prev, { id: node.id, name: node.name, canEdit: node.canEdit }]);
   }
 
   function goUp() {
@@ -191,12 +186,17 @@ export function NavCatalogPage() {
     if (isCard(node.cardType) && node.module) navigate(`/core/${node.module}/${node.id}`);
   }
 
+  // Создавать можно: суперадмину — везде; пользователю — в своей личной папке
+  // (её узлы принадлежат ему: canEdit). Гостю — нельзя.
+  const canCreate =
+    !isGuest && (isAdmin === true || (current ? current.canEdit : items.some((it) => it.canEdit)));
+
   return (
     <div className="page">
       <header className="page-head page-head--slim">
         {current ? <h1 className="page-title">{current.name}</h1> : null}
         <div className="page-head-actions">
-          {space === "personal" ? (
+          {canCreate ? (
             <Button variant="primary" size="sm" onClick={() => setCreating((v) => !v)}>
               <IconPlus size={15} /> {creating ? "Скрыть" : "Добавить"}
             </Button>
@@ -219,28 +219,6 @@ export function NavCatalogPage() {
           ) : null}
         </div>
       </header>
-
-      {/* A guest has no switch: nothing to choose between. */}
-      {spaces.length > 1 ? (
-        <div className="segmented" role="tablist" aria-label="Пространство">
-          {spaces.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="tab"
-              aria-selected={space === option}
-              className={`segmented-item${space === option ? " active" : ""}`}
-              onClick={() => {
-                setTrail([]);
-                setSpace(option);
-              }}
-            >
-              {SPACE_LABEL[option]}
-              {option === "shared" ? <Badge kind="accent">общее</Badge> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
 
       {trail.length > 0 ? (
       <nav className="crumbs" aria-label="Путь">
@@ -276,7 +254,7 @@ export function NavCatalogPage() {
         <TrashPanel items={bin} onRestore={restore} onClose={() => setBin(null)} />
       ) : null}
 
-      {creating && space === "personal" ? (
+      {creating && canCreate ? (
         <CreateEntry
           modules={config?.modules ?? []}
           defaultModule={defaultModule}
@@ -284,7 +262,7 @@ export function NavCatalogPage() {
           onCancel={() => setCreating(false)}
           onCreated={async () => {
             setCreating(false);
-            await load(space, folderId);
+            await load(folderId);
           }}
         />
       ) : null}
@@ -351,7 +329,6 @@ export function NavCatalogPage() {
           node={menu.node}
           x={menu.x}
           y={menu.y}
-          isAdmin={isAdmin === true}
           onClose={() => setMenu(null)}
           onOpen={() => {
             if (isFolder(menu.node.cardType)) enter(menu.node);
@@ -370,19 +347,6 @@ export function NavCatalogPage() {
             setDomainFor(menu.node);
             setMenu(null);
           }}
-          onShare={
-            isAdmin === true && !menu.node.parentId
-              ? async (shared) => {
-                  try {
-                    await api.navShare(menu.node.id, shared);
-                    toast(shared ? "Ветка стала общей" : "Ветка снова личная", "success");
-                    await load(space, folderId);
-                  } catch (err) {
-                    setError(errorText(err));
-                  }
-                }
-              : null
-          }
           onDelete={() => {
             const node = menu.node;
             setMenu(null);
@@ -398,7 +362,7 @@ export function NavCatalogPage() {
             const n = propsFor;
             setPropsFor(null);
             toast("Свойства сохранены", "success");
-            void load(space, folderId);
+            void load(folderId);
             if (n.module === "catalog") {
               // каталог мог измениться: перечитаем экран каталога
               window.dispatchEvent(new Event("neurocad:catalog-changed"));
@@ -421,7 +385,7 @@ export function NavCatalogPage() {
         <DomainDialog
           node={domainFor}
           onClose={() => setDomainFor(null)}
-          onSaved={() => void load(space, folderId)}
+          onSaved={() => void load(folderId)}
         />
       ) : null}
     </div>
@@ -581,7 +545,6 @@ function NavCard({
       <span className="nav-card-title">
         <span className="nav-card-name">
           {node.name}
-          {node.isShared ? <Badge kind="accent">общая</Badge> : null}
           {node.domain ? (
             <Badge kind={node.domainStatus === "verified" ? "ok" : "warn"}>{node.domain}</Badge>
           ) : null}
@@ -600,25 +563,21 @@ function NavToolbox({
   node,
   x,
   y,
-  isAdmin,
   onClose,
   onOpen,
   onProps,
   onMove,
   onDomain,
-  onShare,
   onDelete,
 }: {
   node: NavNode;
   x: number;
   y: number;
-  isAdmin: boolean;
   onClose: () => void;
   onOpen: () => void;
   onProps: () => void;
   onMove: () => void;
   onDomain: () => void;
-  onShare: ((shared: boolean) => void) | null;
   onDelete: () => void;
 }) {
   const folder = isFolder(node.cardType);
@@ -665,20 +624,6 @@ function NavToolbox({
           Домен ветки…
         </button>
       ) : null}
-      {onShare ? (
-        <button
-          type="button"
-          className="nav-toolbox-item"
-          role="menuitem"
-          onClick={() => {
-            const next = !node.isShared;
-            onClose();
-            onShare(next);
-          }}
-        >
-          {node.isShared ? "Сделать личной" : "Сделать общей"}
-        </button>
-      ) : null}
       {node.canEdit ? (
         <button
           type="button"
@@ -690,7 +635,7 @@ function NavToolbox({
         </button>
       ) : null}
       {!node.canEdit && !folder ? (
-        <div className="nav-toolbox-note muted">Только просмотр{isAdmin ? "" : ""}</div>
+        <div className="nav-toolbox-note muted">Только просмотр</div>
       ) : null}
     </div>
   );

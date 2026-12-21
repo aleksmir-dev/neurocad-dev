@@ -474,7 +474,6 @@ export const api = {
     put<NavNode>(`/nav/${id}/move`, { parentId }),
   navDelete: (id: number) => del<{ ok: boolean }>(`/nav/${id}`),
   navRestore: (id: number) => post<NavNode>(`/nav/${id}/restore`),
-  navShare: (id: number, shared: boolean) => post<NavNode>(`/nav/${id}/share`, { shared }),
   navTrash: (limit = 50) => get<{ items: TrashItem[] }>("/nav/trash", { limit }),
   // ---- домены веток (п.13) ---------------------------------------------
   navDomainSet: (id: number, domain: string) =>
