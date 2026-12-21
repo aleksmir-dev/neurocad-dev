@@ -258,15 +258,10 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       );
     }
     if (catalogNavId !== null) {
-      // перехват меню каталогом: «Навигатор» + пункт-название каталога и дерево
+      // перехват меню каталогом: «Навигатор» + дерево страниц (название
+      // каталога — это заголовок страницы в топбаре, в меню его не дублируем)
       const nav: MenuItem = { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true };
       if (!catalog) return [nav];
-      const rootItem: MenuItem = {
-        to: `/core/catalog/${catalog.navId}`,
-        label: catalog.title || "Каталог",
-        icon: <IconModules size={16} />,
-        absolute: true,
-      };
       const treeItems: MenuItem[] = flattenCatalog(catalog.tree).map((b) => ({
         to: b.navId ? `/core/catalog/${catalog.navId}/page/${b.navId}` : `/core/catalog/${catalog.navId}`,
         label: b.title,
@@ -274,12 +269,15 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         absolute: true,
         depth: b.depth,
       } as MenuItem & { depth?: number }));
-      return [{ ...nav }, rootItem, ...treeItems];
+      return [{ ...nav }, ...treeItems];
     }
     return items;
   }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog, moduleMenu, guestMenu]);
 
-  const title = sectionTitle(location.pathname);
+  // заголовок страницы в топбаре: на экране каталога — название экземпляра
+  // (из свойств карточки, напр. «Что я умею»), иначе — по разделу
+  const title =
+    catalogNavId !== null && catalog?.title ? catalog.title : sectionTitle(location.pathname);
 
   // Текущий модуль: экран модуля (/mail, /crm…), карточка (/core/<module>/<id>)
   // или экран модуля-пункта меню. Если у него объявлен блок настроек — внизу
