@@ -45,6 +45,7 @@ import { SkeletonRows } from "@/components/Skeleton";
 import { NavPropsDialog } from "@/components/NavPropsDialog";
 import { errorText } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
+import { readNavSaved, saveNavScroll, savedNavScroll, writeNavSaved } from "@/lib/navSaved";
 
 interface Crumb {
   id: number;
@@ -58,8 +59,11 @@ export function NavCatalogPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  /** folders opened so far, top level first */
-  const [trail, setTrail] = useState<Crumb[]>([]);
+  /** folders opened so far, top level first; старт — папка, где были (localStorage) */
+  const [trail, setTrail] = useState<Crumb[]>(() => {
+    const saved = readNavSaved().folderId;
+    return saved ? [{ id: saved, name: "" }] : [];
+  });
   const [items, setItems] = useState<NavNode[]>([]);
   const [isGuest, setIsGuest] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -122,6 +126,12 @@ export function NavCatalogPage() {
       setIsGuest(tree.isGuest);
       setTrail([]);
     } catch (err) {
+      // сохранённой папки больше нет (удалена) — открываем с верхнего уровня
+      if (folder !== null) {
+        writeNavSaved({ folderId: null });
+        setTrail([]);
+        return;
+      }
       setError(errorText(err));
     } finally {
       setLoading(false);
@@ -132,6 +142,40 @@ export function NavCatalogPage() {
     void load(folderId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only on folder
   }, [folderId, load]);
+
+  // Запоминаем в браузере, в какой папке мы были (чтобы вернуться туда же).
+  useEffect(() => {
+    if (!loading) writeNavSaved({ folderId: current?.id ?? null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- только по смене папки
+  }, [loading, folderId]);
+
+  // Прокрутка: у `<main class="main">` своя полоса прокрутки. Слушаем её и
+  // сохраняем позицию для текущей папки; после загрузки папки — возвращаем.
+  const folderRef = useRef<number | null>(folderId);
+  folderRef.current = folderId;
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>("main.main");
+    if (!el) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => saveNavScroll(folderRef.current, el.scrollTop));
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  useEffect(() => {
+    if (loading) return;
+    const el = document.querySelector<HTMLElement>("main.main");
+    if (!el) return;
+    // та же папка после обновления списка — не дёргаем; после смены папки —
+    // её сохранённая позиция (для новой папки — 0)
+    const want = savedNavScroll(folderId);
+    el.scrollTop = Math.min(want, Math.max(0, el.scrollHeight - el.clientHeight));
+  }, [loading, folderId]);
 
   const loadBin = useCallback(async () => {
     try {
