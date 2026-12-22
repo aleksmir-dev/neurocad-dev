@@ -220,14 +220,16 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
   return (
     <div className="page htmlpage-screen">
       <div className="page-head page-head--slim">
-        <h1 className="page-title">{title || "Каталог страниц"}</h1>
+        {paged && !pageNavId ? null : (
+          <h1 className="page-title">{title || "Каталог страниц"}</h1>
+        )}
         <div className="page-head-actions">
           {paged && pageNavId ? (
             <Link className="btn btn-sm" to={`/core/catalog/${navId}`}>
               ← Все статьи
             </Link>
           ) : null}
-          {canWrite && flat.filter((b) => b.navId).length > 0 ? (
+          {canWrite && !paged && flat.filter((b) => b.navId).length > 0 ? (
             <label className="catalog-default row" style={{ gap: 6, alignItems: "center", fontSize: 13 }}>
               <span className="muted" style={{ whiteSpace: "nowrap" }}>По умолчанию:</span>
               <select
@@ -283,7 +285,6 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
 
       {!denied && !loading && paged && !pageNavId ? (
         <div className="cat-blog">
-          {description ? <p className="cat-blog-lead">{description}</p> : null}
           <div className="cat-blog-search-wrap">
             <input
               className="cat-blog-search"
