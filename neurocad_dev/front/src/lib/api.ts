@@ -207,6 +207,16 @@ export interface CatalogBranch {
   children?: CatalogBranch[];
 }
 
+/** Пункт меню leftsidebar экрана каталога (настройка модуля). */
+export interface CatalogSidebarMenuItem {
+  /** «pages» — строка «Страницы каталога» (авто-дерево), остальные — свои пункты */
+  key: string;
+  title: string;
+  /** slug страницы (/htmlpage/p/<slug>) или путь с «/» */
+  slug: string;
+  enabled: boolean;
+}
+
 export interface HtmlPageData {
   module: string;
   navId: number;
@@ -541,7 +551,12 @@ export const api = {
       defaultNavId?: number | null;
       /** настройка модуля catalog: случайная страница при каждом открытии каталога */
       randomStart?: boolean;
+      /** меню leftsidebar экрана каталога (настройка модуля) */
+      sidebar?: { items: CatalogSidebarMenuItem[] };
     }>("/catalog/menu", { nav_id: navId }),
+  catalogSidebarMenu: () => get<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu"),
+  catalogSaveSidebarMenu: (items: CatalogSidebarMenuItem[]) =>
+    put<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu", { items }),
   catalogTree: (navId: number) =>
     get<{
       navId: number;

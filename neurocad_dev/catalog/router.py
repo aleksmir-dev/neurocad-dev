@@ -65,6 +65,78 @@ MENU_KEY = "catalog"
 #: одна таблица модуля, экземпляр — колонкой nav_id
 TREE_TABLE = "nc_catalog_trees"
 
+#: Ключ настройки «меню leftsidebar» каталога в nc_settings (JSON).
+SIDEBAR_SETTING_KEY = "module.catalog.sidebar_menu"
+
+#: Строка «Страницы каталога» — авто-дерево страниц; её можно включить/выключить.
+SIDEBAR_PAGES_KEY = "pages"
+
+
+def default_sidebar_menu() -> dict[str, Any]:
+    """Меню leftsidebar по умолчанию: только «Страницы каталога» (вкл)."""
+    return {
+        "items": [
+            {"key": SIDEBAR_PAGES_KEY, "title": "Страницы каталога", "slug": "", "enabled": True},
+        ]
+    }
+
+
+def normalise_sidebar_menu(raw: Any) -> dict[str, Any]:
+    """Привести меню leftsidebar к виду ``{items: [{key,title,slug,enabled}]}``.
+
+    Строка «Страницы каталога» (key=pages) есть всегда (вкл/выкл); остальные —
+    произвольные пункты меню со slug (пустой slug допустим — тогда это
+    заголовок-разделитель? нет: без slug пункт не сохранён).
+    """
+    items_in = raw.get("items") if isinstance(raw, dict) else None
+    if not isinstance(items_in, list):
+        return default_sidebar_menu()
+    out: list[dict[str, Any]] = []
+    pages: dict[str, Any] | None = None
+    for i, it in enumerate(items_in):
+        if not isinstance(it, dict):
+            continue
+        key = str(it.get("key") or "").strip()
+        title = str(it.get("title") or "").strip()
+        slug = str(it.get("slug") or "").strip()
+        enabled = bool(it.get("enabled", True))
+        if key == SIDEBAR_PAGES_KEY:
+            pages = {
+                "key": SIDEBAR_PAGES_KEY,
+                "title": title or "Страницы каталога",
+                "slug": "",
+                "enabled": enabled,
+            }
+            continue
+        if not title and not slug:
+            continue
+        out.append(
+            {
+                "key": key if key and key != SIDEBAR_PAGES_KEY else f"item-{i + 1}",
+                "title": title or slug,
+                "slug": slug,
+                "enabled": enabled,
+            }
+        )
+    if pages is None:
+        pages = {"key": SIDEBAR_PAGES_KEY, "title": "Страницы каталога", "slug": "", "enabled": True}
+    return {"items": [pages, *out]}
+
+
+async def get_sidebar_menu(session: AsyncSession) -> dict[str, Any]:
+    """Меню leftsidebar каталога из nc_settings (или по умолчанию)."""
+    from neurocad_dev.back.auth.models import SettingOverride
+
+    row = await session.get(SettingOverride, {"nav_id": 0, "key": SIDEBAR_SETTING_KEY})
+    if row is None or not row.value:
+        return default_sidebar_menu()
+    try:
+        data = json.loads(row.value)
+    except (TypeError, ValueError):
+        return default_sidebar_menu()
+    return normalise_sidebar_menu(data)
+
+
 #: Настройки модуля «Каталог страниц» (единый блок «Настройки» внизу сайдбара,
 #: хранятся в nc_settings как module.catalog.<key>).
 SETTINGS = [
@@ -160,6 +232,10 @@ def _all_nav_ids(items: list[dict[str, Any]]) -> set[int]:
         if isinstance(kids, list):
             ids |= _all_nav_ids(kids)
     return ids
+
+
+class SidebarMenuIn(BaseModel):
+    items: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class DefaultPageIn(BaseModel):
@@ -415,7 +491,34 @@ def build_router(manager: AuthManager) -> APIRouter:
             "tree": row["tree"],
             "default_nav_id": row["tree"].get("default_nav_id"),
             "random_start": await random_start_enabled(session, manager),
+            "sidebar": await get_sidebar_menu(session),
         }
+
+    @router.get("/sidebar-menu")
+    async def sidebar_menu_get(
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+        _admin: Any = Depends(manager.current_admin()),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Меню leftsidebar экрана каталога (настройка модуля, только админ)."""
+        return await get_sidebar_menu(session)
+
+    @router.put("/sidebar-menu")
+    async def sidebar_menu_put(
+        payload: SidebarMenuIn,
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+        _admin: Any = Depends(manager.current_admin()),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Сохранить меню leftsidebar экрана каталога."""
+        from neurocad_dev.back.auth.models import SettingOverride
+
+        data = normalise_sidebar_menu(payload.model_dump())
+        row = await session.get(SettingOverride, {"nav_id": 0, "key": SIDEBAR_SETTING_KEY})
+        if row is None:
+            row = SettingOverride(nav_id=0, key=SIDEBAR_SETTING_KEY, is_secret=False)
+            session.add(row)
+        row.value = json.dumps(data, ensure_ascii=False)
+        await session.commit()
+        return data
 
     @router.get("/tree")
     async def get_tree(

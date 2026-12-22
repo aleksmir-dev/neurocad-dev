@@ -50,6 +50,13 @@ __all__ = [
 
 _BOOL = "bool"
 _INT = "int"
+#: человекочитаемые названия групп настроек модулей (иначе — ключ группы)
+_GROUP_TITLES = {
+    "general": "Основные",
+    "imap": "Почта (IMAP)",
+    "imap2": "Второй ящик (IMAP)",
+    "nalog": "Мой налог",
+}
 _TYPES = ("bool", "str", "text", "int", "choice")
 
 #: префикс ключей модулей в nc_settings (отличает от глобальных настроек)
@@ -161,7 +168,14 @@ def _view(defs: list[dict[str, Any]], stored: dict[str, SettingOverride], fernet
                 "default": None if d["secret"] else d["default"],
             }
         )
-    return {"values": values, "definitions": definitions}
+    # Ключи как в общем API настроек: setting_values / setting_definitions
+    # (UI-маппер snake→camel не должен ломать ключи с точками) + названия групп.
+    groups: dict[str, str] = {}
+    for d in defs:
+        g = d["group"]
+        if g not in groups:
+            groups[g] = _GROUP_TITLES.get(g, g if g != "general" else "Основные")
+    return {"setting_values": values, "setting_definitions": definitions, "groups": groups}
 
 
 def build_module_settings_router(manager: Any, module: str) -> APIRouter | None:

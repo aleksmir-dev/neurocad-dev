@@ -83,13 +83,9 @@ def build_router(manager: AuthManager) -> APIRouter:
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
     ) -> dict[str, Any]:
         """Каталог; если запрос пришёл на домен ветки — корнем становится она."""
-        # Гостю навигатор можно выключить (app.guest_nav=false): тогда гостя
-        # встречают посадочные страницы, а каталог — только после входа.
-        if not who.is_authenticated:
-            from neurocad_dev.back.social.settings_store import SettingsStore
-
-            if not bool(await SettingsStore(session, manager.settings).get("app.guest_nav")):
-                raise HTTPException(status_code=403, detail="Навигатор доступен после входа")
+        # Гостю навигатор доступен всегда: он видит только карточки, открытые
+        # его роли (nc_nav_roles, роль guest). Пункт меню «Навигатор» у гостя
+        # стоит первым перед списком посадочных страниц.
         branch = await domain_svc.resolve_branch(session, domain_svc.host_of(request))
         if branch is not None:
             # Домен экземпляра webapp — «сайт»: его навигатор = дети этой карточки

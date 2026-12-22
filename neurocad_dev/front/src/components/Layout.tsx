@@ -23,6 +23,7 @@ import {
 import { StatusProvider } from "@/lib/status";
 import { useSidebarLayout } from "@/lib/layoutPrefs";
 import {
+  catalogMenuPath,
   catalogNavIdFromPath,
   catalogSidebar,
   flattenCatalog,
@@ -242,14 +243,16 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       const rest = mapped.filter((m) => m.key !== "navigator");
       return [...nav, ...rest];
     }
-    // Гость: если навигатор ему выключен (есть посадочные) — в меню только они,
-    // «Навигатора» нет.
+    // Гость: «Навигатор» первым пунктом + список посадочных страниц.
     if (isGuestUser && guestMenu.length > 0) {
-      return guestMenu.map((g) => ({
-        to: g.path,
-        label: g.title,
-        icon: iconFor(g.icon),
-      }));
+      return [
+        { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
+        ...guestMenu.map((g) => ({
+          to: g.path,
+          label: g.title,
+          icon: iconFor(g.icon),
+        })),
+      ];
     }
     const items: MenuItem[] = [
       { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
@@ -281,7 +284,25 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         absolute: true,
         depth: b.depth,
       } as MenuItem & { depth?: number }));
-      return [{ ...nav }, ...treeItems];
+      // Меню leftsidebar настраивается в Настройках каталога (вкладка «Меню
+      // (leftsidebar)»): строка «Страницы каталога» разворачивается в дерево
+      // страниц, остальные — пункты со slug (страница /htmlpage/p/<slug> или
+      // путь с «/»). Без настроек — как раньше: только дерево страниц.
+      const cfg = catalog.menu;
+      if (!cfg || cfg.length === 0) return [{ ...nav }, ...treeItems];
+      const out: MenuItem[] = [{ ...nav }];
+      for (const it of cfg) {
+        if (!it.enabled) continue;
+        if (it.key === "pages") out.push(...treeItems);
+        else
+          out.push({
+            to: catalogMenuPath(it.slug),
+            label: it.title || it.slug,
+            icon: <IconFile size={16} />,
+            absolute: true,
+          });
+      }
+      return out;
     }
     if (instModule && instModule !== "webapp" && instNavId !== null) {
       // Экран экземпляра модуля (/core/<module>/<navId>): левое меню своё у

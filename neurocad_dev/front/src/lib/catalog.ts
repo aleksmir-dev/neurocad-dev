@@ -14,12 +14,24 @@ export type CatalogBranch = {
   children?: CatalogBranch[];
 };
 
+import type { CatalogSidebarMenuItem } from "@/lib/api";
+
 export type CatalogSidebar = {
   navId: number;
   title: string;
   canWrite: boolean;
   tree: CatalogBranch[];
+  /** меню leftsidebar экрана каталога (настройка модуля catalog) */
+  menu?: CatalogSidebarMenuItem[];
 } | null;
+
+/** Пункт меню со slug → путь: с «/» — как есть, иначе страница /htmlpage/p/<slug>. */
+export function catalogMenuPath(slug: string): string {
+  const s = (slug || "").trim();
+  if (!s) return "#";
+  if (s.startsWith("/")) return s;
+  return `/htmlpage/p/${encodeURIComponent(s.replace(/^\/+/, ""))}`;
+}
 
 type Listener = (state: CatalogSidebar) => void;
 

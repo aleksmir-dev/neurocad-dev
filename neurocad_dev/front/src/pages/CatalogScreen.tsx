@@ -55,6 +55,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         title: data.title || "Каталог",
         canWrite: Boolean(data.canWrite),
         tree: data.tree?.items ?? [],
+        menu: data.sidebar?.items,
       });
     } catch (err) {
       if (isForbidden(err)) {
