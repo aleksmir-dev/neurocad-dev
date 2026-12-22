@@ -94,7 +94,7 @@ export function NavCatalogPage() {
   useStatusLine(
     isGuest
       ? `Только просмотр · ${items.length} на уровне`
-      : `${current ? `Папка «${current.name}»` : "Верхний уровень"} · ${items.length} внутри`,
+      : `${current ? `Папка «${current.name}»` : "Верхний уровень"} · Внутри: ${items.length}`,
   );
 
   const skipLanding = new URLSearchParams(location.search).get("nav") === "1";
@@ -605,7 +605,7 @@ function NavCard({
           ) : null}
         </span>
         <span className="nav-card-sub muted">
-          {folder ? (kids ? `${kids} внутри` : "пусто") : `карточка · ${node.module ?? "—"}`}
+          {folder ? (kids ? `Внутри: ${kids}` : "Пусто") : `Карточка · ${node.module ?? "—"}`}
         </span>
         {node.description ? <span className="nav-card-desc faint">{node.description}</span> : null}
       </span>
