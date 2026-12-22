@@ -28,6 +28,12 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
   const { loading } = useAsync(async () => {
     try {
       const next = await api.navNode(navId);
+      // карточка могла сменить модуль (напр. раньше была элементом «Блог»,
+      // а стала экземпляром «Каталога страниц») — уводим на экран её модуля
+      if (next.module && next.module !== "blog") {
+        navigate(`/core/${next.module}/${navId}`, { replace: true });
+        return true;
+      }
       setNode(next);
       setError(null);
       setDenied(false);
@@ -36,7 +42,7 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
       else setError(errorText(err));
     }
     return true;
-  }, [navId]);
+  }, [navId, navigate]);
 
   // Карточка, открытая из Навигатора: если она связана с экземпляром
   // «Каталог страниц» — открываем каталог (со своим меню) на этой странице;
