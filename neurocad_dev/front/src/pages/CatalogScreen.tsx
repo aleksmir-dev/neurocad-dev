@@ -219,10 +219,9 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
 
   return (
     <div className="page htmlpage-screen">
+      {paged && !pageNavId ? null : (
       <div className="page-head page-head--slim">
-        {paged && !pageNavId ? null : (
-          <h1 className="page-title">{title || "Каталог страниц"}</h1>
-        )}
+        <h1 className="page-title">{title || "Каталог страниц"}</h1>
         <div className="page-head-actions">
           {paged && pageNavId ? (
             <Link className="btn btn-sm" to={`/core/catalog/${navId}`}>
@@ -250,11 +249,14 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
               </select>
             </label>
           ) : null}
-          <Button variant="ghost" size="sm" className="btn-icon" onClick={refresh} title="Обновить" aria-label="Обновить">
-            <IconRefresh size={15} />
-          </Button>
+          {!paged ? (
+            <Button variant="ghost" size="sm" className="btn-icon" onClick={refresh} title="Обновить" aria-label="Обновить">
+              <IconRefresh size={15} />
+            </Button>
+          ) : null}
         </div>
       </div>
+      )}
 
       {denied ? (
         <Card>

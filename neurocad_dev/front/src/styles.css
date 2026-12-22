@@ -2126,7 +2126,7 @@ html body { font-family: var(--font); font-size: 16px; line-height: 1.5; color: 
 .sidebar-tree-link.active .sidebar-tree-mark { border-color: var(--accent); background: var(--accent); }
 
 /* ---- Каталог страниц: «страничный режим» (как блог: карточки + пагинация) ---- */
-.cat-blog { padding: 4px 2px 24px; }
+.cat-blog { padding: 8px 24px 24px; }  /* боковые поля — как у блога, не вплотную к меню */
 .cat-blog-lead { color: var(--text-muted); font-size: 16px; margin: 0 0 18px; }
 .cat-blog-search-wrap { margin: 0 0 22px; }
 .cat-blog-search {
