@@ -101,22 +101,9 @@ class NavNode(TimestampMixin, Base):
     """A navigation card — one instance of a module for one owner."""
 
     __tablename__ = "nc_nav"
-    __table_args__ = (
-        # No two live nodes with the same name under the same parent of the same
-        # owner. Roots have parent_id = NULL and NULL never collides in SQL, so
-        # roots are guarded by the partial index below instead.
-        #
-        # A single NUL byte stands in for the missing parent: it is unique per
-        # owner and works in an ordinary UNIQUE constraint (MySQL has no partial
-        # indexes). Soft-deleted rows set it to '' and drop out of the way.
-        Index(
-            "uq_nc_nav_owner_place_name",
-            "user_id",
-            "place_key",
-            "name",
-            unique=True,
-        ),
-    )
+    # Имя карточки — не первичный ключ: одинаковые названия на одном уровне
+    # разрешены (карточки различаются по id). Уникального индекса по имени нет.
+    __table_args__ = ()
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     #: the responsible user (also the one who may edit it)
