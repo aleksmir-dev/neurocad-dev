@@ -28,6 +28,7 @@ import {
   Empty,
   Field,
   useToast,
+  useBackdropClose,
 } from "@/components/ui";
 import {
   IconCard,
@@ -466,8 +467,9 @@ function DomainDialog({
   };
 
   const dns = info?.dns ?? info?.expected ?? (info?.domain ? undefined : undefined);
+  const backdrop = useBackdropClose(onClose);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="card card-pad modal-card" onClick={(e) => e.stopPropagation()}>
         <h3 style={{ marginTop: 0 }}>Домен ветки «{node.name}»</h3>
         <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
@@ -754,8 +756,9 @@ function MoveDialog({
   onClose: () => void;
   onMove: (parentId: number | null) => void | Promise<void>;
 }) {
+  const backdrop = useBackdropClose(onClose);
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="card card-pad modal-card" onClick={(e) => e.stopPropagation()}>
         <h3 style={{ marginTop: 0 }}>Переместить «{node.name}»</h3>
         <MoveSelect node={node} onCancel={onClose} onMove={(parentId) => void onMove(parentId)} />

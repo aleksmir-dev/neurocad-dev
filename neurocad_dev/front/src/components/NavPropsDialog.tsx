@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, type NavNode } from "@/lib/api";
-import { Alert, Button, Field } from "@/components/ui";
+import { Alert, Button, Field, useBackdropClose } from "@/components/ui";
 import { errorText } from "@/lib/hooks";
 import { flattenCatalog, type CatalogBranch } from "@/lib/catalog";
 import { IconUp, IconChevron, IconX } from "@/components/icons";
@@ -43,6 +43,7 @@ export function NavPropsDialog({
   const [error, setError] = useState("");
 
   const isCatalog = node.module === "catalog";
+  const backdrop = useBackdropClose(onClose);
 
   // --- каталог страниц: состав и порядок ---
   const [catalogItems, setCatalogItems] = useState<CatalogBranch[] | null>(null);
@@ -138,7 +139,7 @@ export function NavPropsDialog({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="card card-pad modal-card nav-props" onClick={(e) => e.stopPropagation()}>
         <h3 style={{ marginTop: 0 }}>Свойства «{node.name}»</h3>
         {error ? <Alert kind="error">{error}</Alert> : null}

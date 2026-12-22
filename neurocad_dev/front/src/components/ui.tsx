@@ -1,7 +1,7 @@
 // neurocad_dev/front/src/components/ui.tsx
 
-import { createContext, useCallback, useContext, useState } from "react";
-import type { PropsWithChildren, ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState } from "react";
+import type { MouseEvent as ReactMouseEvent, PropsWithChildren, ReactNode } from "react";
 
 import { IconCheck, IconEye, IconEyeOff, IconX } from "./icons";
 
@@ -310,4 +310,25 @@ export function PasswordField({
       </button>
     </div>
   );
+}
+
+/** Закрытие модального окна кликом по подложке.
+ *
+ * Закрываем только если и нажатие, и отпускание кнопки мыши случились на
+ * самой подложке: иначе, если окно открыли из контекстного меню (правой
+ * кнопкой) и отвели курсор за пределы окна, отпускание мыши давало «клик»
+ * на подложке и окно сразу исчезало. Разворачивается в пропсы div:
+ * <div className="modal-backdrop" {...useBackdropClose(onClose)}>.
+ */
+export function useBackdropClose(onClose: () => void) {
+  const downOnBackdrop = useRef(false);
+  return {
+    onMouseDown: (e: ReactMouseEvent<HTMLDivElement>) => {
+      downOnBackdrop.current = e.target === e.currentTarget;
+    },
+    onClick: (e: ReactMouseEvent<HTMLDivElement>) => {
+      if (downOnBackdrop.current && e.target === e.currentTarget) onClose();
+      downOnBackdrop.current = false;
+    },
+  };
 }
