@@ -54,8 +54,10 @@ import {
 } from "./icons";
 import { AppFooter, StatusBar } from "./Footer";
 import { registry, moduleForPath } from "@/lib/modules";
-import { api } from "@/lib/api";
+import { api, type NavNode } from "@/lib/api";
 import { ChatDock } from "./ChatDock";
+import { htmlPageInstance, subscribeHtmlPageInstance } from "@/lib/htmlPageInstance";
+import { NavPropsDialog } from "./NavPropsDialog";
 
 function BrandMark() {
   return (
@@ -215,6 +217,32 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   const [catalog, setCatalog] = useState<CatalogSidebar>(() => catalogSidebar());
   useEffect(() => subscribeCatalogSidebar(setCatalog), []);
 
+  // Экземпляр «HTML-страница» (/core/htmlpage/<id>): если карточка не входит
+  // в каталог (сирота) — у страницы нет левого меню, а «Настройки» внизу
+  // сайдбара открывают свойства карточки (NavPropsDialog).
+  const [hpInst, setHpInst] = useState(() => htmlPageInstance());
+  useEffect(() => subscribeHtmlPageInstance(setHpInst), []);
+  const orphanHtml =
+    instModule === "htmlpage" && instNavId !== null && hpInst?.navId === instNavId && hpInst.catalogNavId === null;
+  const [orphanNode, setOrphanNode] = useState<NavNode | null>(null);
+  const [cardProps, setCardProps] = useState<NavNode | null>(null);
+  useEffect(() => {
+    setOrphanNode(null);
+    if (!orphanHtml || instNavId === null) return;
+    let alive = true;
+    api
+      .navNode(instNavId)
+      .then((n) => {
+        if (alive) setOrphanNode(n);
+      })
+      .catch(() => {
+        /* карточка могла исчезнуть — пункт «Настройки» не покажем */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [orphanHtml, instNavId]);
+
   const menu = useMemo<MenuItem[]>(() => {
     const iconFor = (key?: string) => {
       switch (key) {
@@ -304,6 +332,9 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       return out;
     }
     if (instModule && instModule !== "webapp" && instNavId !== null) {
+      // «HTML-страница»: если связана с каталогом — экран каталога открывается
+      // сам (со своим меню); если нет — левого меню нет вообще.
+      if (instModule === "htmlpage") return [];
       // Экран экземпляра модуля (/core/<module>/<navId>): левое меню своё у
       // каждого модуля — объявленное им (MENU в module.py, :navId подставляется
       // номером экземпляра). Не объявлено — только «Навигатор» (выход).
@@ -522,7 +553,19 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 </NavLink>
               )}
             </nav>
-            {moduleSettings || appSettingsLink ? (
+            {orphanHtml && orphanNode?.canEdit ? (
+              <div className="sidebar-foot">
+                <button
+                  type="button"
+                  className="sidebar-link"
+                  title="Свойства карточки"
+                  onClick={() => setCardProps(orphanNode)}
+                >
+                  <IconSettings size={16} />
+                  <span>Настройки</span>
+                </button>
+              </div>
+            ) : moduleSettings || appSettingsLink ? (
               <div className="sidebar-foot">
                 {/* Настройки — всегда внизу сайдбара. В модуле — строго настройки
                     этого модуля; вне модулей (Навигатор) — настройки приложения. */}
@@ -576,6 +619,23 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
 
         <AppFooter />
       </div>
+      {cardProps ? (
+        <NavPropsDialog
+          node={cardProps}
+          onClose={() => setCardProps(null)}
+          onSaved={() => {
+            setCardProps(null);
+            // свойства могли поменять имя/описание — перечитаем карточку
+            if (instNavId !== null) {
+              api
+                .navNode(instNavId)
+                .then((n) => setOrphanNode(n))
+                .catch(() => undefined);
+            }
+            window.dispatchEvent(new Event("neurocad:htmlpage-changed"));
+          }}
+        />
+      ) : null}
     </StatusProvider>
   );
 }

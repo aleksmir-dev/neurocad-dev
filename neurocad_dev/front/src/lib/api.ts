@@ -554,6 +554,9 @@ export const api = {
       /** меню leftsidebar экрана каталога (настройка модуля) */
       sidebar?: { items: CatalogSidebarMenuItem[] };
     }>("/catalog/menu", { nav_id: navId }),
+  /** в какой каталог входит страница htmlpage (null — ни в какой) */
+  catalogLookup: (pageNavId: number) =>
+    get<{ catalogNavId: number | null }>("/catalog/lookup", { page_nav_id: pageNavId }),
   catalogSidebarMenu: () => get<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu"),
   catalogSaveSidebarMenu: (items: CatalogSidebarMenuItem[]) =>
     put<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu", { items }),

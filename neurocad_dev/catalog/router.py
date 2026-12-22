@@ -494,6 +494,38 @@ def build_router(manager: AuthManager) -> APIRouter:
             "sidebar": await get_sidebar_menu(session),
         }
 
+    @router.get("/lookup")
+    async def lookup(
+        request: Request,
+        page_nav_id: int = Query(..., description="id карточки HTML-страницы"),
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> dict[str, Any]:
+        """В какой каталог входит страница: ``{catalog_nav_id}`` или ``null``.
+
+        Нужно экрану карточки «HTML-страница», открытой из Навигатора: если она
+        связана с экземпляром «Каталог страниц», открывается каталог (со своим
+        меню); если нет — страница без меню и «Настройки» → свойства карточки.
+        Учитываются только каталоги, доступные зрителю на чтение.
+        """
+        await ensure_table(session)
+        res = await session.execute(text(f"SELECT nav_id, tree FROM {TREE_TABLE} ORDER BY nav_id"))
+        rows = res.mappings().all()
+        for row in rows:
+            try:
+                tree = json.loads(row["tree"] or "{}")
+            except (TypeError, ValueError):
+                continue
+            items = (tree or {}).get("items") if isinstance(tree, dict) else None
+            if not isinstance(items, list) or page_nav_id not in _all_nav_ids(items):
+                continue
+            try:
+                _, access = await _access(request, session, int(row["nav_id"]))
+            except HTTPException:
+                continue
+            if access.can_read:
+                return {"catalog_nav_id": int(row["nav_id"])}
+        return {"catalog_nav_id": None}
+
     @router.get("/sidebar-menu")
     async def sidebar_menu_get(
         session: AsyncSession = Depends(_session_dep),  # noqa: B008

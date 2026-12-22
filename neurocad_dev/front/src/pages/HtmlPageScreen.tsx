@@ -8,6 +8,7 @@
 // (HtmlPageBody, без iframe) — HTML приходит из /htmlpage/div/{navId}.
 
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { api, type NavNode } from "@/lib/api";
 import { Alert, Button, Card, CardBody, Empty, Loading } from "@/components/ui";
@@ -16,8 +17,10 @@ import { errorText, isForbidden, useAsync } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
 import { HtmlPageBody } from "@/components/HtmlPageBody";
+import { setHtmlPageInstance } from "@/lib/htmlPageInstance";
 
 function HtmlPageView({ navId }: ModuleEntryProps) {
+  const navigate = useNavigate();
   const [node, setNode] = useState<NavNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
@@ -34,6 +37,31 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
     }
     return true;
   }, [navId]);
+
+  // Карточка, открытая из Навигатора: если она связана с экземпляром
+  // «Каталог страниц» — открываем каталог (со своим меню) на этой странице;
+  // если не связана — страница без левого меню, «Настройки» → свойства карточки.
+  useEffect(() => {
+    let alive = true;
+    api
+      .catalogLookup(navId)
+      .then((res) => {
+        if (!alive) return;
+        const catalogNavId = res.catalogNavId ?? null;
+        if (catalogNavId) {
+          navigate(`/core/catalog/${catalogNavId}/page/${navId}`, { replace: true });
+          return;
+        }
+        setHtmlPageInstance({ navId, catalogNavId: null });
+      })
+      .catch(() => {
+        if (alive) setHtmlPageInstance({ navId, catalogNavId: null });
+      });
+    return () => {
+      alive = false;
+      setHtmlPageInstance(null);
+    };
+  }, [navId, navigate]);
 
   // Открытая карточка HTML-страницы — контекст для инструментов чата:
   // пока экран смонтирован, ассистент знает nav_id и получает html_page_*.
