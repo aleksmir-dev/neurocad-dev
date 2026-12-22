@@ -989,39 +989,56 @@ function TrashPanel({
   onRestore: (item: TrashItem) => Promise<void>;
   onClose: () => void;
 }) {
+  const backdrop = useBackdropClose(onClose);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
-    <Card className="nav-create">
-      <CardHeader
-        title={`Корзина${items.length ? ` · ${items.length}` : ""}`}
-        aside={
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Скрыть
-          </Button>
-        }
-      />
-      <CardBody className="stack-sm">
-        {items.length === 0 ? (
-          <Empty title="Корзина пуста" description="Удалённые папки и карточки появятся здесь — их можно вернуть." />
-        ) : (
-          items.map((item) => (
-            <div className="linked-row" key={item.id}>
-              <span className={`nav-card-icon nav-card-icon--${item.cardType}`}>
-                {isFolder(item.cardType) ? <IconFolder size={14} /> : <IconCard size={14} />}
-              </span>
-              <div className="linked-text">
-                <div>{item.name}</div>
-                <div className="faint">
-                  {item.parentName ? `В папке «${item.parentName}»` : "Верхний уровень"}
-                  {item.restorable ? "" : " · сначала восстановите папку, в которой он лежал"}
+    <div className="modal-backdrop" {...backdrop}>
+      <div
+        className="card nav-trash-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Корзина"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <CardHeader
+          title={`Корзина${items.length ? ` · ${items.length}` : ""}`}
+          aside={
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              Закрыть
+            </Button>
+          }
+        />
+        {/* список прокручивается вертикально, если не помещается в окно */}
+        <div className="nav-trash-list">
+          {items.length === 0 ? (
+            <Empty title="Корзина пуста" description="Удалённые папки и карточки появятся здесь — их можно вернуть." />
+          ) : (
+            items.map((item) => (
+              <div className="linked-row" key={item.id}>
+                <span className={`nav-card-icon nav-card-icon--${item.cardType}`}>
+                  {isFolder(item.cardType) ? <IconFolder size={14} /> : <IconCard size={14} />}
+                </span>
+                <div className="linked-text">
+                  <div>{item.name}</div>
+                  <div className="faint">
+                    {item.parentName ? `В папке «${item.parentName}»` : "Верхний уровень"}
+                    {item.restorable ? "" : " · сначала восстановите папку, в которой он лежал"}
+                  </div>
                 </div>
+                <Button size="sm" disabled={!item.restorable} onClick={() => void onRestore(item)}>
+                  <IconUndo size={14} /> Вернуть
+                </Button>
               </div>
-              <Button size="sm" disabled={!item.restorable} onClick={() => void onRestore(item)}>
-                <IconUndo size={14} /> Вернуть
-              </Button>
-            </div>
-          ))
-        )}
-      </CardBody>
-    </Card>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

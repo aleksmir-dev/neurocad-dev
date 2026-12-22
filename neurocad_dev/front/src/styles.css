@@ -1370,6 +1370,24 @@ input.switch:focus-visible {
   background: rgba(15, 20, 30, .25);
 }
 .modal-card { width: 100%; max-width: 560px; }
+/* Корзина — модальное окно: список внутри со своей вертикальной прокруткой */
+.nav-trash-modal {
+  width: 100%; max-width: 640px;
+  display: flex; flex-direction: column;
+  max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 80px);
+  overflow: hidden;
+}
+.nav-trash-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 20px 16px;
+  display: flex; flex-direction: column;
+}
+.nav-trash-list .linked-row:first-child { padding-top: 8px; }
+.nav-trash-list .empty { padding: 18px 0; }
 
 /* «Свойства» экземпляра: список страниц каталога с порядком */
 .nav-props-pages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
