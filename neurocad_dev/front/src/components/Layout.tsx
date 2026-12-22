@@ -269,7 +269,6 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         { to: menuPath({ key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview" }, base), label: "Обзор", icon: <IconShield size={16} />, end: true },
         { to: menuPath({ key: "users", title: "Пользователи", path: "/core/webapp/:navId/users" }, base), label: "Пользователи", icon: <IconUsers size={16} /> },
         { to: menuPath({ key: "roles", title: "Роли", path: "/core/webapp/:navId/roles" }, base), label: "Роли", icon: <IconKey size={16} /> },
-        { to: menuPath({ key: "settings", title: "Настройки", path: "/core/webapp/:navId/settings" }, base), label: "Настройки", icon: <IconSliders size={16} /> },
       );
     }
     if (catalogNavId !== null) {
@@ -332,6 +331,8 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   // или экран модуля-пункта меню. Если у него объявлен блок настроек — внизу
   // сайдбара появляется «Настройки» (шестерёнка, как в VS Code).
   const currentModule = useMemo(() => {
+    const settingsModule = /^\/module\/([^/]+)\/settings\/?$/.exec(location.pathname);
+    if (settingsModule) return decodeURIComponent(settingsModule[1]);
     const byPage = moduleForPath(location.pathname);
     if (byPage) return byPage;
     const card = /^\/core\/([^/]+)\/\d+/.exec(location.pathname);
@@ -517,17 +518,31 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 </NavLink>
               )}
             </nav>
-            {moduleSettings ? (
+            {moduleSettings || isAdmin ? (
               <div className="sidebar-foot">
-                <NavLink
-                  to={`/module/${encodeURIComponent(moduleSettings.module)}/settings`}
-                  className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
-                  title={`Настройки модуля «${moduleSettings.title}»`}
-                  onClick={() => setDrawer(false)}
-                >
-                  <IconSettings size={16} />
-                  <span>Настройки</span>
-                </NavLink>
+                {/* Настройки — всегда внизу сайдбара. На экране модуля у него
+                    своя шестерёнка (настройки модуля); иначе — настройки сайта. */}
+                {moduleSettings ? (
+                  <NavLink
+                    to={`/module/${encodeURIComponent(moduleSettings.module)}/settings`}
+                    className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+                    title={`Настройки модуля «${moduleSettings.title}»`}
+                    onClick={() => setDrawer(false)}
+                  >
+                    <IconSettings size={16} />
+                    <span>Настройки</span>
+                  </NavLink>
+                ) : isAdmin ? (
+                  <NavLink
+                    to={menuPath({ key: "settings", title: "Настройки", path: "/core/webapp/:navId/settings" }, webappNavId)}
+                    className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+                    title="Настройки сайта"
+                    onClick={() => setDrawer(false)}
+                  >
+                    <IconSliders size={16} />
+                    <span>Настройки</span>
+                  </NavLink>
+                ) : null}
               </div>
             ) : null}
             {showSidebar ? (
