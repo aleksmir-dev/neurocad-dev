@@ -350,6 +350,10 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     if (!mod || !mod.hasSettings) return null;
     return { module: currentModule, title: mod.title };
   }, [currentModule, allModules]);
+  // «Настройки» внизу сайдбара: внутри модуля — строго настройки этого модуля
+  // (если модуль их объявил; иначе пункта нет). Настройки всего приложения —
+  // только вне модулей (в «Навигаторе» и на служебных страницах).
+  const appSettingsLink = isAdmin && currentModule === null;
 
   return (
     <StatusProvider value={setStatus}>
@@ -518,10 +522,10 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 </NavLink>
               )}
             </nav>
-            {moduleSettings || isAdmin ? (
+            {moduleSettings || appSettingsLink ? (
               <div className="sidebar-foot">
-                {/* Настройки — всегда внизу сайдбара. На экране модуля у него
-                    своя шестерёнка (настройки модуля); иначе — настройки сайта. */}
+                {/* Настройки — всегда внизу сайдбара. В модуле — строго настройки
+                    этого модуля; вне модулей (Навигатор) — настройки приложения. */}
                 {moduleSettings ? (
                   <NavLink
                     to={`/module/${encodeURIComponent(moduleSettings.module)}/settings`}
@@ -532,7 +536,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                     <IconSettings size={16} />
                     <span>Настройки</span>
                   </NavLink>
-                ) : isAdmin ? (
+                ) : appSettingsLink ? (
                   <NavLink
                     to={menuPath({ key: "settings", title: "Настройки", path: "/core/webapp/:navId/settings" }, webappNavId)}
                     className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
