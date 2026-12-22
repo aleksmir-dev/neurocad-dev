@@ -135,7 +135,7 @@ export interface NavNode {
   domainStatus: string | null;
   domainCheckedAt?: string | null;
   sharedRootId: number | null;
-  /** кастомный адрес карточки (slug): /htmlpage/p/<slug> */
+  /** кастомный адрес карточки (slug): /blog/p/<slug> */
   slug?: string | null;
   config: Record<string, unknown>;
   canEdit: boolean;
@@ -194,7 +194,7 @@ export interface MenuResponse {
   admin: { key: string; title: string; path: string; icon?: string }[];
   /** посадочные страницы для гостя (когда навигатор гостю выключен) */
   guest?: { key: string; title: string; path: string; icon?: string }[];
-  /** главная посадочная для гостя (куда вести с «/»), напр. /htmlpage/p/landing */
+  /** главная посадочная для гостя (куда вести с «/»), напр. /blog/p/landing */
   guestHome?: string;
   /** куда уводить вошедшего с главной («/»), например /assistent */
   home?: string;
@@ -207,12 +207,25 @@ export interface CatalogBranch {
   children?: CatalogBranch[];
 }
 
+/** Страница каталога в страничном режиме — карточка статьи. */
+export interface CatalogEntry {
+  navId: number;
+  title: string;
+  description: string;
+  slug: string;
+  /** дата публикации (ISO) — created_at карточки */
+  date: string | null;
+  views: number;
+  /** адрес SVG-обложки (/blog/cover/<nav_id>.svg) */
+  cover: string;
+}
+
 /** Пункт меню leftsidebar экрана каталога (настройка модуля). */
 export interface CatalogSidebarMenuItem {
   /** «pages» — строка «Страницы каталога» (авто-дерево), остальные — свои пункты */
   key: string;
   title: string;
-  /** slug страницы (/htmlpage/p/<slug>) или путь с «/» */
+  /** slug страницы (/blog/p/<slug>) или путь с «/» */
   slug: string;
   enabled: boolean;
 }
@@ -508,29 +521,32 @@ export const api = {
   // ---- menu (модули, доступные пользователю) ---------------------------
   menu: () => get<MenuResponse>("/api/menu"),
 
-  // ---- модуль «HTML-страница» ------------------------------------------
+  // ---- модуль «Блог» (страницы статей) ---------------------------------
   htmlPageList: (navId: number) =>
-    get<{ pages: HtmlPageSummary[] }>("/htmlpage/pages", { nav_id: navId }),
+    get<{ pages: HtmlPageSummary[] }>("/blog/pages", { nav_id: navId }),
   htmlPageGet: (navId: number, pageId = "index") =>
-    get<HtmlPageData>("/htmlpage/page", { nav_id: navId, page_id: pageId }),
+    get<HtmlPageData>("/blog/page", { nav_id: navId, page_id: pageId }),
   htmlPagePut: (navId: number, body: { title?: string; html: string }, pageId = "index") =>
-    put<HtmlPageData>("/htmlpage/page", body, { nav_id: navId, page_id: pageId }),
+    put<HtmlPageData>("/blog/page", body, { nav_id: navId, page_id: pageId }),
   htmlPageToolCall: (body: { name: string; input: Record<string, unknown>; nav_id?: number | null }) =>
-    post<{ result: Record<string, unknown> }>("/htmlpage/tools/call", body),
-  /** посадочные (htmlpage со slug): список и одна по slug (для iframe рендера) */
+    post<{ result: Record<string, unknown> }>("/blog/tools/call", body),
+  /** посадочные (blog со slug): список и одна по slug */
   landingList: () =>
     get<{
       items: { key: string; title: string; path: string; slug: string; navId: number; icon?: string }[];
       randomStart?: boolean;
       defaultSlug?: string | null;
-    }>("/htmlpage/landing"),
+    }>("/blog/landing"),
   landingOne: (slug: string) =>
     get<{ slug: string; navId: number; title: string; url: string; renderUrl: string; html?: string }>(
-      `/htmlpage/landing/${encodeURIComponent(slug)}`,
+      `/blog/landing/${encodeURIComponent(slug)}`,
     ),
   /** HTML страницы для рендера в <div> (без iframe) */
   htmlPageDiv: (navId: number, pageId = "index") =>
-    get<{ html: string; title: string }>(`/htmlpage/div/${navId}`, { page_id: pageId }),
+    get<{ html: string; title: string }>(`/blog/div/${navId}`, { page_id: pageId }),
+  /** +1 просмотр страницы (счётчик для карточек страничного режима) */
+  blogView: (navId: number, pageId = "index") =>
+    post<{ ok: boolean; views: number }>(`/blog/view?nav_id=${navId}&page_id=${encodeURIComponent(pageId)}`, {}),
 
   // ---- модуль «Шаблон HTML» ------------------------------------------
   htmlTemplateGet: (navId: number, templateId = "index") =>
@@ -553,8 +569,14 @@ export const api = {
       randomStart?: boolean;
       /** меню leftsidebar экрана каталога (настройка модуля) */
       sidebar?: { items: CatalogSidebarMenuItem[] };
+      /** описание экземпляра (под заголовком каталога) */
+      description?: string;
+      /** «Страничный режим» (config.paged): список статей карточками */
+      paged?: boolean;
+      /** страницы каталога для страничного режима (плоско, в порядке дерева) */
+      entries?: CatalogEntry[];
     }>("/catalog/menu", { nav_id: navId }),
-  /** в какой каталог входит страница htmlpage (null — ни в какой) */
+  /** в какой каталог входит страница блога (null — ни в какой) */
   catalogLookup: (pageNavId: number) =>
     get<{ catalogNavId: number | null }>("/catalog/lookup", { page_nav_id: pageNavId }),
   catalogSidebarMenu: () => get<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu"),

@@ -141,10 +141,10 @@ def create_app(
     app.include_router(build_profile_router(manager))
     app.include_router(build_admin_router(manager))
     # Встроенный модуль библиотеки «HTML-страница»: страницу создаёт и правит
-    # LLM из чата (инструменты /htmlpage/tools/*), экран — /core/htmlpage/<navId>.
-    from neurocad_dev.htmlpage import build_router as build_htmlpage_router
-    from neurocad_dev.htmlpage import router as htmlpage_router
-    from neurocad_dev.htmlpage.router import build_public_router as build_htmlpage_public_router
+    # LLM из чата (инструменты /blog/tools/*), экран — /core/blog/<navId>.
+    from neurocad_dev.blog import build_router as build_blog_router
+    from neurocad_dev.blog import router as blog_router_doc
+    from neurocad_dev.blog.router import build_public_router as build_blog_public_router
     from neurocad_dev.htmltemplate import build_router as build_htmltemplate_router
     from neurocad_dev.htmltemplate import router as htmltemplate_router
     from neurocad_dev.webapp import build_router as build_webapp_router
@@ -153,9 +153,9 @@ def create_app(
     from neurocad_dev.catalog import router as catalog_router
     from neurocad_dev.back.nav.service import register_module_document
 
-    app.include_router(build_htmlpage_router(manager))
-    app.include_router(build_htmlpage_public_router(manager))
-    register_module_document(htmlpage_router.MODULE_NAME, htmlpage_router)
+    app.include_router(build_blog_router(manager))
+    app.include_router(build_blog_public_router(manager))
+    register_module_document(blog_router_doc.MODULE_NAME, blog_router_doc)
     app.include_router(build_htmltemplate_router(manager))
     register_module_document(htmltemplate_router.MODULE_NAME, htmltemplate_router)
     app.include_router(build_webapp_router(manager))
@@ -169,7 +169,7 @@ def create_app(
         build_module_settings_router as _build_module_settings,
     )
 
-    for _doc in (catalog_router, htmlpage_router, htmltemplate_router, webapp_router):
+    for _doc in (catalog_router, blog_router_doc, htmltemplate_router, webapp_router):
         if getattr(_doc, "SETTINGS", None):
             _settings_router = _build_module_settings(manager, _doc.MODULE_NAME)
             if _settings_router is not None:

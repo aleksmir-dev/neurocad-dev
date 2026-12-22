@@ -1,6 +1,6 @@
 // neurocad_dev/front/src/lib/htmlPageInstance.ts
 //
-// Экземпляр модуля «HTML-страница» (/core/htmlpage/<navId>), открытый из
+// Экземпляр модуля «Блог» (/core/blog/<navId>), открытый из
 // Навигатора:
 //   • если карточка связана с экземпляром «Каталог страниц» — экран каталога
 //     открывается сам (редирект /core/catalog/<id>/page/<navId>), левое меню —
@@ -8,7 +8,7 @@
 //   • если не связана (сирота) — у страницы вообще нет левого меню, а
 //     «Настройки» внизу сайдбара открывают свойства этой карточки.
 //
-// Экран htmlpage публикует сюда состояние, Layout читает.
+// Экран блога публикует сюда состояние, Layout читает.
 
 export type HtmlPageInstance = {
   navId: number;
@@ -35,9 +35,9 @@ export function subscribeHtmlPageInstance(fn: (state: HtmlPageInstance | null) =
   };
 }
 
-/** navId экземпляра htmlpage из адреса (/core/htmlpage/<navId>[/...]). */
+/** navId экземпляра блога из адреса (/core/blog/<navId>[/...]). */
 export function htmlPageNavIdFromPath(pathname: string): number | null {
-  const m = /^\/core\/htmlpage\/(\d+)(?:\/|$)/.exec(pathname);
+  const m = /^\/core\/blog\/(\d+)(?:\/|$)/.exec(pathname);
   if (!m) return null;
   const n = Number(m[1]);
   return Number.isFinite(n) && n > 0 ? n : null;

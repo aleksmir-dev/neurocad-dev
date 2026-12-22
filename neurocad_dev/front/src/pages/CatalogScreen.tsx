@@ -4,14 +4,14 @@
 //
 // Каталог — дерево-оглавление, ссылающееся на карточки «HTML-страница».
 // Ручного редактора дерева нет: дерево правит агент (LLM в чате) инструментами
-// catalog_* ; экран показывает выбранную страницу (htmlpage, прямо в div) и
+// catalog_* ; экран показывает выбранную страницу блога (прямо в div) и
 // публикует дерево в сайдбар (Layout перехватывает левое меню: «Навигатор» +
 // пункт-название каталога с деревом страниц).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { api } from "@/lib/api";
+import { api, type CatalogEntry } from "@/lib/api";
 import { Alert, Button, Card, CardBody, CardHeader, Empty, Loading } from "@/components/ui";
 import { IconRefresh } from "@/components/icons";
 import { errorText, isForbidden } from "@/lib/hooks";
@@ -35,6 +35,13 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
   const [randomStart, setRandomStart] = useState(false);
   const [randomPick, setRandomPick] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  // «Страничный режим» (config.paged экземпляра): каталог — список статей
+  // карточками с обложками, поиском и пагинацией (как блог assistent-ai.ru)
+  const [paged, setPaged] = useState(false);
+  const [description, setDescription] = useState("");
+  const [entries, setEntries] = useState<CatalogEntry[]>([]);
+  const [query, setQuery] = useState("");
+  const [pageNo, setPageNo] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
   // HTML выбранной страницы (для div-рендера без iframe)
@@ -48,6 +55,9 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
       setCanWrite(Boolean(data.canWrite));
       setDefaultPage(data.defaultNavId ?? data.tree?.defaultNavId ?? null);
       setRandomStart(Boolean(data.randomStart));
+      setPaged(Boolean(data.paged));
+      setDescription(data.description || "");
+      setEntries(data.entries ?? []);
       setError(null);
       setDenied(false);
       setCatalogSidebar({
@@ -113,8 +123,13 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [randomStart, pageNavId, tree]);
   // страница по умолчанию: из адреса → случайная (если включено) → заданная в
-  // свойствах каталога → первая в дереве
-  const activePage = pageNavId ?? (randomStart ? randomPick : null) ?? defaultPage ?? firstPage?.navId ?? null;
+  // свойствах каталога → первая в дереве. В страничном режиме корень каталога
+  // показывает список статей (`/core/catalog/<id>`), поэтому автоперехода нет.
+  const activePage = pageNavId
+    ? pageNavId
+    : paged
+      ? null
+      : ((randomStart ? randomPick : null) ?? defaultPage ?? firstPage?.navId ?? null);
 
   // активная страница → её HTML (div-рендер). Перечитываем только если
   // разметка изменилась — без пересоздания узла (нет мигания при фокусе).
@@ -131,6 +146,13 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
     if (activePage) void fetchPageHtml(activePage);
     else setPageHtml("");
   }, [activePage, fetchPageHtml]);
+  // страничный режим: +1 просмотр открытой статьи (счётчик «N просмотров»)
+  useEffect(() => {
+    if (!paged || !activePage) return;
+    api.blogView(activePage).catch(() => {
+      /* счётчик необязателен */
+    });
+  }, [paged, activePage]);
 
   // ассистент правит каталог/страницу в чате — перечитываем дерево и страницу
   const refresh = useCallback(() => {
@@ -164,6 +186,27 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
     [navigate, navId],
   );
 
+  // страничный режим: поиск по названию/описанию и пагинация (9 на страницу)
+  const PER_PAGE = 9;
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return entries;
+    return entries.filter((e) => `${e.title} ${e.description}`.toLowerCase().includes(q));
+  }, [entries, query]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const currentPage = Math.min(pageNo, totalPages);
+  const visible = filtered.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE);
+  useEffect(() => {
+    setPageNo(1); // новый поиск — с первой страницы
+  }, [query]);
+  const fmtDate = (iso: string | null): string => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
+  };
+
   // Строка контекста в статусбаре: каталог · страница · число страниц
   const pagesCount = flat.filter((b) => b.navId).length;
   useStatusLine(
@@ -179,6 +222,11 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
       <div className="page-head page-head--slim">
         <h1 className="page-title">{title || "Каталог страниц"}</h1>
         <div className="page-head-actions">
+          {paged && pageNavId ? (
+            <Link className="btn btn-sm" to={`/core/catalog/${navId}`}>
+              ← Все статьи
+            </Link>
+          ) : null}
           {canWrite && flat.filter((b) => b.navId).length > 0 ? (
             <label className="catalog-default row" style={{ gap: 6, alignItems: "center", fontSize: 13 }}>
               <span className="muted" style={{ whiteSpace: "nowrap" }}>По умолчанию:</span>
@@ -222,7 +270,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         </Card>
       ) : null}
 
-      {!denied && !loading && !error && flat.length === 0 ? (
+      {!denied && !loading && !error && flat.length === 0 && !paged ? (
         <Card>
           <CardBody>
             <Empty
@@ -233,12 +281,92 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         </Card>
       ) : null}
 
+      {!denied && !loading && paged && !pageNavId ? (
+        <div className="cat-blog">
+          {description ? <p className="cat-blog-lead">{description}</p> : null}
+          <div className="cat-blog-search-wrap">
+            <input
+              className="cat-blog-search"
+              placeholder="Поиск по статьям…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Поиск по статьям"
+            />
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="cat-blog-empty">
+              {entries.length === 0 ? "Статьи скоро появятся — заходите позже." : "Ничего не найдено."}
+            </div>
+          ) : (
+            <>
+              <div className="cat-blog-grid">
+                {visible.map((e) => (
+                  <button key={e.navId} type="button" className="cat-blog-card" onClick={() => openPage(e.navId)}>
+                    <span className="cat-blog-card-art">
+                      <img src={e.cover} alt="" loading="lazy" width={720} height={400} />
+                    </span>
+                    <h2>{e.title}</h2>
+                    <p>{e.description}</p>
+                    <div className="cat-blog-card-foot">
+                      <span>{fmtDate(e.date)}</span>
+                      <span>· {e.views} просмотров</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {totalPages > 1 ? (
+                <nav className="cat-blog-pager" aria-label="Страницы статей">
+                  <button
+                    type="button"
+                    className="cat-blog-pager-btn"
+                    onClick={() => setPageNo(currentPage - 1)}
+                    disabled={currentPage === 1}
+                  >
+                    ← Назад
+                  </button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter((n) => n === 1 || n === totalPages || Math.abs(n - currentPage) <= 1)
+                    .map((n, idx, arr) => (
+                      <span key={n} style={{ display: "contents" }}>
+                        {idx > 0 && arr[idx - 1] !== n - 1 ? <span className="cat-blog-pager-gap">…</span> : null}
+                        <button
+                          type="button"
+                          className={`cat-blog-pager-num${n === currentPage ? " active" : ""}`}
+                          onClick={() => setPageNo(n)}
+                          aria-current={n === currentPage ? "page" : undefined}
+                        >
+                          {n}
+                        </button>
+                      </span>
+                    ))}
+                  <button
+                    type="button"
+                    className="cat-blog-pager-btn"
+                    onClick={() => setPageNo(currentPage + 1)}
+                    disabled={currentPage === totalPages}
+                  >
+                    Вперёд →
+                  </button>
+                </nav>
+              ) : null}
+              {totalPages > 1 ? (
+                <p className="cat-blog-pager-info">
+                  Страница {currentPage} из {totalPages} · всего статей: {filtered.length}
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
+
       {!denied && !loading && activePage ? (
         <Card className="htmlpage-card">
           <CardHeader
             title={activeBranch?.title || "Страница"}
             aside={
-              <Link className="btn btn-sm" to={`/core/htmlpage/${activePage}`}>
+              <Link className="btn btn-sm" to={`/core/blog/${activePage}`}>
                 Открыть карточку
               </Link>
             }
@@ -249,7 +377,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         </Card>
       ) : null}
 
-      {!denied && !loading && flat.length > 0 && !activePage ? (
+      {!denied && !loading && flat.length > 0 && !activePage && !paged ? (
         <Card>
           <CardBody className="stack-sm">
             <div className="muted">Выберите страницу в дереве каталога слева (или попросите ассистента добавить страницы).</div>

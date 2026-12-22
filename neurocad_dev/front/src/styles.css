@@ -2124,3 +2124,55 @@ html body { font-family: var(--font); font-size: 16px; line-height: 1.5; color: 
   border-radius: 2px; border: 1px solid var(--text-faint); background: transparent;
 }
 .sidebar-tree-link.active .sidebar-tree-mark { border-color: var(--accent); background: var(--accent); }
+
+/* ---- Каталог страниц: «страничный режим» (как блог: карточки + пагинация) ---- */
+.cat-blog { padding: 4px 2px 24px; }
+.cat-blog-lead { color: var(--text-muted); font-size: 16px; margin: 0 0 18px; }
+.cat-blog-search-wrap { margin: 0 0 22px; }
+.cat-blog-search {
+  width: 100%; max-width: 460px; padding: 11px 16px; border-radius: 11px;
+  border: 1px solid var(--line-strong); background: var(--bg-elevated); color: var(--text);
+  font-family: inherit; font-size: 14px; outline: none;
+}
+.cat-blog-search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.cat-blog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cat-blog-card {
+  text-align: left; background: var(--bg-elevated); border: 1px solid var(--line);
+  border-radius: 16px; padding: 18px; cursor: pointer; font-family: inherit; color: inherit;
+  display: flex; flex-direction: column; transition: transform 0.18s, box-shadow 0.18s;
+}
+.cat-blog-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+.cat-blog-card-art {
+  display: block; margin: 0 0 14px; border-radius: 14px; aspect-ratio: 9 / 5;
+  overflow: hidden; background: var(--bg-subtle);
+}
+.cat-blog-card-art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
+.cat-blog-card:hover .cat-blog-card-art img { transform: scale(1.02); }
+.cat-blog-card h2 { font-size: 15.5px; font-weight: 650; margin: 0 0 7px; line-height: 1.35; }
+.cat-blog-card p {
+  font-size: 13px; line-height: 1.55; color: var(--text-muted); margin: 0 0 12px; flex: 1;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.cat-blog-card-foot { font-size: 11.5px; color: var(--text-faint); display: flex; gap: 6px; }
+.cat-blog-empty { text-align: center; padding: 50px 0; color: var(--text-faint); }
+.cat-blog-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 36px; }
+.cat-blog-pager-btn,
+.cat-blog-pager-num {
+  min-width: 44px; height: 44px; padding: 0 16px; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: var(--bg-elevated); color: var(--text);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.cat-blog-pager-btn:hover:not(:disabled),
+.cat-blog-pager-num:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+.cat-blog-pager-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.cat-blog-pager-num.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cat-blog-pager-gap { padding: 0 4px; color: var(--text-muted); font-weight: 600; }
+.cat-blog-pager-info { text-align: center; margin-top: 14px; font-size: 13px; color: var(--text-faint); }
+@media (max-width: 900px) { .cat-blog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .cat-blog-grid { grid-template-columns: 1fr; }
+  .cat-blog-card { padding: 14px; }
+  .cat-blog-pager-btn { padding: 0 12px; font-size: 13px; }
+  .cat-blog-pager-num { min-width: 40px; height: 40px; }
+}

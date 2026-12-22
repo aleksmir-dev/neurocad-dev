@@ -141,7 +141,7 @@ class AuthSettings(BaseSettings):
     app_base_url: str = Field(default="", validation_alias="APP_BASE_URL")
     #: показывать ли гостю навигатор (каталог). По умолчанию да; проект может
     #: выключить (APP_GUEST_NAV=false) — тогда гостя встречают посадочные
-    #: страницы (htmlpage) и навигатор гостю недоступен.
+    #: страницы (blog) и навигатор гостю недоступен.
     guest_nav: bool = Field(default=True, validation_alias="APP_GUEST_NAV")
     #: куда уводить вошедшего пользователя с главной («/»): путь модуля,
     #: например ``/assistent``. Пусто — главная как раньше (навигатор).

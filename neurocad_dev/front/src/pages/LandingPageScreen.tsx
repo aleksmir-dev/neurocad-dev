@@ -1,9 +1,9 @@
 // neurocad_dev/front/src/pages/LandingPageScreen.tsx
 //
-// Экран посадочной страницы (/htmlpage/p/<slug>) внутри SPA-оболочки:
+// Экран посадочной страницы (/blog/p/<slug>) внутри SPA-оболочки:
 // Layout (левое меню посадочных + чат справа) + HTML-страница прямо в div
 // (HtmlPageBody, без iframe). Адрес страницы — под префиксом модуля
-// htmlpage; сама карточка — «HTML-страница» со slug.
+// blog; сама карточка — «Блог» со slug.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -86,7 +86,7 @@ function LandingView({ params }: ModuleEntryProps) {
         const pick = others[Math.floor(Math.random() * others.length)] ?? items[0];
         if (pick?.slug) {
           setRedirecting(true);
-          navigate(`/htmlpage/p/${encodeURIComponent(pick.slug)}`, { replace: true });
+          navigate(`/blog/p/${encodeURIComponent(pick.slug)}`, { replace: true });
         }
       })
       .catch(() => {
@@ -125,7 +125,7 @@ function LandingView({ params }: ModuleEntryProps) {
 
   useStatusLine(denied ? "Нет доступа" : node ? `Что я умею · ${node.name}` : "Что я умею");
 
-  // Агент чата — экземпляра (карточки htmlpage со slug), а не модуля:
+  // Агент чата — экземпляра (карточки blog со slug), а не модуля:
   // приветствие и промпт берутся из config.agent карточки, поэтому у разных
   // посадочных — свои агенты чата. После первого сообщения пользователя
   // открывается модуль assistent-ai.ru (config.agent.openModulePath), где уже
@@ -141,8 +141,8 @@ function LandingView({ params }: ModuleEntryProps) {
     const hint = String(agentCfg.hint ?? "");
     const openPath = String(agentCfg.openModulePath ?? "");
     return {
-      module: "htmlpage",
-      instance: `htmlpage:${info.navId}`,
+      module: "blog",
+      instance: `blog:${info.navId}`,
       title: node?.name ?? info.title,
       prompt,
       greeting,
@@ -189,14 +189,14 @@ function LandingView({ params }: ModuleEntryProps) {
   );
 }
 
-/** Маршрут посадочной: /htmlpage/p/<slug>. */
+/** Маршрут посадочной: /blog/p/<slug>. */
 export const LandingPageScreenModule = defineModule({
-  // имя отдельное от "htmlpage": иначе заголовок модуля перекрыл бы
-  // «HTML-страница» (titles хранятся по имени модуля)
+  // имя отдельное от "blog": иначе заголовок модуля перекрыл бы
+  // «Блог» (titles хранятся по имени модуля)
   name: "assistent-site",
   title: "Что я умею",
   pages: {
-    "/htmlpage/p/:slug": (props) => <LandingView {...props} />,
+    "/blog/p/:slug*": (props) => <LandingView {...props} />,
   },
 });
 

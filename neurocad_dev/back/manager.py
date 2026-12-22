@@ -238,14 +238,14 @@ class AuthManager:
 
         * ``webapp`` — неудаляемый модуль-«приложение»: users/roles/auth/
           settings входят в него, а не в отдельные «системные модули»;
-        * ``htmlpage`` — модуль «HTML-страница» (страница для каталога и чата).
+        * ``blog`` — модуль «Блог» (страницы статей для каталога и чата).
 
         «Системные» строки ``nc_modules`` (auth, users, admin, captcha, mail,
         nav, profile, security, social) — это части ядра/webapp, не модули:
         убираем их из каталога (если остались от старого sync).
         """
         from neurocad_dev.back.nav.models import NavModule, utcnow
-        from neurocad_dev.htmlpage import router as html_router
+        from neurocad_dev.blog import router as html_router
         from neurocad_dev.htmltemplate import router as htmltemplate_router
         from neurocad_dev.catalog import router as catalog_router
         from neurocad_dev.webapp.module import (

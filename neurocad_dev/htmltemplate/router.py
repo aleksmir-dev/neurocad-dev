@@ -4,7 +4,7 @@
 
 Каркас — это полный HTML-документ с местом под содержимое
 (``<main data-slot="content">…</main>`` или ``<!-- content -->``) и
-отдельным CSS. Страница модуля «HTML-страница» (``htmlpage``) может
+отдельным CSS. Страница модуля «Блог» (``blog``) может
 использовать шаблон: содержимое страницы подставляется в слот, а CSS
 шаблона добавляется в ``<head>``. Так статьи и другие страницы получают
 общий вид (шапка, отступы, типографика), а контент правится отдельно.
@@ -12,7 +12,7 @@
 Данные — одна таблица модуля ``nc_htmltemplate_templates`` с колонкой
 ``nav_id`` (экземпляр — строка): ``(nav_id, id, title, html, css, updated_at)``.
 
-Права: как у ``htmlpage`` — ``access(can_read)`` на карточку читает,
+Права: как у ``blog`` — ``access(can_read)`` на карточку читает,
 ``can_write`` — пишет. Инструменты LLM (вызывает чат при ``tool_use``):
 ``html_template_get``, ``html_template_set``.
 """
@@ -299,8 +299,8 @@ def build_router(manager: AuthManager) -> APIRouter:
             raise HTTPException(status_code=404, detail="Шаблон ещё не создан")
         content = ""
         if content_nav_id:
-            from neurocad_dev.htmlpage.router import _access as page_access
-            from neurocad_dev.htmlpage.router import _get_page
+            from neurocad_dev.blog.router import _access as page_access
+            from neurocad_dev.blog.router import _get_page
 
             await page_access(request, session, content_nav_id)
             page = await _get_page(session, content_nav_id, "index")

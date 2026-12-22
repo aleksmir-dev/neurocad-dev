@@ -105,7 +105,7 @@ class ModuleCatalog:
                 row.is_present = True
                 row.last_synced_at = now
 
-        # Встроенные модули библиотеки (webapp, htmlpage, catalog) не лежат в
+        # Встроенные модули библиотеки (webapp, blog, catalog) не лежат в
         # app/core проекта — их «пропажу» при синке корня проекта игнорируем,
         # иначе они выпадают из каталога и из выбора модуля для карточек.
         from neurocad_dev.back.nav.service import _MODULE_DOCS

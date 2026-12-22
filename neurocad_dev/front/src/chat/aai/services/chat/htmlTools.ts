@@ -2,7 +2,7 @@
 //
 // Клиентские инструменты модуля «HTML-страница» для ассистента:
 //   • модель вызывает html_page_get / html_page_set / html_page_append;
-//   • клиент исполняет их через POST /htmlpage/tools/call (права проверяет сервер);
+//   • клиент исполняет их через POST /blog/tools/call (права проверяет сервер);
 //   • результат возвращается модели как tool_result, и она продолжает ответ.
 //
 // Инструменты подключаются только когда открыта карточка HTML-страницы
@@ -50,7 +50,7 @@ export function catalogTools(): ClientToolDef[] {
     {
       name: 'catalog_set_tree',
       description:
-        'Заменить дерево каталога целиком. items — ветки {title, nav_id?, children?}; nav_id — карточка модуля htmlpage.',
+        'Заменить дерево каталога целиком. items — ветки {title, nav_id?, children?}; nav_id — карточка модуля blog.',
       input_schema: {
         type: 'object',
         properties: { items: { type: 'array', description: 'Ветки дерева', items: { type: 'object' } } },
@@ -60,7 +60,7 @@ export function catalogTools(): ClientToolDef[] {
     {
       name: 'catalog_from_folder',
       description:
-        'Построить каталог из папки навигатора: для каждой карточки папки создать карточку htmlpage и включить в дерево (вложенные папки — вложенные ветки). Если folder_id не задан — из папки, где лежит каталог.',
+        'Построить каталог из папки навигатора: для каждой карточки папки создать карточку blog и включить в дерево (вложенные папки — вложенные ветки). Если folder_id не задан — из папки, где лежит каталог.',
       input_schema: {
         type: 'object',
         properties: { folder_id: { type: 'integer', description: 'ID папки навигатора' } },
@@ -84,7 +84,7 @@ export function catalogTools(): ClientToolDef[] {
       input_schema: {
         type: 'object',
         properties: {
-          page_nav_id: { type: 'integer', description: 'nav_id карточки htmlpage' },
+          page_nav_id: { type: 'integer', description: 'nav_id карточки blog' },
           title: { type: 'string', description: 'Подпись в дереве' },
           parent_nav_id: { type: 'integer', description: 'Ветка-родитель в дереве' },
         },
@@ -111,7 +111,7 @@ export function catalogTools(): ClientToolDef[] {
     },
     {
       name: 'catalog_remove',
-      description: 'Убрать ветку из дерева каталога (карточка htmlpage остаётся в навигаторе).',
+      description: 'Убрать ветку из дерева каталога (карточка blog остаётся в навигаторе).',
       input_schema: { type: 'object', properties: { nav_id: { type: 'integer' } }, required: ['nav_id'] },
     },
   ]
@@ -325,7 +325,7 @@ export async function runHtmlTool(name: string, input: Record<string, unknown>):
     }
   }
   try {
-    const res = await fetch('/htmlpage/tools/call', {
+    const res = await fetch('/blog/tools/call', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

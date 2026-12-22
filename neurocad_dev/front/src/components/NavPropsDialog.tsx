@@ -2,7 +2,7 @@
 //
 // «Свойства» экземпляра (карточки навигатора): название, описание, порядок,
 // кастомный URL (slug). Для экземпляра модуля «Каталог страниц» — ещё и
-// состав каталога: какие htmlpage-страницы показывать и в каком порядке,
+// состав каталога: какие страницы блога показывать и в каком порядке,
 // какая страница по умолчанию.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -13,12 +13,12 @@ import { errorText } from "@/lib/hooks";
 import { flattenCatalog, type CatalogBranch } from "@/lib/catalog";
 import { IconUp, IconChevron, IconX } from "@/components/icons";
 
-/** Все htmlpage-карточки (рекурсивно) из дерева навигатора. */
-function htmlpageCards(items: NavNode[]): NavNode[] {
+/** Все карточки блога (рекурсивно) из дерева навигатора. */
+function blogCards(items: NavNode[]): NavNode[] {
   const out: NavNode[] = [];
   const walk = (list: NavNode[]) => {
     for (const n of list) {
-      if (n.module === "htmlpage" && n.cardType === "card") out.push(n);
+      if (n.module === "blog" && n.cardType === "card") out.push(n);
       if (n.children?.length) walk(n.children);
     }
   };
@@ -43,6 +43,9 @@ export function NavPropsDialog({
   const [error, setError] = useState("");
 
   const isCatalog = node.module === "catalog";
+  // «Страничный режим» — свойство экземпляра каталога (config.paged): каталог
+  // показывается списком статей — карточки с обложками, поиск, пагинация.
+  const [paged, setPaged] = useState(Boolean((node.config as { paged?: boolean } | undefined)?.paged));
   const backdrop = useBackdropClose(onClose);
 
   // --- каталог страниц: состав и порядок ---
@@ -71,7 +74,7 @@ export function NavPropsDialog({
     api
       .navTree("personal")
       .then((tree) => {
-        if (alive) setAvailCards(htmlpageCards(tree.items ?? []));
+        if (alive) setAvailCards(blogCards(tree.items ?? []));
       })
       .catch(() => {
         /* список кандидатов необязателен */
@@ -125,6 +128,8 @@ export function NavPropsDialog({
         slug: slug.trim() || null,
       });
       if (isCatalog) {
+        const prevCfg = (node.config as Record<string, unknown> | undefined) ?? {};
+        await api.navUpdate(node.id, { config: { ...prevCfg, paged } });
         const items = (catalogItems ?? []).filter((b) => b.navId);
         await api.catalogSaveTree(node.id, items);
         const def = defaultPage && items.some((b) => b.navId === defaultPage) ? defaultPage : null;
@@ -193,11 +198,24 @@ export function NavPropsDialog({
 
         {isCatalog ? (
           <div className="nav-props-catalog">
+            <label className="switch-row" style={{ marginTop: 14 }}>
+              <span className="switch-text">
+                <span>Страничный режим</span>
+                <span className="field-hint">каталог как блог: карточки статей с обложками, поиск и пагинация</span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={paged}
+                onChange={(e) => setPaged(e.target.checked)}
+              />
+            </label>
             <h4 style={{ margin: "14px 0 6px" }}>Страницы каталога</h4>
             {catalogItems === null ? (
               <div className="muted">Загрузка…</div>
             ) : catalogItems.length === 0 ? (
-              <div className="muted">Страниц пока нет — добавьте htmlpage-страницы ниже.</div>
+              <div className="muted">Страниц пока нет — добавьте страницы блога ниже.</div>
             ) : (
               <ol className="nav-props-pages">
                 {catalogItems.map((b, i) => (

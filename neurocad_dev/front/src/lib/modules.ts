@@ -138,15 +138,23 @@ export function matchModulePage(pathname: string): ModuleMatch | null {
 function matchPath(pattern: string, pathname: string): Record<string, string> | null {
   const want = pattern.split("/").filter(Boolean);
   const got = pathname.split("/").filter(Boolean);
-  if (want.length !== got.length) return null;
+  // последний сегмент вида :slug* — «остаток пути» (несколько сегментов),
+  // напр. /blog/p/:slug* ловит slug со слешами: 20261216/011129
+  const rest = want.length > 0 && want[want.length - 1].endsWith("*");
+  const fixed = rest ? want.slice(0, -1) : want;
+  if (rest ? got.length < fixed.length : got.length !== fixed.length) return null;
   const params: Record<string, string> = {};
-  for (let i = 0; i < want.length; i += 1) {
-    const segment = want[i];
+  for (let i = 0; i < fixed.length; i += 1) {
+    const segment = fixed[i];
     if (segment.startsWith(":")) {
       params[segment.slice(1)] = decodeURIComponent(got[i]);
     } else if (segment !== got[i]) {
       return null;
     }
+  }
+  if (rest) {
+    const name = want[want.length - 1].slice(1, -1);
+    params[name] = got.slice(fixed.length).map((s) => decodeURIComponent(s)).join("/");
   }
   return params;
 }

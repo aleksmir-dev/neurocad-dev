@@ -92,10 +92,10 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         if user is None and not guest_nav:
             guest_items: list[dict[str, Any]] = []
             try:
-                from neurocad_dev.htmlpage.router import landing_items as _landing
+                from neurocad_dev.blog.router import landing_items as _landing
 
                 guest_items = await _landing(session, manager, Viewer(None))
-            except Exception:  # noqa: BLE001 — htmlpage необязателен
+            except Exception:  # noqa: BLE001 — blog необязателен
                 guest_items = []
             # главная посадочная (с чего начинать гостю на «/»): карточка со
             # slug «landing», а не просто первая в списке меню (первой может

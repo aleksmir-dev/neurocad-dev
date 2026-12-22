@@ -9,7 +9,7 @@
 
 export type CatalogBranch = {
   title: string;
-  /** id карточки htmlpage (сервер отдаёт snake_case, API-слой — camelCase) */
+  /** id карточки блога (сервер отдаёт snake_case, API-слой — camelCase) */
   navId?: number;
   children?: CatalogBranch[];
 };
@@ -25,12 +25,12 @@ export type CatalogSidebar = {
   menu?: CatalogSidebarMenuItem[];
 } | null;
 
-/** Пункт меню со slug → путь: с «/» — как есть, иначе страница /htmlpage/p/<slug>. */
+/** Пункт меню со slug → путь: с «/» — как есть, иначе страница /blog/p/<slug>. */
 export function catalogMenuPath(slug: string): string {
   const s = (slug || "").trim();
   if (!s) return "#";
   if (s.startsWith("/")) return s;
-  return `/htmlpage/p/${encodeURIComponent(s.replace(/^\/+/, ""))}`;
+  return `/blog/p/${encodeURIComponent(s.replace(/^\/+/, ""))}`;
 }
 
 type Listener = (state: CatalogSidebar) => void;

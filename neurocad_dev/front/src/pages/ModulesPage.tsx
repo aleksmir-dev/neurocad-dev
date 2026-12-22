@@ -5,7 +5,7 @@
 // Что видно:
 //   • суперадмину — все модули из /core/modules (название, описание, версия,
 //     присутствует ли в коде), со ссылкой «Создать карточку» в Навигатор для
-//     модулей-страниц (htmlpage);
+//     модулей-страниц (blog);
 //   • остальным — модули их ролей из /api/menu (то, что реально доступно).
 //
 // Карточка-экземпляр модуля создаётся в Навигаторе: модуль — класс,
@@ -23,7 +23,7 @@ type MenuItem = { key: string; title: string; path: string; icon?: string };
 
 /** Модули, экран которых — страница (карточка открывает её). */
 const PAGE_MODULES: Record<string, string> = {
-  htmlpage: "Страница создаётся и правится ассистентом в чате",
+  blog: "Страницы статей: создаёт и правит ассистент в чате",
 };
 
 export function ModulesPage() {
@@ -91,7 +91,7 @@ export function ModulesPage() {
                 title={
                   <span className="module-card-title">
                     {m.title}
-                    {m.name === "htmlpage" ? <Badge kind="accent">библиотека</Badge> : null}
+                    {m.name === "blog" ? <Badge kind="accent">библиотека</Badge> : null}
                     {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
                   </span>
                 }
@@ -103,8 +103,8 @@ export function ModulesPage() {
                 </div>
                 <div className="module-card-foot">
                   <code className="faint">{m.name}</code>
-                  {m.name === "htmlpage" && isAdmin ? (
-                    <Button size="sm" variant="primary" onClick={() => navigate("/", { state: { createModule: "htmlpage" } })}>
+                  {m.name === "blog" && isAdmin ? (
+                    <Button size="sm" variant="primary" onClick={() => navigate("/", { state: { createModule: "blog" } })}>
                       Создать карточку
                     </Button>
                   ) : null}

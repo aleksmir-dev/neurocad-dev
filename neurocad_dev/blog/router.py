@@ -1,15 +1,15 @@
-# neurocad_dev/htmlpage/router.py
+# neurocad_dev/blog/router.py
 
-"""``/htmlpage`` — модуль «HTML-страница»: CRUD страницы + инструменты LLM.
+"""``/blog`` — модуль «Блог» (страницы статей): CRUD страницы + инструменты LLM.
 
-Данные живут в одной таблице модуля ``nc_htmlpage_pages`` с колонкой
+Данные живут в одной таблице модуля ``nc_blog_pages`` с колонкой
 ``nav_id`` (экземпляр — строка): ``(nav_id, id, title, html, updated_at)``.
 Одна карточка — один набор страниц (``WHERE nav_id = ?``).
 
 Права: читать страницу можно при ``access(can_read)`` на карточку (владелец,
 суперадмин, роль на карточке/общий домен), писать — при ``can_write``.
 
-Инструменты LLM (их вызывает чат при ``tool_use`` — см. ``/htmlpage/tools``):
+Инструменты LLM (их вызывает чат при ``tool_use`` — см. ``/blog/tools``):
 ``html_page_get``, ``html_page_set``, ``html_page_append``. Сам редактор в UI
 не нужен: страницу создаёт и правит модель по просьбе пользователя в чате.
 """
@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,14 +35,14 @@ from neurocad_dev.back.nav.service import Viewer
 
 __all__ = ["MODULE_NAME", "TITLE", "ICON", "UI_PATH", "MENU", "PAGES_TABLE", "ensure_pages_table", "build_router", "build_public_router", "tools"]
 
-MODULE_NAME = "htmlpage"
-TITLE = "HTML-страница"
+MODULE_NAME = "blog"
+TITLE = "Блог"
 VERSION = "0.1.0"
-DESCRIPTION = "Страница, которую создаёт и правит ассистент из чата"
+DESCRIPTION = "Страницы статей: создаёт и правит ассистент из чата"
 ICON = "code"
-UI_PATH = "/htmlpage"
+UI_PATH = "/blog"
 
-#: Меню модуля «HTML-страница» (одинаково для всех экземпляров): назад в
+#: Меню модуля «Блог» (одинаково для всех экземпляров): назад в
 #: Навигатор своего webapp + сама страница (текущая карточка).
 MENU: list[dict[str, object]] = [
     {"key": "navigator", "title": "Навигатор", "path": "/", "icon": "grid", "end": True},
@@ -50,7 +50,7 @@ MENU: list[dict[str, object]] = [
 
 #: таблица страниц модуля: одна таблица на модуль, экземпляр — колонкой nav_id
 #: (вместо отдельных таблиц с префиксом элемента).
-PAGES_TABLE = "nc_htmlpage_pages"
+PAGES_TABLE = "nc_blog_pages"
 
 
 def _now() -> str:
@@ -91,7 +91,7 @@ async def _node(session: AsyncSession, nav_id: int) -> NavNode:
     if node is None or node.is_delete:
         raise HTTPException(status_code=404, detail="Карточка не найдена")
     if node.module != MODULE_NAME:
-        raise HTTPException(status_code=400, detail="Карточка не относится к модулю «HTML-страница»")
+        raise HTTPException(status_code=400, detail="Карточка не относится к модулю «Блог»")
     return node
 
 
@@ -135,16 +135,52 @@ async def ensure_pages_table(session: AsyncSession) -> None:
             "title TEXT, "
             "html TEXT, "
             "updated_at TEXT, "
+            "views INTEGER NOT NULL DEFAULT 0, "
             "PRIMARY KEY (nav_id, id))"
         )
     )
+    # старая таблица без счётчика просмотров — добавить колонку
+    try:
+        await session.execute(
+            text(f"ALTER TABLE {PAGES_TABLE} ADD COLUMN views INTEGER NOT NULL DEFAULT 0")
+        )
+    except Exception:  # noqa: BLE001 — колонка уже есть
+        pass
     await session.commit()
+
+
+async def _bump_views(session: AsyncSession, nav_id: int, page_id: str = "index") -> int:
+    """+1 просмотр страницы карточки (для страничного режима каталога)."""
+    await ensure_pages_table(session)
+    await session.execute(
+        text(
+            f"UPDATE {PAGES_TABLE} SET views = COALESCE(views, 0) + 1 "
+            "WHERE nav_id = :nav AND id = :id"
+        ),
+        {"nav": nav_id, "id": page_id},
+    )
+    await session.commit()
+    res = await session.execute(
+        text(f"SELECT views FROM {PAGES_TABLE} WHERE nav_id = :nav AND id = :id"),
+        {"nav": nav_id, "id": page_id},
+    )
+    v = res.scalar()
+    return int(v or 0)
+
+
+async def _views_of(session: AsyncSession, nav_id: int, page_id: str = "index") -> int:
+    await ensure_pages_table(session)
+    res = await session.execute(
+        text(f"SELECT views FROM {PAGES_TABLE} WHERE nav_id = :nav AND id = :id"),
+        {"nav": nav_id, "id": page_id},
+    )
+    return int(res.scalar() or 0)
 
 
 async def _rows(session: AsyncSession, nav_id: int) -> list[dict[str, Any]]:
     await ensure_pages_table(session)
     result = await session.execute(
-        text(f"SELECT nav_id, id, title, html, updated_at FROM {PAGES_TABLE} WHERE nav_id = :nav ORDER BY id"),
+        text(f"SELECT nav_id, id, title, html, updated_at, views FROM {PAGES_TABLE} WHERE nav_id = :nav ORDER BY id"),
         {"nav": nav_id},
     )
     return [dict(row._mapping) for row in result]
@@ -153,7 +189,7 @@ async def _rows(session: AsyncSession, nav_id: int) -> list[dict[str, Any]]:
 async def _get_page(session: AsyncSession, nav_id: int, page_id: str = "index") -> dict[str, Any] | None:
     await ensure_pages_table(session)
     result = await session.execute(
-        text(f"SELECT nav_id, id, title, html, updated_at FROM {PAGES_TABLE} WHERE nav_id = :nav AND id = :id"),
+        text(f"SELECT nav_id, id, title, html, updated_at, views FROM {PAGES_TABLE} WHERE nav_id = :nav AND id = :id"),
         {"nav": nav_id, "id": page_id},
     )
     row = result.mappings().first()
@@ -190,7 +226,7 @@ def _tool_specs() -> list[dict[str, Any]]:
         {
             "name": "html_page_get",
             "description": (
-                "Прочитать текущую HTML-страницу карточки модуля «HTML-страница». "
+                "Прочитать текущую HTML-страницу карточки модуля «Блог». "
                 "Возвращает title и html (или пустую строку, если страницы ещё нет)."
             ),
             "input_schema": {
@@ -339,7 +375,7 @@ def _to_div_html(html: str) -> str:
 def _inject_top_nav(html: str) -> str:
     """Ссылки /... из iframe-страницы открывать в основном окне SPA.
 
-    В iframe (/htmlpage/render/<id>) <a href="/..."> по умолчанию
+    В iframe (/blog/render/<id>) <a href="/..."> по умолчанию
     грузит SPA внутри iframe; скрипт-перехватчик ведёт переход в основное
     окно (вместе с allow-top-navigation-by-user-activation в sandbox),
     напр. «Попробовать бесплатно» открывает полноэкранный чат /assistent.
@@ -359,14 +395,14 @@ def _inject_top_nav(html: str) -> str:
 
 def _page_url(slug: str) -> str:
     """Публичный адрес страницы — под префиксом модуля (не в корне URL)."""
-    return f"/htmlpage/p/{slug.strip('/')}"
+    return f"/blog/p/{slug.strip('/')}"
 
 
 async def landing_items(session: AsyncSession, manager: AuthManager, viewer: Viewer) -> list[dict[str, Any]]:
     """HTML-страницы со ``slug``, доступные зрителю (для меню посадочных).
 
     Возвращает ``[{key, title, path, url, slug, icon}]`` — ``path`` это
-    публичный адрес страницы (``/htmlpage/p/<slug>``).
+    публичный адрес страницы (``/blog/p/<slug>``).
     """
     svc = manager.nav_service(session)
     rows = (
@@ -418,12 +454,26 @@ async def _find_by_slug(session: AsyncSession, slug: str) -> NavNode | None:
 def build_public_router(manager: AuthManager) -> APIRouter:
     """Публичные адреса HTML-страниц.
 
-    Основной адрес — под префиксом модуля: ``/htmlpage/p/<slug>``.
+    Основной адрес — под префиксом модуля: ``/blog/p/<slug>``.
     Старый ``/page/<slug>`` (как на neurocad.ru) отвечает 301-редиректом на новый.
-    ``GET /htmlpage/landing`` — публичный список посадочных страниц, доступных
+    ``GET /blog/landing`` — публичный список посадочных страниц, доступных
     гостю (для меню в левой панели).
     """
-    router = APIRouter(tags=["htmlpage-public"])
+    router = APIRouter(tags=["blog-public"])
+
+    @router.get("/htmlpage/p/{slug:path}", include_in_schema=False)
+    async def legacy_htmlpage_page(slug: str) -> Any:
+        """Старый адрес /htmlpage/p/<slug> → 301 на /blog/p/<slug>."""
+        from fastapi.responses import RedirectResponse
+
+        return RedirectResponse(url=f"/blog/p/{slug.strip('/')}", status_code=301)
+
+    @router.get("/htmlpage/landing", include_in_schema=False)
+    async def legacy_htmlpage_landing() -> Any:
+        """Старый адрес /htmlpage/landing → 301 на /blog/landing."""
+        from fastapi.responses import RedirectResponse
+
+        return RedirectResponse(url="/blog/landing", status_code=301)
 
     @router.get("/page/{slug:path}", include_in_schema=False)
     async def legacy_page_slug(
@@ -431,7 +481,7 @@ def build_public_router(manager: AuthManager) -> APIRouter:
         request: Request,
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
     ):
-        """Старый корневой адрес /page/<slug> → 301 на /htmlpage/p/<slug>."""
+        """Старый корневой адрес /page/<slug> → 301 на /blog/p/<slug>."""
         from fastapi.responses import RedirectResponse
 
         node = await _find_by_slug(session, slug)
@@ -439,7 +489,7 @@ def build_public_router(manager: AuthManager) -> APIRouter:
             raise HTTPException(status_code=404, detail="Page not found")
         return RedirectResponse(url=_page_url(slug), status_code=301)
 
-    @router.get("/htmlpage/landing", include_in_schema=False)
+    @router.get("/blog/landing", include_in_schema=False)
     async def landing_list(
         request: Request,
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
@@ -469,13 +519,13 @@ def build_public_router(manager: AuthManager) -> APIRouter:
             "default_slug": default_slug,
         }
 
-    @router.get("/htmlpage/landing/{slug:path}", include_in_schema=False)
+    @router.get("/blog/landing/{slug:path}", include_in_schema=False)
     async def landing_one(
         slug: str,
         request: Request,
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
     ) -> dict[str, Any]:
-        """Одна посадочная по slug: карточка htmlpage для рендера в SPA (iframe)."""
+        """Одна посадочная по slug: карточка blog для рендера в SPA."""
         mgr: AuthManager = request.app.state.auth
         who = await _viewer(request, session)
         node = await _find_by_slug(session, slug)
@@ -493,15 +543,29 @@ def build_public_router(manager: AuthManager) -> APIRouter:
             "nav_id": node.id,
             "title": node.name or node.slug,
             "url": _page_url(node.slug or ""),
-            "render_url": f"/htmlpage/render/{node.id}",
+            "render_url": f"/blog/render/{node.id}",
             "html": _to_div_html(raw_html),
         }
+
+    @router.get("/blog/{slug:path}", include_in_schema=False)
+    async def blog_short_url(
+        slug: str,
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> Any:
+        """Короткий адрес статьи /blog/<slug> (напр. /blog/20261216/011129) → 301
+        на канонический /blog/p/<slug>."""
+        from fastapi.responses import RedirectResponse
+
+        node = await _find_by_slug(session, slug)
+        if node is None:
+            raise HTTPException(status_code=404, detail="Page not found")
+        return RedirectResponse(url=_page_url(slug), status_code=301)
 
     return router
 
 
 def build_router(manager: AuthManager) -> APIRouter:
-    router = APIRouter(prefix="/htmlpage", tags=["htmlpage"])
+    router = APIRouter(prefix="/blog", tags=["blog"])
 
     @router.get("/tools")
     async def tool_list() -> dict[str, Any]:
@@ -580,6 +644,32 @@ def build_router(manager: AuthManager) -> APIRouter:
         # не кешировать iframe-страницу: правки (контент/фон/стили) видны сразу
         return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
+    @router.get("/cover/{nav_id}.svg", include_in_schema=False)
+    async def cover_svg(
+        nav_id: int,
+        request: Request,
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> Response:
+        """SVG-обложка статьи (карточки): детерминированно по slug/id, без текста."""
+        node, _ = await _access(request, session, nav_id)
+        from neurocad_dev.blog.svg_art import svg_bytes
+
+        seed = (node.slug or "").strip() or f"card-{node.id}"
+        svg = svg_bytes(seed, node.name or "", variant="card", with_text=False)
+        return Response(svg, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+    @router.post("/view")
+    async def page_view(
+        request: Request,
+        nav_id: int = Query(..., description="ID карточки (nav_id)"),
+        page_id: str = Query("index"),
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+    ) -> dict[str, Any]:
+        """+1 просмотр страницы (счётчик для карточек страничного режима каталога)."""
+        await _access(request, session, nav_id)
+        views = await _bump_views(session, nav_id, page_id)
+        return {"ok": True, "views": views}
+
     @router.get("/div/{nav_id}", include_in_schema=False)
     async def div_html(
         nav_id: int,
@@ -596,7 +686,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         return {"html": _to_div_html(raw), "title": node.name or ""}
 
     # ---- инструменты LLM ------------------------------------------------
-    # Клиент чата (tool-loop) вызывает POST /htmlpage/tools/call с именем
+    # Клиент чата (tool-loop) вызывает POST /blog/tools/call с именем
     # инструмента и его input; права проверяются по карточке из input.nav_id.
 
     @router.post("/tools/call")

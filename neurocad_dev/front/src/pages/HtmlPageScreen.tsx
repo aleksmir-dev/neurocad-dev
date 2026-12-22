@@ -1,11 +1,11 @@
 // neurocad_dev/front/src/pages/HtmlPageScreen.tsx
 //
-// Экран модуля «HTML-страница» (/core/htmlpage/<navId>).
+// Экран модуля «Блог» (/core/blog/<navId>).
 //
 // Редактора у модуля нет: страницу создаёт и правит ассистент из чата
 // (инструменты html_page_get / html_page_set / html_page_append через
-// /htmlpage/tools/call). Экран только ПОКАЗЫВАЕТ страницу прямо в div
-// (HtmlPageBody, без iframe) — HTML приходит из /htmlpage/div/{navId}.
+// /blog/tools/call). Экран только ПОКАЗЫВАЕТ страницу прямо в div
+// (HtmlPageBody, без iframe) — HTML приходит из /blog/div/{navId}.
 
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -147,12 +147,12 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
   );
 };
 
-/** Регистрируем экран для маршрута /core/htmlpage/:navId. */
+/** Регистрируем экран для маршрута /core/blog/:navId. */
 export const HtmlPageScreenModule = defineModule({
-  name: "htmlpage",
+  name: "blog",
   title: "HTML-страница",
   pages: {
-    "/core/htmlpage/:navId": (props) => <HtmlPageView {...props} />,
+    "/core/blog/:navId": (props) => <HtmlPageView {...props} />,
   },
 });
 

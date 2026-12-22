@@ -9,7 +9,7 @@
         {"title": "Руководство", "children": [{"title": "Установка", "nav_id": 13}]}
     ]}
 
-* ветка с ``nav_id`` — ссылка на карточку модуля ``htmlpage`` (контент — там);
+* ветка с ``nav_id`` — ссылка на карточку модуля ``blog`` (контент — там);
 * ветка с ``children`` — папка каталога (``nav_id`` может не быть);
 * меню модуля — один пункт: название каталога (``title``) → дерево страниц.
 
@@ -17,9 +17,9 @@
   ``catalog_get_tree``     — прочитать дерево каталога;
   ``catalog_set_tree``     — записать дерево целиком (JSON);
   ``catalog_from_folder``  — построить каталог из папки навигатора
-                             (создать карточки htmlpage для её карточек);
-  ``catalog_add_page``     — создать карточку htmlpage и добавить в дерево;
-  ``catalog_link_page``    — прицепить существующую карточку htmlpage;
+                             (создать карточки blog для её карточек);
+  ``catalog_add_page``     — создать карточку blog и добавить в дерево;
+  ``catalog_link_page``    — прицепить существующую карточку blog;
   ``catalog_move``         — перенести ветку (по пути или nav_id);
   ``catalog_remove``       — убрать ветку из дерева (карточка остаётся).
 
@@ -34,7 +34,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.manager import AuthManager
@@ -254,7 +254,7 @@ class FromFolderIn(BaseModel):
 class AddPageIn(BaseModel):
     title: str
     parent_nav_id: int | None = None
-    """если True — карточка htmlpage создаётся в навигаторе под этим родителем-папкой"""
+    """если True — карточка blog создаётся в навигаторе под этим родителем-папкой"""
 
 
 class LinkPageIn(BaseModel):
@@ -338,6 +338,59 @@ async def _get_row(session: AsyncSession, nav_id: int) -> dict[str, Any]:
     }
 
 
+def _page_nodes_order(items: list[dict[str, Any]]) -> list[int]:
+    """nav_id страниц каталога в порядке дерева (обход в глубину)."""
+    out: list[int] = []
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        nid = it.get("nav_id")
+        if isinstance(nid, int):
+            out.append(nid)
+        kids = it.get("children")
+        if isinstance(kids, list):
+            out.extend(_page_nodes_order(kids))
+    return out
+
+
+async def entries_for_tree(session: AsyncSession, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Страницы каталога (плоско, в порядке дерева) с данными для карточек:
+    ``{nav_id, title, description, slug, date, views, cover}``."""
+    from neurocad_dev.back.nav.models import NavNode
+    from neurocad_dev.blog.router import _views_of
+
+    ids = _page_nodes_order(items)
+    if not ids:
+        return []
+    rows = (
+        await session.execute(select(NavNode).where(NavNode.id.in_(ids), NavNode.is_delete.is_(False)))
+    ).scalars().all()
+    by_id = {n.id: n for n in rows}
+    out: list[dict[str, Any]] = []
+    for nid in ids:
+        node = by_id.get(nid)
+        if node is None:
+            continue
+        views = 0
+        try:
+            views = await _views_of(session, node.id)
+        except Exception:  # noqa: BLE001 — таблицы страниц может ещё не быть
+            views = 0
+        created = getattr(node, "created_at", None)
+        out.append(
+            {
+                "nav_id": node.id,
+                "title": node.name or "",
+                "description": node.description or "",
+                "slug": node.slug or "",
+                "date": created.isoformat() if created else None,
+                "views": views,
+                "cover": f"/blog/cover/{node.id}.svg",
+            }
+        )
+    return out
+
+
 async def _put_row(session: AsyncSession, nav_id: int, title: str | None, tree: dict[str, Any]) -> dict[str, Any]:
     await ensure_table(session)
     current = await _get_row(session, nav_id)
@@ -375,7 +428,7 @@ def _tool_specs() -> list[dict[str, Any]]:
             "name": "catalog_set_tree",
             "description": (
                 "Заменить дерево каталога целиком. items — ветки {title, nav_id?, children?}; "
-                "nav_id — карточка модуля htmlpage."
+                "nav_id — карточка модуля blog."
             ),
             "input_schema": {
                 "type": "object",
@@ -389,7 +442,7 @@ def _tool_specs() -> list[dict[str, Any]]:
             "name": "catalog_from_folder",
             "description": (
                 "Построить каталог из папки навигатора: для каждой карточки папки создать карточку "
-                "htmlpage и включить её в дерево (вложенные папки — вложенные ветки). "
+                "blog и включить её в дерево (вложенные папки — вложенные ветки). "
                 "Если folder_id не задан — из текущего дерева навигатора."
             ),
             "input_schema": {
@@ -415,7 +468,7 @@ def _tool_specs() -> list[dict[str, Any]]:
             "input_schema": {
                 "type": "object",
                 "properties": {
-                    "page_nav_id": {"type": "integer", "description": "nav_id карточки htmlpage"},
+                    "page_nav_id": {"type": "integer", "description": "nav_id карточки blog"},
                     "title": {"type": "string", "description": "Подпись в дереве (по умолчанию имя карточки)"},
                     "parent_nav_id": {"type": "integer", "description": "Ветка-родитель в дереве"},
                 },
@@ -445,7 +498,7 @@ def _tool_specs() -> list[dict[str, Any]]:
         },
         {
             "name": "catalog_remove",
-            "description": "Убрать ветку из дерева каталога (сама карточка htmlpage остаётся в навигаторе).",
+            "description": "Убрать ветку из дерева каталога (сама карточка blog остаётся в навигаторе).",
             "input_schema": {
                 "type": "object",
                 "properties": {"nav_id": {"type": "integer"}},
@@ -484,14 +537,25 @@ def build_router(manager: AuthManager) -> APIRouter:
         # название экземпляра — из имени карточки (его меняют в навигаторе);
         # row["title"] — старый заголовок из nc_catalog_trees (fallback)
         title = node.name or row["title"] or "Каталог"
+        # свойства экземпляра (config карточки): «страничный режим» — каталог
+        # показывается списком статей (карточки с обложками и пагинацией)
+        try:
+            cfg = json.loads(node.config) if node.config else {}
+        except (TypeError, ValueError):
+            cfg = {}
+        paged = bool(cfg.get("paged")) if isinstance(cfg, dict) else False
+        items = row["tree"].get("items") or []
         return {
             "nav_id": nav_id,
             "title": title,
+            "description": node.description or "",
             "can_write": bool(access.can_write),
             "tree": row["tree"],
             "default_nav_id": row["tree"].get("default_nav_id"),
             "random_start": await random_start_enabled(session, manager),
             "sidebar": await get_sidebar_menu(session),
+            "paged": paged,
+            "entries": await entries_for_tree(session, items) if paged else [],
         }
 
     @router.get("/lookup")
@@ -644,7 +708,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             created = await nav_service(session).create(
                 who,
                 name=title,
-                module="htmlpage",
+                module="blog",
                 parent_id=(args.get("parent_nav_id") or (node.parent_id if node.parent_id else None)),
                 card_type="card",
             )
@@ -666,7 +730,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         if payload.name == "catalog_link_page":
             page_nav_id = int(args.get("page_nav_id") or 0)
             page = await session.get(NavNode, page_nav_id)
-            if page is None or page.is_delete or page.module != "htmlpage":
+            if page is None or page.is_delete or page.module != "blog":
                 raise HTTPException(status_code=400, detail="Это не карточка «HTML-страница»")
             title = str(args.get("title") or page.name)
             branch = {"title": title, "nav_id": page_nav_id}
@@ -755,7 +819,7 @@ def build_router(manager: AuthManager) -> APIRouter:
                     if r.card_type in ("folder", "link"):
                         kids = await build(r.id)
                         branches.append({"title": r.name, "children": kids} if kids else {"title": r.name})
-                    elif r.module == "htmlpage":
+                    elif r.module == "blog":
                         branches.append({"title": r.name, "nav_id": r.id})
                     elif r.module == "webapp":
                         # чужой webapp не раскрываем (он непрозрачен)

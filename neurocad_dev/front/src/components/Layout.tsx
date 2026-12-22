@@ -104,7 +104,7 @@ function sectionTitle(pathname: string): string {
   const core = /^\/core\/([^/]+)\//.exec(pathname);
   if (core) {
     const name = decodeURIComponent(core[1]);
-    if (name === "htmlpage") return "HTML-страница";
+    if (name === "blog") return "Блог";
     if (name === "catalog") return "Каталог страниц";
     if (name === "webapp") return "WebApp";
     return name.charAt(0).toUpperCase() + name.slice(1);
@@ -217,13 +217,13 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   const [catalog, setCatalog] = useState<CatalogSidebar>(() => catalogSidebar());
   useEffect(() => subscribeCatalogSidebar(setCatalog), []);
 
-  // Экземпляр «HTML-страница» (/core/htmlpage/<id>): если карточка не входит
+  // Экземпляр «Блог» (/core/blog/<id>): если карточка не входит
   // в каталог (сирота) — у страницы нет левого меню, а «Настройки» внизу
   // сайдбара открывают свойства карточки (NavPropsDialog).
   const [hpInst, setHpInst] = useState(() => htmlPageInstance());
   useEffect(() => subscribeHtmlPageInstance(setHpInst), []);
   const orphanHtml =
-    instModule === "htmlpage" && instNavId !== null && hpInst?.navId === instNavId && hpInst.catalogNavId === null;
+    instModule === "blog" && instNavId !== null && hpInst?.navId === instNavId && hpInst.catalogNavId === null;
   const [orphanNode, setOrphanNode] = useState<NavNode | null>(null);
   const [cardProps, setCardProps] = useState<NavNode | null>(null);
   useEffect(() => {
@@ -313,7 +313,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       } as MenuItem & { depth?: number }));
       // Меню leftsidebar настраивается в Настройках каталога (вкладка «Меню
       // (leftsidebar)»): строка «Страницы каталога» разворачивается в дерево
-      // страниц, остальные — пункты со slug (страница /htmlpage/p/<slug> или
+      // страниц, остальные — пункты со slug (страница /blog/p/<slug> или
       // путь с «/»). Без настроек — как раньше: только дерево страниц.
       const cfg = catalog.menu;
       if (!cfg || cfg.length === 0) return [{ ...nav }, ...treeItems];
@@ -332,9 +332,9 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       return out;
     }
     if (instModule && instModule !== "webapp" && instNavId !== null) {
-      // «HTML-страница»: если связана с каталогом — экран каталога открывается
+      // «Блог»: если связана с каталогом — экран каталога открывается
       // сам (со своим меню); если нет — левого меню нет вообще.
-      if (instModule === "htmlpage") return [];
+      if (instModule === "blog") return [];
       // Экран экземпляра модуля (/core/<module>/<navId>): левое меню своё у
       // каждого модуля — объявленное им (MENU в module.py, :navId подставляется
       // номером экземпляра). Не объявлено — только «Навигатор» (выход).
