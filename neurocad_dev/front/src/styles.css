@@ -320,6 +320,15 @@ textarea {
   background: #fff;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+/* список выбора — «рука», а не стрелка */
+select,
+.select {
+  cursor: pointer;
+}
+select:disabled,
+.select:disabled {
+  cursor: default;
+}
 .input:hover,
 .select:hover {
   border-color: #c3cddb;
