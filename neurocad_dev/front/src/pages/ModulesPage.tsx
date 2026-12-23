@@ -17,7 +17,7 @@ import { useNavigate } from "react-router-dom";
 
 import { api, type ModuleInfo } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Alert, Badge, Button, Card, CardBody, CardHeader, Empty, Loading } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardBody, Empty, Loading } from "@/components/ui";
 import { errorText } from "@/lib/hooks";
 
 type MenuItem = { key: string; title: string; path: string; icon?: string };
@@ -144,16 +144,16 @@ export function ModulesPage() {
           <div className="modules-grid">
             {shown.map((m) => (
               <Card key={m.name} className="module-card">
-                <CardHeader
-                  title={
-                    <span className="module-card-title">
-                      {m.title}
-                      {m.builtin ? <Badge kind="accent">библиотека</Badge> : null}
-                      {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
-                    </span>
-                  }
-                  aside={m.version ? <span className="faint">v{m.version}</span> : undefined}
-                />
+                <div className="card-header module-card-head">
+                  <div className="module-card-head-row">
+                    <span className="card-title module-card-name">{m.title}</span>
+                    {m.version ? <span className="faint module-card-ver">v{m.version}</span> : null}
+                  </div>
+                  <div className="module-card-badges">
+                    {m.builtin ? <Badge kind="accent">библиотека</Badge> : null}
+                    {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
+                  </div>
+                </div>
                 <CardBody className="stack-sm">
                   <div className="muted">
                     {m.description ||

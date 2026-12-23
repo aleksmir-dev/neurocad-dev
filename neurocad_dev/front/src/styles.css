@@ -2117,6 +2117,37 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
   gap: 10px;
 }
 .module-card-title { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Шапка карточки модуля: строка 1 — название + версия, строка 2 — бейджи
+   (всегда вторая строка, даже если бейджей нет: высота шапки у всех карточек одинаковая). */
+.module-card-head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 12px 18px 10px;
+}
+.module-card-head-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.module-card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.module-card-ver { flex: none; font-size: 13px; }
+.module-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 20px; /* место под бейджи всегда — высота шапки одинаковая */
+}
 .module-card-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   margin-top: 4px;
