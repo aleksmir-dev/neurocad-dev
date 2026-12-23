@@ -94,9 +94,10 @@ export function ModulesPage() {
   });
 
   return (
-    <div className="page">
+    <div className="page modules-page">
+      {/* Фильтр закреплён: прокручиваются только карточки ниже */}
       {isAdmin && items && items.length > 0 ? (
-        <div className="page-head page-head--slim">
+        <div className="modules-filter">
           <div className="tabs" role="tablist" aria-label="Фильтр модулей">
             {FILTERS.map((f) => (
               <button
@@ -113,64 +114,66 @@ export function ModulesPage() {
           </div>
         </div>
       ) : null}
-      {error ? <Alert kind="error">{error}</Alert> : null}
-      {!items && !error ? (
-        <Card>
-          <CardBody>
-            <Loading label="Загрузка модулей…" />
-          </CardBody>
-        </Card>
-      ) : null}
-      {items && items.length === 0 && !error ? (
-        <Card>
-          <CardBody>
-            <Empty
-              title="Модулей пока нет"
-              description="Модули появляются, когда их подключает проект или библиотека."
-            />
-          </CardBody>
-        </Card>
-      ) : null}
-      {items && items.length > 0 && shown.length === 0 ? (
-        <Card>
-          <CardBody>
-            <Empty title="В этом фильтре модулей нет" description="Выберите другой фильтр." />
-          </CardBody>
-        </Card>
-      ) : null}
-      {items && shown.length > 0 ? (
-        <div className="modules-grid">
-          {shown.map((m) => (
-            <Card key={m.name} className="module-card">
-              <CardHeader
-                title={
-                  <span className="module-card-title">
-                    {m.title}
-                    {m.builtin ? <Badge kind="accent">библиотека</Badge> : null}
-                    {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
-                  </span>
-                }
-                aside={m.version ? <span className="faint">v{m.version}</span> : undefined}
+      <div className="modules-scroll">
+        {error ? <Alert kind="error">{error}</Alert> : null}
+        {!items && !error ? (
+          <Card>
+            <CardBody>
+              <Loading label="Загрузка модулей…" />
+            </CardBody>
+          </Card>
+        ) : null}
+        {items && items.length === 0 && !error ? (
+          <Card>
+            <CardBody>
+              <Empty
+                title="Модулей пока нет"
+                description="Модули появляются, когда их подключает проект или библиотека."
               />
-              <CardBody className="stack-sm">
-                <div className="muted">
-                  {m.description ||
-                    (m.builtin ? BUILTIN_LABELS[m.name] : PAGE_MODULES[m.name]) ||
-                    "Модуль платформы."}
-                </div>
-                <div className="module-card-foot">
-                  <code className="faint">{m.name}</code>
-                  {m.name === "blog" && isAdmin ? (
-                    <Button size="sm" variant="primary" onClick={() => navigate("/", { state: { createModule: "blog" } })}>
-                      Создать карточку
-                    </Button>
-                  ) : null}
-                </div>
-              </CardBody>
-            </Card>
-          ))}
-        </div>
-      ) : null}
+            </CardBody>
+          </Card>
+        ) : null}
+        {items && items.length > 0 && shown.length === 0 ? (
+          <Card>
+            <CardBody>
+              <Empty title="В этом фильтре модулей нет" description="Выберите другой фильтр." />
+            </CardBody>
+          </Card>
+        ) : null}
+        {items && shown.length > 0 ? (
+          <div className="modules-grid">
+            {shown.map((m) => (
+              <Card key={m.name} className="module-card">
+                <CardHeader
+                  title={
+                    <span className="module-card-title">
+                      {m.title}
+                      {m.builtin ? <Badge kind="accent">библиотека</Badge> : null}
+                      {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
+                    </span>
+                  }
+                  aside={m.version ? <span className="faint">v{m.version}</span> : undefined}
+                />
+                <CardBody className="stack-sm">
+                  <div className="muted">
+                    {m.description ||
+                      (m.builtin ? BUILTIN_LABELS[m.name] : PAGE_MODULES[m.name]) ||
+                      "Модуль платформы."}
+                  </div>
+                  <div className="module-card-foot">
+                    <code className="faint">{m.name}</code>
+                    {m.name === "blog" && isAdmin ? (
+                      <Button size="sm" variant="primary" onClick={() => navigate("/", { state: { createModule: "blog" } })}>
+                        Создать карточку
+                      </Button>
+                    ) : null}
+                  </div>
+                </CardBody>
+              </Card>
+            ))}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

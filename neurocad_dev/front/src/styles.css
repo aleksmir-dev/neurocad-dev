@@ -2068,6 +2068,24 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 .legal-text { white-space: pre-wrap; line-height: 1.65; }
 
 /* ---- «Модули»: каталог модулей платформы -------------------------------- */
+/* Страница целиком: фильтр закреплён сверху, прокручиваются только карточки. */
+.main:has(> .page.modules-page) { overflow: hidden; padding-bottom: 0; }
+.main > .page.modules-page {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.modules-filter { flex: none; padding: 0 0 10px; }
+.modules-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 12px;
+  /* тонкая полоса прокрутки, не перекрывает карточки */
+  scrollbar-width: thin;
+}
 .modules-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
