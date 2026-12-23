@@ -99,6 +99,10 @@ class AuthManager:
             "after_register": [],
             "after_verify": [],
         }
+        #: шина событий проекта (aai_core.events): ``event_hooks[event]`` —
+        #: список async fn(payload) -> None; например событие ``usage``
+        #: (расход токенов) слушает модуль billing.
+        self.event_hooks: dict[str, list[Callable[..., Awaitable[Any]]]] = {}
 
     # ---- services ----------------------------------------------------
 
