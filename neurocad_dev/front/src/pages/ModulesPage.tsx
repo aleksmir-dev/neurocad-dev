@@ -52,12 +52,36 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "third", label: "Сторонние" },
 ];
 
+/** Выбранный фильтр помним в браузере — после F5 восстанавливается. */
+const FILTER_STORAGE_KEY = "nc.modules.filter.v1";
+
+function readFilter(): Filter {
+  try {
+    const raw = window.localStorage.getItem(FILTER_STORAGE_KEY);
+    if (raw === "all" || raw === "library" || raw === "third") return raw;
+  } catch {
+    /* localStorage недоступен — фильтр по умолчанию */
+  }
+  return "all";
+}
+
+function saveFilter(value: Filter): void {
+  try {
+    window.localStorage.setItem(FILTER_STORAGE_KEY, value);
+  } catch {
+    /* не сохранилось — не страшно */
+  }
+}
+
 export function ModulesPage() {
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [items, setItems] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(readFilter);
+  useEffect(() => {
+    saveFilter(filter);
+  }, [filter]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -106,7 +130,10 @@ export function ModulesPage() {
                 role="tab"
                 aria-selected={filter === f.key}
                 className={`tab${filter === f.key ? " active" : ""}`}
-                onClick={() => setFilter(f.key)}
+                onClick={() => {
+                  setFilter(f.key);
+                  saveFilter(f.key);
+                }}
               >
                 {f.label}
               </button>
