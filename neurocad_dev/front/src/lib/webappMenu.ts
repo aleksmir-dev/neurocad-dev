@@ -19,8 +19,16 @@ export const ROOT_NAV_ID = 0;
 /** Запасная копия декларации — если /webapp/meta недоступен. */
 export const WEBAPP_MENU_FALLBACK: WebappMenuItem[] = [
   { key: "navigator", title: "Навигатор", path: "/", icon: "grid", end: true },
+  { key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview", icon: "shield", admin: true },
   { key: "users", title: "Пользователи", path: "/core/webapp/:navId/users", icon: "users", admin: true },
   { key: "roles", title: "Роли", path: "/core/webapp/:navId/roles", icon: "key", admin: true },
+  { key: "auth", title: "Авторизация", path: "/core/webapp/:navId/auth", icon: "shield", admin: true },
+  { key: "modules", title: "Модули", path: "/modules", icon: "grid", admin: true },
+  { key: "mail", title: "Почта", path: "/core/webapp/:navId/mail", icon: "file", admin: true },
+  { key: "llm", title: "LLM", path: "/core/webapp/:navId/llm", icon: "sliders", admin: true },
+  { key: "chat", title: "Чат", path: "/core/webapp/:navId/chat", icon: "chat", admin: true },
+  { key: "legal", title: "Legal", path: "/core/webapp/:navId/legal", icon: "file", admin: true },
+  { key: "domains", title: "Домены", path: "/core/webapp/:navId/domains", icon: "grid", admin: true },
   { key: "settings", title: "Настройки", path: "/core/webapp/:navId/settings", icon: "sliders", admin: true },
   { key: "profile", title: "Профиль", path: "/core/webapp/:navId/profile", icon: "user" },
 ];

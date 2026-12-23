@@ -95,6 +95,12 @@ function sectionTitle(pathname: string): string {
     if (section === "settings") return "Настройки";
     if (section === "profile") return "Профиль";
     if (section === "overview") return "Обзор";
+    if (section === "auth") return "Авторизация";
+    if (section === "mail") return "Почта";
+    if (section === "llm") return "LLM";
+    if (section === "legal") return "Legal";
+    if (section === "domains") return "Домены";
+    if (section === "chat") return "Чат";
     if (!section) return "Навигатор";
     return section;
   }
@@ -260,6 +266,41 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         default: return <IconGrid size={16} />;
       }
     };
+    // Суперадмин: единое меню приложения — одинаковое в Навигаторе и во всех
+    // разделах (Авторизация, Почта, LLM, Чат, Legal, Домены, Модули, ...).
+    // Вход в дочернее приложение (enteredWebappNavId) — пункт «Выйти из приложения».
+    if (isAdmin) {
+      const base = webappNavId;
+      const appItems: MenuItem[] = [
+        { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
+        { to: menuPath({ key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview" }, base), label: "Обзор", icon: <IconShield size={16} />, end: true },
+        { to: menuPath({ key: "users", title: "Пользователи", path: "/core/webapp/:navId/users" }, base), label: "Пользователи", icon: <IconUsers size={16} /> },
+        { to: menuPath({ key: "roles", title: "Роли", path: "/core/webapp/:navId/roles" }, base), label: "Роли", icon: <IconKey size={16} /> },
+        { to: menuPath({ key: "auth", title: "Авторизация", path: "/core/webapp/:navId/auth" }, base), label: "Авторизация", icon: <IconShield size={16} /> },
+        { to: "/modules", label: "Модули", icon: <IconModules size={16} /> },
+        { to: menuPath({ key: "mail", title: "Почта", path: "/core/webapp/:navId/mail" }, base), label: "Почта", icon: <IconFile size={16} /> },
+        { to: menuPath({ key: "llm", title: "LLM", path: "/core/webapp/:navId/llm" }, base), label: "LLM", icon: <IconSliders size={16} /> },
+        { to: menuPath({ key: "chat", title: "Чат", path: "/core/webapp/:navId/chat" }, base), label: "Чат", icon: <IconChat size={16} /> },
+        { to: menuPath({ key: "legal", title: "Legal", path: "/core/webapp/:navId/legal" }, base), label: "Legal", icon: <IconFile size={16} /> },
+        { to: menuPath({ key: "domains", title: "Домены", path: "/core/webapp/:navId/domains" }, base), label: "Домены", icon: <IconGrid size={16} /> },
+      ];
+      if (enteredWebappNavId > 0) {
+        appItems.push({
+          to: "#exit-webapp",
+          label: "Выйти из приложения",
+          icon: <IconLogout size={16} />,
+          onClick: () => {
+            void api.webappExit().finally(() => window.location.assign("/?nav=1"));
+          },
+        });
+      }
+      // меню экрана модуля (напр. /core/catalog/5) не перебиваем: там MENU модуля
+      if (instModule && instModule !== "webapp" && instNavId !== null && !catalog) {
+        // пусть решает ветка ниже (меню модуля)
+      } else {
+        return appItems;
+      }
+    }
     if (inWebapp) {
       const mapped = webappMenu
         .filter((item) => !item.admin || isAdmin)
@@ -270,7 +311,6 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           end: item.end,
           key: item.key,
         }));
-      // «Навигатор» — всегда первым пунктом любого меню
       const nav = mapped.filter((m) => m.key === "navigator");
       const rest = mapped.filter((m) => m.key !== "navigator");
       return [...nav, ...rest];
@@ -290,29 +330,8 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
     ];
     // «Модули» — не для гостя (это служебный каталог модулей, только вошедшим)
-    if (!isGuestUser) {
+    if (!isGuestUser && !isAdmin) {
       items.push({ to: "/modules", label: "Модули", icon: <IconModules size={16} /> });
-    }
-    if (isAdmin) {
-      const base = webappNavId;
-      // Модули в общем левом меню не перечисляем: экземпляры модулей живут в
-      // «Навигаторе», а у экрана экземпляра — своё меню модуля (см. ниже).
-      items.push(
-        { to: menuPath({ key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview" }, base), label: "Обзор", icon: <IconShield size={16} />, end: true },
-        { to: menuPath({ key: "users", title: "Пользователи", path: "/core/webapp/:navId/users" }, base), label: "Пользователи", icon: <IconUsers size={16} /> },
-        { to: menuPath({ key: "roles", title: "Роли", path: "/core/webapp/:navId/roles" }, base), label: "Роли", icon: <IconKey size={16} /> },
-      );
-      if (enteredWebappNavId > 0) {
-        // вход в дочернее приложение как его суперадмин — вернуться в корень
-        items.push({
-          to: "#exit-webapp",
-          label: "Выйти из приложения",
-          icon: <IconLogout size={16} />,
-          onClick: () => {
-            void api.webappExit().finally(() => window.location.assign("/?nav=1"));
-          },
-        });
-      }
     }
     if (catalogNavId !== null || catalog) {
       // перехват меню каталогом: «Навигатор» + дерево страниц (название
@@ -408,7 +427,10 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   // «Настройки» внизу сайдбара: внутри модуля — строго настройки этого модуля
   // (если модуль их объявил; иначе пункта нет). Настройки всего приложения —
   // только вне модулей (в «Навигаторе» и на служебных страницах).
-  const appSettingsLink = isAdmin && currentModule === null;
+  // «Настройки» внизу сайдбара: суперадмин — настройки приложения, обычный
+  // пользователь — свои (тема). Внутри модуля (со своими настройками) —
+  // шестерёнка модуля, как было.
+  const appSettingsLink = currentModule === null;
 
   return (
     <StatusProvider value={setStatus}>

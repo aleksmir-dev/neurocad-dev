@@ -30,8 +30,16 @@ ROOT_NAV_ID = 0
 #: активным экземпляром. ``admin`` — пункт только для администратора экземпляра.
 MENU: list[dict[str, object]] = [
     {"key": "navigator", "title": "Навигатор", "path": "/", "icon": "grid", "end": True},
+    {"key": "overview", "title": "Обзор", "path": "/core/webapp/:navId/overview", "icon": "shield", "admin": True},
     {"key": "users", "title": "Пользователи", "path": "/core/webapp/:navId/users", "icon": "users", "admin": True},
     {"key": "roles", "title": "Роли", "path": "/core/webapp/:navId/roles", "icon": "key", "admin": True},
+    {"key": "auth", "title": "Авторизация", "path": "/core/webapp/:navId/auth", "icon": "shield", "admin": True},
+    {"key": "modules", "title": "Модули", "path": "/modules", "icon": "grid", "admin": True},
+    {"key": "mail", "title": "Почта", "path": "/core/webapp/:navId/mail", "icon": "file", "admin": True},
+    {"key": "llm", "title": "LLM", "path": "/core/webapp/:navId/llm", "icon": "sliders", "admin": True},
+    {"key": "chat", "title": "Чат", "path": "/core/webapp/:navId/chat", "icon": "chat", "admin": True},
+    {"key": "legal", "title": "Legal", "path": "/core/webapp/:navId/legal", "icon": "file", "admin": True},
+    {"key": "domains", "title": "Домены", "path": "/core/webapp/:navId/domains", "icon": "grid", "admin": True},
     {"key": "settings", "title": "Настройки", "path": "/core/webapp/:navId/settings", "icon": "sliders", "admin": True},
     {"key": "profile", "title": "Профиль", "path": "/core/webapp/:navId/profile", "icon": "user"},
 ]

@@ -30,6 +30,7 @@ import "./pages/WebappScreen";
 // Экран модуля «Каталог страниц» (/core/catalog/:navId[/page/:pageNavId]).
 import "./pages/CatalogScreen";
 import "./styles.css";
+import { applyTheme } from "./lib/theme";
 
 // Чат — часть оболочки (порт assistent-ai): панель справа на всех экранах.
 // Регистрируем виджет до рендера, чтобы ChatDock отрисовал его сразу.
@@ -39,6 +40,9 @@ registerChatWidget(ChatDockWidget);
 export function exposeRegistry(): void {
   window.neurocadInstallModule = installModule;
 }
+
+/** Применить сохранённую тему (светлая/тёмная/системная) до первого рендера. */
+applyTheme();
 
 export function AppShell(): ReactNode {
   return (

@@ -9,7 +9,10 @@ import { api } from "./lib/api";
 import { useAuth } from "./lib/auth";
 import { Card, Loading } from "./components/ui";
 import { AdminOverviewPage, AdminUsersPage } from "./pages/AdminPages";
-import { AdminSettingsPage } from "./pages/SettingsPage";
+import { AdminSettingsPage, UserSettingsPage } from "./pages/SettingsPage";
+import { SectionSettingsPage } from "./pages/SettingsSectionsPage";
+import { ChatInfoPage } from "./pages/ChatInfoPage";
+import { DomainsPage } from "./pages/DomainsPage";
 import { AdminRolesPage } from "./pages/AdminRolesPage";
 import { ModulesPage } from "./pages/ModulesPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -22,6 +25,13 @@ import { ModuleSettingsPage } from "./pages/ModuleSettingsPage";
 import { LegalPage } from "./pages/LegalPage";
 import { Layout } from "./components/Layout";
 import { matchModulePage } from "./lib/modules";
+
+/** «Настройки»: суперадмину — настройки приложения, пользователю — тема. */
+function SettingsRoute() {
+  const { isAdmin, loading } = useAuth();
+  if (loading) return <Card><Loading label="Загрузка…" /></Card>;
+  return isAdmin ? <AdminSettingsPage /> : <UserSettingsPage />;
+}
 
 /** "/" is public: a guest without a session still sees the shared catalogue,
  *  unless the project turned the guest navigator off — then the guest is sent
@@ -184,11 +194,62 @@ export function AppRoutes() {
             </RequireAuth>
           }
         />
+        <Route path="core/webapp/:navId/settings" element={<SettingsRoute />} />
+        {/* Разделы приложения (меню суперадмина): у каждого — свои настройки */}
         <Route
-          path="core/webapp/:navId/settings"
+          path="core/webapp/:navId/auth"
           element={
             <RequireAuth admin>
-              <AdminSettingsPage />
+              <SectionSettingsPage section="auth" />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="core/webapp/:navId/mail"
+          element={
+            <RequireAuth admin>
+              <SectionSettingsPage
+                section="mail"
+                hint="SMTP — отправка писем платформы (подтверждение e-mail, восстановление пароля, уведомления) и адрес сайта для ссылок в письмах."
+              />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="core/webapp/:navId/llm"
+          element={
+            <RequireAuth admin>
+              <SectionSettingsPage
+                section="llm"
+                hint="LLM-провайдер для чата-поддержки и модулей, которые обращаются к модели (ассистент, писатель, агенты)."
+              />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="core/webapp/:navId/legal"
+          element={
+            <RequireAuth admin>
+              <SectionSettingsPage
+                section="legal"
+                hint="Тексты документов подвала: политика конфиденциальности, пользовательское соглашение, правила, контакты (/legal/:doc)."
+              />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="core/webapp/:navId/domains"
+          element={
+            <RequireAuth admin>
+              <DomainsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="core/webapp/:navId/chat"
+          element={
+            <RequireAuth admin>
+              <ChatInfoPage />
             </RequireAuth>
           }
         />
