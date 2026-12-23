@@ -100,6 +100,15 @@ def _module_meta(name: str) -> dict[str, Any]:
     }
 
 
+#: Встроенные модули библиотеки neurocad-dev (лежат не в app/core проекта).
+LIBRARY_MODULES: tuple[str, ...] = ("webapp", "blog", "catalog", "htmltemplate")
+
+
+def library_module_names() -> set[str]:
+    """Имена модулей, поставляемых библиотекой neurocad-dev."""
+    return set(LIBRARY_MODULES)
+
+
 def module_settings_definitions(name: str) -> list[dict[str, Any]]:
     """Объявления настроек модуля (``SETTINGS`` в module.py) или пустой список."""
     doc = _MODULE_DOCS.get(name)

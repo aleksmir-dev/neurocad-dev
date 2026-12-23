@@ -60,18 +60,25 @@ def _meta(package: str, name: str) -> tuple[str, str]:
     (``__init__.py``, ``module.py`` or ``<name>.py``) — the ``Module`` wrapper
     carries no such attributes.
     """
+    title, version, _description = _meta_full(package, name)
+    return title, version
+
+
+def _meta_full(package: str, name: str) -> tuple[str, str, str]:
+    """``(title, version, description)`` модуля из его документа."""
     try:
         module = load_module(package, name)
     except Exception as exc:  # a broken module must not stop the app
         logger.warning("module %s could not be imported: %s", name, exc)
-        return name, ""
+        return name, "", ""
     document = module.document
     title = getattr(document, "TITLE", None) or getattr(document, "title", None) or name
+    description = getattr(document, "DESCRIPTION", None) or getattr(document, "description", None) or ""
     # версия: package.json модуля (источник истины) → VERSION в module.py
     from neurocad_dev.core.versioning import module_dir, module_version
 
     version = module_version(document, module_dir(name, package))
-    return str(title)[:200], str(version)[:32]
+    return str(title)[:200], str(version)[:32], str(description)[:500]
 
 
 class ModuleCatalog:
@@ -87,7 +94,7 @@ class ModuleCatalog:
         now = utcnow()
 
         for name in present:
-            title, version = _meta(package, name)
+            title, version, description = _meta_full(package, name)
             row = rows.get(name)
             if row is None:
                 self.session.add(
@@ -95,6 +102,7 @@ class ModuleCatalog:
                         name=name,
                         title=title,
                         version=version,
+                        description=description or None,
                         is_present=True,
                         last_synced_at=now,
                     )
@@ -102,6 +110,8 @@ class ModuleCatalog:
             else:
                 row.title = title
                 row.version = version
+                if description and not row.description:
+                    row.description = description
                 row.is_present = True
                 row.last_synced_at = now
 
@@ -129,9 +139,11 @@ class ModuleCatalog:
                 row = rows2.get(name)
                 if row is None:
                     continue
-                title, version = _meta(package, name)
+                title, version, description = _meta_full(package, name)
                 row.title = title
                 row.version = version
+                if description and not row.description:
+                    row.description = description
                 row.is_present = True
                 row.last_synced_at = now
             await self.session.commit()

@@ -2068,6 +2068,17 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 .legal-text { white-space: pre-wrap; line-height: 1.65; }
 
 /* ---- «Модули»: каталог модулей платформы -------------------------------- */
+/* Разделы «Модули библиотеки neurocad-dev» и «Модули проекта» */
+.stack-lg { display: flex; flex-direction: column; gap: 18px; }
+.modules-section { display: flex; flex-direction: column; gap: 8px; }
+.modules-section-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+.modules-section-title .faint { font-weight: 400; }
 .modules-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));

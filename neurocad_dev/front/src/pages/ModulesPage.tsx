@@ -3,9 +3,11 @@
 // Пункт меню «Модули»: каталог модулей платформы и их экранов.
 //
 // Что видно:
-//   • суперадмину — все модули из /core/modules (название, описание, версия,
-//     присутствует ли в коде), со ссылкой «Создать карточку» в Навигатор для
-//     модулей-страниц (blog);
+//   • суперадмину — все модули из /core/modules, разделённые на два раздела:
+//     «Модули библиотеки neurocad-dev» (встроенные: blog, catalog,
+//     htmltemplate, webapp — помечены бейджем «библиотека») и «Модули проекта»
+//     (то, что лежит в app/core проекта), со ссылкой «Создать карточку» в
+//     Навигатор для модулей-страниц (blog);
 //   • остальным — модули их ролей из /api/menu (то, что реально доступно).
 //
 // Карточка-экземпляр модуля создаётся в Навигаторе: модуль — класс,
@@ -21,15 +23,76 @@ import { errorText } from "@/lib/hooks";
 
 type MenuItem = { key: string; title: string; path: string; icon?: string };
 
+type Row = {
+  name: string;
+  title: string;
+  description?: string | null;
+  version?: string;
+  present?: boolean;
+  builtin?: boolean;
+};
+
 /** Модули, экран которых — страница (карточка открывает её). */
 const PAGE_MODULES: Record<string, string> = {
   blog: "Страницы статей: создаёт и правит ассистент в чате",
 };
 
+/** Подписи встроенных модулей библиотеки, если описание не пришло. */
+const BUILTIN_LABELS: Record<string, string> = {
+  webapp: "Приложение целиком: навигатор, пользователи, роли, настройки, вход",
+  blog: "Страницы статей: создаёт и правит ассистент в чате",
+  catalog: "Дерево страниц (оглавление): ссылается на карточки «Блог»; правка — агентом из чата",
+  htmltemplate: "Базовый HTML-шаблон страниц: шапка, типографика и слот для содержимого",
+};
+
+function ModuleGrid({
+  items,
+  isAdmin,
+  onCreate,
+}: {
+  items: Row[];
+  isAdmin: boolean;
+  onCreate: (name: string) => void;
+}) {
+  return (
+    <div className="modules-grid">
+      {items.map((m) => (
+        <Card key={m.name} className="module-card">
+          <CardHeader
+            title={
+              <span className="module-card-title">
+                {m.title}
+                {m.builtin ? <Badge kind="accent">библиотека</Badge> : null}
+                {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
+              </span>
+            }
+            aside={m.version ? <span className="faint">v{m.version}</span> : undefined}
+          />
+          <CardBody className="stack-sm">
+            <div className="muted">
+              {m.description ||
+                (m.builtin ? BUILTIN_LABELS[m.name] : PAGE_MODULES[m.name]) ||
+                "Модуль проекта."}
+            </div>
+            <div className="module-card-foot">
+              <code className="faint">{m.name}</code>
+              {m.name === "blog" && isAdmin ? (
+                <Button size="sm" variant="primary" onClick={() => onCreate("blog")}>
+                  Создать карточку
+                </Button>
+              ) : null}
+            </div>
+          </CardBody>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 export function ModulesPage() {
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
-  const [items, setItems] = useState<{ name: string; title: string; description?: string | null; version?: string; present?: boolean }[] | null>(null);
+  const [items, setItems] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -44,6 +107,7 @@ export function ModulesPage() {
             description: r.description,
             version: r.version,
             present: r.isPresent,
+            builtin: !!r.isBuiltin,
           })),
         );
       } else {
@@ -59,6 +123,11 @@ export function ModulesPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const createCard = (name: string) => navigate("/", { state: { createModule: name } });
+
+  const builtin = (items ?? []).filter((m) => m.builtin);
+  const project = (items ?? []).filter((m) => !m.builtin);
 
   return (
     <div className="page">
@@ -83,36 +152,30 @@ export function ModulesPage() {
           </CardBody>
         </Card>
       ) : null}
-      {items && items.length > 0 ? (
-        <div className="modules-grid">
-          {items.map((m) => (
-            <Card key={m.name} className="module-card">
-              <CardHeader
-                title={
-                  <span className="module-card-title">
-                    {m.title}
-                    {m.name === "blog" ? <Badge kind="accent">библиотека</Badge> : null}
-                    {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
-                  </span>
-                }
-                aside={m.version ? <span className="faint">v{m.version}</span> : undefined}
-              />
-              <CardBody className="stack-sm">
-                <div className="muted">
-                  {m.description || PAGE_MODULES[m.name] || "Модуль платформы."}
-                </div>
-                <div className="module-card-foot">
-                  <code className="faint">{m.name}</code>
-                  {m.name === "blog" && isAdmin ? (
-                    <Button size="sm" variant="primary" onClick={() => navigate("/", { state: { createModule: "blog" } })}>
-                      Создать карточку
-                    </Button>
-                  ) : null}
-                </div>
-              </CardBody>
-            </Card>
-          ))}
+
+      {isAdmin && items && items.length > 0 ? (
+        <div className="stack-lg">
+          {builtin.length > 0 ? (
+            <section className="modules-section">
+              <h2 className="modules-section-title">
+                Модули библиотеки neurocad-dev <span className="faint">· {builtin.length}</span>
+              </h2>
+              <ModuleGrid items={builtin} isAdmin={isAdmin} onCreate={createCard} />
+            </section>
+          ) : null}
+          {project.length > 0 ? (
+            <section className="modules-section">
+              <h2 className="modules-section-title">
+                Модули проекта <span className="faint">· {project.length}</span>
+              </h2>
+              <ModuleGrid items={project} isAdmin={isAdmin} onCreate={createCard} />
+            </section>
+          ) : null}
         </div>
+      ) : null}
+
+      {!isAdmin && items && items.length > 0 ? (
+        <ModuleGrid items={project.length ? project : items} isAdmin={isAdmin} onCreate={createCard} />
       ) : null}
     </div>
   );

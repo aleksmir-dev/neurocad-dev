@@ -428,8 +428,10 @@ def build_router(manager: AuthManager) -> APIRouter:
         admin: User = Depends(manager.current_admin()),  # noqa: B008
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
     ) -> list[ModuleOut]:
+        from neurocad_dev.back.nav.service import library_module_names
         from neurocad_dev.webapp.module import MODULE_NAME as WEBAPP
 
+        builtin_names = library_module_names()
         rows = (await session.execute(select(NavModule).order_by(NavModule.name))).scalars().all()
         out: list[ModuleOut] = []
         for row in rows:
@@ -444,6 +446,7 @@ def build_router(manager: AuthManager) -> APIRouter:
                     description=row.description,
                     is_present=row.is_present,
                     is_system=row.name == WEBAPP,
+                    is_builtin=row.name in builtin_names,
                     menu=meta.get("menu") if isinstance(meta.get("menu"), list) else None,
                 )
             )

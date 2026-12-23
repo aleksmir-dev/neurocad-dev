@@ -333,6 +333,8 @@ class ModuleOut(BaseModel):
     is_present: bool
     #: встроенный/неудаляемый модуль (webapp: без него нет платформы)
     is_system: bool = False
+    #: модуль из библиотеки neurocad-dev (blog, catalog, htmltemplate, webapp)
+    is_builtin: bool = False
     #: декларация меню модуля (одинакова для всех экземпляров)
     menu: list[dict[str, object]] | None = None
 

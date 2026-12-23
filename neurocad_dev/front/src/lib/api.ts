@@ -183,6 +183,8 @@ export interface ModuleInfo {
   version: string;
   description: string | null;
   isPresent: boolean;
+  /** модуль из библиотеки neurocad-dev (blog, catalog, htmltemplate, webapp) */
+  isBuiltin?: boolean;
 }
 
 export interface MenuResponse {
