@@ -3,11 +3,10 @@
 // Пункт меню «Модули»: каталог модулей платформы и их экранов.
 //
 // Что видно:
-//   • суперадмину — все модули из /core/modules, разделённые на два раздела:
-//     «Модули библиотеки neurocad-dev» (встроенные: blog, catalog,
-//     htmltemplate, webapp — помечены бейджем «библиотека») и «Модули проекта»
-//     (то, что лежит в app/core проекта), со ссылкой «Создать карточку» в
-//     Навигатор для модулей-страниц (blog);
+//   • суперадмину — все модули из /core/modules (название, описание, версия,
+//     присутствует ли в коде; встроенные помечены бейджем «библиотека»),
+//     с фильтром «Все / Библиотека neurocad-dev / Сторонние» и ссылкой
+//     «Создать карточку» в Навигатор для модулей-страниц (blog);
 //   • остальным — модули их ролей из /api/menu (то, что реально доступно).
 //
 // Карточка-экземпляр модуля создаётся в Навигаторе: модуль — класс,
@@ -32,6 +31,8 @@ type Row = {
   builtin?: boolean;
 };
 
+type Filter = "all" | "library" | "third";
+
 /** Модули, экран которых — страница (карточка открывает её). */
 const PAGE_MODULES: Record<string, string> = {
   blog: "Страницы статей: создаёт и правит ассистент в чате",
@@ -45,55 +46,18 @@ const BUILTIN_LABELS: Record<string, string> = {
   htmltemplate: "Базовый HTML-шаблон страниц: шапка, типографика и слот для содержимого",
 };
 
-function ModuleGrid({
-  items,
-  isAdmin,
-  onCreate,
-}: {
-  items: Row[];
-  isAdmin: boolean;
-  onCreate: (name: string) => void;
-}) {
-  return (
-    <div className="modules-grid">
-      {items.map((m) => (
-        <Card key={m.name} className="module-card">
-          <CardHeader
-            title={
-              <span className="module-card-title">
-                {m.title}
-                {m.builtin ? <Badge kind="accent">библиотека</Badge> : null}
-                {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
-              </span>
-            }
-            aside={m.version ? <span className="faint">v{m.version}</span> : undefined}
-          />
-          <CardBody className="stack-sm">
-            <div className="muted">
-              {m.description ||
-                (m.builtin ? BUILTIN_LABELS[m.name] : PAGE_MODULES[m.name]) ||
-                "Модуль проекта."}
-            </div>
-            <div className="module-card-foot">
-              <code className="faint">{m.name}</code>
-              {m.name === "blog" && isAdmin ? (
-                <Button size="sm" variant="primary" onClick={() => onCreate("blog")}>
-                  Создать карточку
-                </Button>
-              ) : null}
-            </div>
-          </CardBody>
-        </Card>
-      ))}
-    </div>
-  );
-}
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "all", label: "Все" },
+  { key: "library", label: "Библиотека neurocad-dev" },
+  { key: "third", label: "Сторонние" },
+];
 
 export function ModulesPage() {
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
   const [items, setItems] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
 
   const load = useCallback(async () => {
     setError(null);
@@ -124,16 +88,31 @@ export function ModulesPage() {
     void load();
   }, [load]);
 
-  const createCard = (name: string) => navigate("/", { state: { createModule: name } });
-
-  const builtin = (items ?? []).filter((m) => m.builtin);
-  const project = (items ?? []).filter((m) => !m.builtin);
+  const shown = (items ?? []).filter((m) => {
+    if (!isAdmin || filter === "all") return true;
+    return filter === "library" ? !!m.builtin : !m.builtin;
+  });
 
   return (
     <div className="page">
-      <div className="page-head page-head--slim">
-        <h1 className="page-title">Модули</h1>
-      </div>
+      {isAdmin && items && items.length > 0 ? (
+        <div className="page-head page-head--slim">
+          <div className="tabs" role="tablist" aria-label="Фильтр модулей">
+            {FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                role="tab"
+                aria-selected={filter === f.key}
+                className={`tab${filter === f.key ? " active" : ""}`}
+                onClick={() => setFilter(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
       {error ? <Alert kind="error">{error}</Alert> : null}
       {!items && !error ? (
         <Card>
@@ -152,30 +131,45 @@ export function ModulesPage() {
           </CardBody>
         </Card>
       ) : null}
-
-      {isAdmin && items && items.length > 0 ? (
-        <div className="stack-lg">
-          {builtin.length > 0 ? (
-            <section className="modules-section">
-              <h2 className="modules-section-title">
-                Модули библиотеки neurocad-dev <span className="faint">· {builtin.length}</span>
-              </h2>
-              <ModuleGrid items={builtin} isAdmin={isAdmin} onCreate={createCard} />
-            </section>
-          ) : null}
-          {project.length > 0 ? (
-            <section className="modules-section">
-              <h2 className="modules-section-title">
-                Модули проекта <span className="faint">· {project.length}</span>
-              </h2>
-              <ModuleGrid items={project} isAdmin={isAdmin} onCreate={createCard} />
-            </section>
-          ) : null}
-        </div>
+      {items && items.length > 0 && shown.length === 0 ? (
+        <Card>
+          <CardBody>
+            <Empty title="В этом фильтре модулей нет" description="Выберите другой фильтр." />
+          </CardBody>
+        </Card>
       ) : null}
-
-      {!isAdmin && items && items.length > 0 ? (
-        <ModuleGrid items={project.length ? project : items} isAdmin={isAdmin} onCreate={createCard} />
+      {items && shown.length > 0 ? (
+        <div className="modules-grid">
+          {shown.map((m) => (
+            <Card key={m.name} className="module-card">
+              <CardHeader
+                title={
+                  <span className="module-card-title">
+                    {m.title}
+                    {m.builtin ? <Badge kind="accent">библиотека</Badge> : null}
+                    {m.present === false ? <Badge kind="warn">нет в коде</Badge> : null}
+                  </span>
+                }
+                aside={m.version ? <span className="faint">v{m.version}</span> : undefined}
+              />
+              <CardBody className="stack-sm">
+                <div className="muted">
+                  {m.description ||
+                    (m.builtin ? BUILTIN_LABELS[m.name] : PAGE_MODULES[m.name]) ||
+                    "Модуль платформы."}
+                </div>
+                <div className="module-card-foot">
+                  <code className="faint">{m.name}</code>
+                  {m.name === "blog" && isAdmin ? (
+                    <Button size="sm" variant="primary" onClick={() => navigate("/", { state: { createModule: "blog" } })}>
+                      Создать карточку
+                    </Button>
+                  ) : null}
+                </div>
+              </CardBody>
+            </Card>
+          ))}
+        </div>
       ) : null}
     </div>
   );
