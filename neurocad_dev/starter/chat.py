@@ -162,6 +162,26 @@ def normalize_reminder(payload: dict[str, Any]) -> dict[str, Any]:
     return {**payload, "messages": out}
 
 
+def _sse_text_block(text: str) -> bytes:
+    """SSE-события с текстовым блоком для дописывания к ответу модели.
+
+    Отдельный блок с индексом 99 (как в старом assistent-ai.ru): чат
+    показывает ссылку на картинку или скачивание презентации.
+    """
+    return (
+        "event: content_block_start\n"
+        'data: {"type":"content_block_start","index":99,'
+        '"content_block":{"type":"text","text":""}}\n\n'
+        "event: content_block_delta\n"
+        'data: {"type":"content_block_delta","index":99,'
+        '"delta":{"type":"text_delta","text":'
+        + json.dumps("\n\n" + text, ensure_ascii=False)
+        + "}}\n\n"
+        "event: content_block_stop\n"
+        'data: {"type":"content_block_stop","index":99}\n\n'
+    ).encode("utf-8")
+
+
 def _parse_usage(buf: bytes) -> dict[str, Any] | None:
     """Достать usage из SSE-потока ответа модели (последнее событие с usage)."""
     import re as _re
@@ -408,6 +428,9 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
                                         content=verdict.get("body") or {"detail": "Лимит исчерпан"})
                 if verdict is False:
                     return _error(403, "Запрос отклонён")
+            # хуки могли поправить тело (например, дописать подсказку в system)
+            if isinstance(parsed_body, dict):
+                body = json.dumps(parsed_body, ensure_ascii=False).encode("utf-8")
 
         headers = upstream_headers(llm, beta=beta, accept=request.headers.get("accept", "text/event-stream"))
         try:
@@ -431,11 +454,39 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
 
         async def passthrough():
             buf = bytearray()  # копим для разбора usage (не больше лимита)
+            extra_sent = False  # блок хуков уже отдан (перед message_stop)
+
+            async def run_extra_hooks() -> bytes:
+                """after_stream: хуки возвращают текст для дописывания в ответ."""
+                if not is_message:
+                    return b""
+                text = ""
+                for hook in (getattr(manager, "chat_hooks", {}) or {}).get("after_stream", []):
+                    try:
+                        add = await hook(session, chat_user, path, parsed_body if isinstance(parsed_body, dict) else {})
+                    except Exception as exc:  # noqa: BLE001 — хук не должен ломать чат
+                        logger.warning("chat after_stream hook failed: %s", exc)
+                        continue
+                    if isinstance(add, str) and add:
+                        text += add
+                return _sse_text_block(text) if text else b""
+
             try:
                 async for chunk in upstream.aiter_raw():
+                    # Блок хуков (картинка/презентация) — ПЕРЕД message_stop:
+                    # после него чат уже закрывает сообщение и хвост не читает.
+                    if is_message and not extra_sent and b"message_stop" in chunk:
+                        extra_sent = True
+                        extra = await run_extra_hooks()
+                        if extra:
+                            yield extra
                     if is_message and len(buf) < 2_000_000:
                         buf.extend(chunk)
                     yield chunk
+                if is_message and not extra_sent:
+                    extra = await run_extra_hooks()
+                    if extra:
+                        yield extra
             finally:
                 await upstream.aclose()
                 await client.aclose()

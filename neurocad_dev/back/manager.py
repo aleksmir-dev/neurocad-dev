@@ -84,9 +84,13 @@ class AuthManager:
         #:   клиенту (статус/тело) вместо вызова модели;
         #: ``after_usage(session, user, usage: dict) -> None`` — после ответа
         #:   модели: учёт токенов (usage из SSE: input_tokens/output_tokens...).
+        #: ``after_stream(session, user, path, body) -> str | None`` — после
+        #:   ответа модели: вернул текст — он дописывается в ответ отдельным
+        #:   блоком (например, ссылка на картинку или .pptx).
         self.chat_hooks: dict[str, list[Callable[..., Awaitable[Any]]]] = {
             "before_message": [],
             "after_usage": [],
+            "after_stream": [],
         }
         #: хуки событий авторизации (проект): после регистрации и подтверждения
         #: почты — например, подарочный Pro. ``after_register(session, user)``,
