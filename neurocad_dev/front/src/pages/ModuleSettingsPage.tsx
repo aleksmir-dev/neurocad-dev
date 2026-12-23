@@ -14,12 +14,26 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 
 import { api } from "@/lib/api";
-import type { CatalogSidebarMenuItem, SettingDefinition, SettingsPayload } from "@/lib/api";
-import { Alert, Button, Card, CardBody, CardHeader, Loading, useToast } from "@/components/ui";
-import { IconX } from "@/components/icons";
+import type { CatalogSidebarMenuItem, NavNode, SettingDefinition, SettingsPayload } from "@/lib/api";
+import { Alert, Button, Card, CardBody, CardHeader, Field, Loading, useToast } from "@/components/ui";
+import { IconChevron, IconUp, IconX } from "@/components/icons";
 import { errorText } from "@/lib/hooks";
 import { SettingField, initialDraft, type Draft } from "@/lib/settingsFields";
 import { moduleForPath } from "@/lib/modules";
+import { flattenCatalog, type CatalogBranch } from "@/lib/catalog";
+
+/** Все карточки нужного модуля (рекурсивно) из дерева навигатора. */
+function cardsOf(items: NavNode[], module: string, kind: "card" | "folder" = "card"): NavNode[] {
+  const out: NavNode[] = [];
+  const walk = (list: NavNode[]) => {
+    for (const n of list) {
+      if (n.module === module && n.cardType === kind) out.push(n);
+      if (n.children?.length) walk(n.children);
+    }
+  };
+  walk(items);
+  return out;
+}
 
 /** Название модуля, для которого открыта страница настроек. */
 function moduleFromPath(pathname: string): string | null {
@@ -31,7 +45,7 @@ function moduleFromPath(pathname: string): string | null {
 /** У какого модуля есть вкладка «Меню (leftsidebar)». */
 const SIDEBAR_MENU_MODULES = new Set(["catalog"]);
 
-type Tab = "settings" | "sidebar";
+type Tab = "settings" | "sidebar" | "pages";
 
 export function ModuleSettingsPage() {
   const location = useLocation();
@@ -55,6 +69,24 @@ export function ModuleSettingsPage() {
     () => menuItems !== null && JSON.stringify(menuItems) !== JSON.stringify(menuSaved),
     [menuItems, menuSaved],
   );
+
+  // --- вкладка 3: «Страницы каталога» (состав, порядок, страничный режим) ---
+  const [catList, setCatList] = useState<NavNode[] | null>(null);
+  const [catId, setCatId] = useState<number | null>(null);
+  const [catPaged, setCatPaged] = useState(false);
+  const [catPagedSaved, setCatPagedSaved] = useState(false);
+  const [catItems, setCatItems] = useState<CatalogBranch[] | null>(null);
+  const [catItemsSaved, setCatItemsSaved] = useState<CatalogBranch[]>([]);
+  const [catDefault, setCatDefault] = useState<number | null>(null);
+  const [catDefaultSaved, setCatDefaultSaved] = useState<number | null>(null);
+  const [catAvail, setCatAvail] = useState<NavNode[]>([]);
+  const [catToAdd, setCatToAdd] = useState("");
+  const [catError, setCatError] = useState<string | null>(null);
+  const catDirty =
+    catItems !== null &&
+    (JSON.stringify(catItems) !== JSON.stringify(catItemsSaved) ||
+      catPaged !== catPagedSaved ||
+      catDefault !== catDefaultSaved);
 
   useEffect(() => {
     if (!module) return;
@@ -87,6 +119,86 @@ export function ModuleSettingsPage() {
   useEffect(() => {
     loadSidebarMenu();
   }, [loadSidebarMenu]);
+
+  // список экземпляров каталога + все карточки блога (для «добавить страницу»)
+  useEffect(() => {
+    if (!module || !SIDEBAR_MENU_MODULES.has(module)) return;
+    let alive = true;
+    api
+      .navTree("personal")
+      .then((tree) => {
+        if (!alive) return;
+        const cats = cardsOf(tree.items ?? [], "catalog");
+        setCatList(cats);
+        setCatAvail(cardsOf(tree.items ?? [], "blog"));
+        setCatId((prev) => prev ?? (cats[0]?.id ?? null));
+      })
+      .catch((err) => {
+        if (alive) setCatError(errorText(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [module]);
+
+  // выбранный экземпляр каталога → дерево / paged / страница по умолчанию
+  const loadCatalog = useCallback((id: number | null) => {
+    if (id === null) return;
+    let alive = true;
+    setCatError(null);
+    setCatItems(null);
+    Promise.all([api.catalogTree(id), api.navNode(id)])
+      .then(([res, node]) => {
+        if (!alive) return;
+        const flat = flattenCatalog(res.tree?.items ?? []).map((b) => ({ title: b.title, navId: b.navId }));
+        setCatItems(flat);
+        setCatItemsSaved(flat);
+        const def = res.defaultNavId ?? null;
+        setCatDefault(def);
+        setCatDefaultSaved(def);
+        const paged = Boolean((node.config as { paged?: boolean } | undefined)?.paged);
+        setCatPaged(paged);
+        setCatPagedSaved(paged);
+      })
+      .catch((err) => {
+        if (alive) setCatError(errorText(err));
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (tab !== "pages" || catId === null) return;
+    return loadCatalog(catId);
+  }, [tab, catId, loadCatalog]);
+
+  const catInTree = useMemo(
+    () => new Set((catItems ?? []).map((b) => b.navId).filter(Boolean) as number[]),
+    [catItems],
+  );
+  const catCandidates = useMemo(() => catAvail.filter((c) => !catInTree.has(c.id)), [catAvail, catInTree]);
+  const catMove = useCallback((index: number, dir: -1 | 1) => {
+    setCatItems((prev) => {
+      if (!prev) return prev;
+      const next = [...prev];
+      const j = index + dir;
+      if (j < 0 || j >= next.length) return prev;
+      [next[index], next[j]] = [next[j], next[index]];
+      return next;
+    });
+  }, []);
+  const catRemove = useCallback((index: number) => {
+    setCatItems((prev) => (prev ? prev.filter((_, i) => i !== index) : prev));
+  }, []);
+  const catAdd = useCallback(() => {
+    const id = Number(catToAdd);
+    if (!id) return;
+    const card = catAvail.find((c) => c.id === id);
+    if (!card) return;
+    setCatItems((prev) => [...(prev ?? []), { title: card.name, navId: card.id }]);
+    setCatToAdd("");
+  }, [catToAdd, catAvail]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, SettingDefinition[]>();
@@ -134,7 +246,7 @@ export function ModuleSettingsPage() {
   }
 
   const settingsDirty = dirty.size > 0;
-  const anyDirty = settingsDirty || menuDirty;
+  const anyDirty = settingsDirty || menuDirty || catDirty;
 
   async function save() {
     if (!module) return;
@@ -160,6 +272,26 @@ export function ModuleSettingsPage() {
         setMenuItems(items);
         setMenuSaved(items);
       }
+      if (hasSidebar && catDirty && catId !== null && catItems) {
+        if (catPaged !== catPagedSaved) {
+          const node = await api.navNode(catId);
+          const cfg = { ...((node.config as Record<string, unknown> | undefined) ?? {}), paged: catPaged };
+          await api.navUpdate(catId, { config: cfg });
+          setCatPagedSaved(catPaged);
+        }
+        const items = catItems.filter((b) => b.navId);
+        if (JSON.stringify(items) !== JSON.stringify(catItemsSaved.filter((b) => b.navId))) {
+          await api.catalogSaveTree(catId, items);
+          setCatItemsSaved(items);
+          setCatItems(items);
+        }
+        const def = catDefault && items.some((b) => b.navId === catDefault) ? catDefault : null;
+        if (def !== catDefaultSaved) {
+          await api.catalogSetDefault(catId, def);
+          setCatDefault(def);
+          setCatDefaultSaved(def);
+        }
+      }
       toast("Настройки сохранены", "success");
     } catch (err) {
       if (menuDirty) setMenuError(errorText(err));
@@ -174,8 +306,12 @@ export function ModuleSettingsPage() {
     setDraft(initialDraft(data!));
     setDirty(new Set());
     setMenuItems(menuSaved);
+    setCatItems(catItemsSaved);
+    setCatPaged(catPagedSaved);
+    setCatDefault(catDefaultSaved);
     setError(null);
     setMenuError(null);
+    setCatError(null);
   }
 
   async function reset(key: string) {
@@ -225,6 +361,17 @@ export function ModuleSettingsPage() {
             onClick={() => setTab("sidebar")}
           >
             Меню (leftsidebar)
+          </button>
+        ) : null}
+        {hasSidebar ? (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "pages"}
+            className={`tab${tab === "pages" ? " active" : ""}`}
+            onClick={() => setTab("pages")}
+          >
+            Страницы каталога
           </button>
         ) : null}
       </div>
@@ -343,6 +490,134 @@ export function ModuleSettingsPage() {
                   Slug — адрес страницы: <code>deepseek</code> → <code>/blog/p/deepseek</code>; путь с «/» (например{" "}
                   <code>/wallet</code>) открывается как есть.
                 </div>
+              </>
+            )}
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {tab === "pages" ? (
+        <Card className="settings-card">
+          <CardHeader title="Страницы каталога" />
+          <CardBody className="stack-sm">
+            {catError ? <Alert kind="error">{catError}</Alert> : null}
+            {catList === null ? (
+              <Loading label="Загрузка каталогов…" />
+            ) : catList.length === 0 ? (
+              <div className="muted">Экземпляров каталога нет — создайте карточку модуля «Каталог страниц» в Навигаторе.</div>
+            ) : (
+              <>
+                <Field label="Экземпляр каталога" htmlFor="cat-instance">
+                  <select
+                    id="cat-instance"
+                    className="input"
+                    style={{ maxWidth: 420 }}
+                    value={catId === null ? "" : String(catId)}
+                    onChange={(e) => setCatId(e.target.value ? Number(e.target.value) : null)}
+                  >
+                    {catList.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name} (#{c.id})
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <label className="switch-row" style={{ marginTop: 10 }}>
+                  <span className="switch-text">
+                    <span>Страничный режим</span>
+                    <span className="field-hint">каталог как блог: карточки статей с обложками, поиск и пагинация</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    checked={catPaged}
+                    onChange={(e) => setCatPaged(e.target.checked)}
+                  />
+                </label>
+                <h4 style={{ margin: "14px 0 6px" }}>Страницы</h4>
+                {catItems === null ? (
+                  <Loading label="Загрузка страниц…" />
+                ) : catItems.length === 0 ? (
+                  <div className="muted">Страниц пока нет — добавьте ниже.</div>
+                ) : (
+                  <ol className="nav-props-pages">
+                    {catItems.map((b, i) => (
+                      <li key={`${b.navId ?? b.title}-${i}`}>
+                        <span className="nav-props-page-title">{b.title}</span>
+                        {b.navId ? <span className="faint">#{b.navId}</span> : null}
+                        <span className="nav-props-page-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm btn-icon"
+                            title="Выше"
+                            aria-label="Выше"
+                            onClick={() => catMove(i, -1)}
+                            disabled={i === 0}
+                          >
+                            <IconUp size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm btn-icon"
+                            title="Ниже"
+                            aria-label="Ниже"
+                            onClick={() => catMove(i, 1)}
+                            disabled={i === catItems.length - 1}
+                          >
+                            <IconChevron size={14} className="nav-props-chevron-down" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm btn-icon"
+                            title="Убрать из каталога"
+                            aria-label="Убрать из каталога"
+                            onClick={() => catRemove(i)}
+                          >
+                            <IconX size={14} />
+                          </button>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <select
+                    className="input"
+                    style={{ height: 32, padding: "0 8px", fontSize: 13, width: 260 }}
+                    value={catToAdd}
+                    onChange={(e) => setCatToAdd(e.target.value)}
+                    aria-label="Добавить страницу"
+                  >
+                    <option value="">— Добавить страницу… —</option>
+                    {catCandidates.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Button size="sm" variant="ghost" onClick={catAdd} disabled={!catToAdd}>
+                    Добавить
+                  </Button>
+                </div>
+                <Field label="Страница по умолчанию (открывается при входе в каталог)" htmlFor="cat-default">
+                  <select
+                    id="cat-default"
+                    className="input"
+                    style={{ height: 32, padding: "0 8px", fontSize: 13, maxWidth: 320 }}
+                    value={catDefault ? String(catDefault) : ""}
+                    onChange={(e) => setCatDefault(e.target.value ? Number(e.target.value) : null)}
+                  >
+                    <option value="">Первая в списке</option>
+                    {(catItems ?? [])
+                      .filter((b) => b.navId)
+                      .map((b) => (
+                        <option key={b.navId} value={String(b.navId)}>
+                          {b.title}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
               </>
             )}
           </CardBody>
