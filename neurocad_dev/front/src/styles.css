@@ -1230,6 +1230,26 @@ input.switch:focus-visible {
   box-shadow: var(--shadow);
 }
 
+/* Страница «Навигатор» целиком: шапка с кнопками (Добавить/Корзина),
+   крошки и панели закреплены сверху, прокручиваются только карточки.
+   Statusbar — overlay поверх нижнего края shell-content (24px) — оставляем
+   такой же зазор снизу, как у экранов «Модули» и htmlpage-screen. */
+.main:has(> .page.nav-page) { overflow: hidden; padding-bottom: 0; }
+.main > .page.nav-page {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 24px;
+}
+.nav-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 12px;
+  scrollbar-width: thin;
+}
 .nav-grid {
   display: grid;
   gap: 10px;

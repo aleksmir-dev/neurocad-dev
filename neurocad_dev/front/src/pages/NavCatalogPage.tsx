@@ -149,12 +149,13 @@ export function NavCatalogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- только по смене папки
   }, [loading, folderId]);
 
-  // Прокрутка: у `<main class="main">` своя полоса прокрутки. Слушаем её и
-  // сохраняем позицию для текущей папки; после загрузки папки — возвращаем.
+  // Прокрутка: прокручивается только область карточек (.nav-scroll) — шапка
+  // с кнопками закреплена. Слушаем её и сохраняем позицию для текущей папки;
+  // после загрузки папки — возвращаем.
   const folderRef = useRef<number | null>(folderId);
   folderRef.current = folderId;
   useEffect(() => {
-    const el = document.querySelector<HTMLElement>("main.main");
+    const el = document.querySelector<HTMLElement>(".nav-scroll");
     if (!el) return;
     let raf = 0;
     const onScroll = () => {
@@ -169,7 +170,7 @@ export function NavCatalogPage() {
   }, []);
   useEffect(() => {
     if (loading) return;
-    const el = document.querySelector<HTMLElement>("main.main");
+    const el = document.querySelector<HTMLElement>(".nav-scroll");
     if (!el) return;
     // та же папка после обновления списка — не дёргаем; после смены папки —
     // её сохранённая позиция (для новой папки — 0)
@@ -257,7 +258,7 @@ export function NavCatalogPage() {
     !isGuest && (isAdmin === true || (current ? current.canEdit : items.some((it) => it.canEdit)));
 
   return (
-    <div className="page">
+    <div className="page nav-page">
       <header className="page-head page-head--slim">
         {current ? <h1 className="page-title">{current.name}</h1> : null}
         <div className="page-head-actions">
@@ -332,8 +333,9 @@ export function NavCatalogPage() {
         />
       ) : null}
 
-      <div className={bin !== null ? "nav-trashed" : undefined}>
-        {loading ? (
+      <div className="nav-scroll">
+        <div className={bin !== null ? "nav-trashed" : undefined}>
+          {loading ? (
           <Card>
             <CardBody>
               <SkeletonRows rows={4} columns={3} />
@@ -389,7 +391,8 @@ export function NavCatalogPage() {
               </div>
             ) : null}
           </div>
-        )}
+          )}
+        </div>
       </div>
       {menu ? (
         <NavToolbox
