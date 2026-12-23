@@ -113,6 +113,8 @@ def user_public(user: User) -> dict[str, Any]:
         "email": user.email,
         "username": user.username,
         "role": user.role,
+        #: экземпляр webapp, которому принадлежит пользователь (0 — корневой)
+        "nav_id": int(getattr(user, "nav_id", 0) or 0),
         "is_active": user.is_active,
         "is_verified": user.is_verified,
         "has_password": bool(user.password_hash),

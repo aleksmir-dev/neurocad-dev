@@ -44,6 +44,8 @@ export interface User {
   email: string;
   username: string;
   role: Role;
+  /** экземпляр webapp, которому принадлежит пользователь (0 — корневой) */
+  navId?: number;
   isActive: boolean;
   isVerified: boolean;
   hasPassword: boolean;
@@ -613,6 +615,11 @@ export const api = {
       navId,
       landingNavId,
     }),
+  /** Войти в дочернее приложение как его суперадмин (только корневой суперадмин) */
+  webappEnter: (navId: number) =>
+    post<{ ok: boolean; navId: number; title: string; domain: string | null }>(`/webapp/${navId}/enter`, {}),
+  /** Выйти из дочернего приложения — назад в сессию админа корня */
+  webappExit: () => post<{ ok: boolean; exited: boolean }>("/webapp/exit", {}),
 
   // ---- module catalogue and roles (superadmin) -------------------------
   coreModules: () => get<ModuleInfo[]>("/core/modules"),

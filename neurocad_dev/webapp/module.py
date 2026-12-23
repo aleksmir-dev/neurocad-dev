@@ -258,4 +258,144 @@ def build_router(manager: Any = None) -> APIRouter:
         card_id2, module2 = await landing_nav_id(session, nav_id)
         return {"ok": True, "nav_id": nav_id, "landing_nav_id": card_id2, "landing_module": module2}
 
+    # ---- вход суперадмина корня в дочернее приложение (как admin экземпляра) ----
+
+    #: cookie с токеном админа корня — чтобы «Выйти» вернуло в его сессию
+    ENTER_BACKUP_COOKIE = "nc_webapp_backup_token"
+    #: cookie контекста экземпляра (её читает manager.request_nav_id)
+    ENTER_WEBAPP_COOKIE = "nc_webapp_id"
+
+    async def _root_admin(request: Request, session: AsyncSession) -> Any:
+        """Корневой суперадмин (роль admin, nav_id=0) или None."""
+        if manager is None:
+            return None
+        user = await manager.resolve_user(session, request)
+        if user is None:
+            return None
+        if getattr(user, "role", "") != "admin" or int(getattr(user, "nav_id", 0) or 0) != 0:
+            return None
+        return user
+
+    @router.post("/{nav_id}/enter")
+    async def enter(
+        nav_id: int,
+        request: Request,
+        session: AsyncSession = Depends(_session),  # noqa: B008
+    ) -> Any:
+        """Войти в дочернее приложение как его суперадмин (только корневой суперадмин).
+
+        Создаёт (если нет) пользователя-админа экземпляра webapp (nav_id) и
+        открывает его сессию; в cookie контекста — id экземпляра, чтобы
+        навигатор/пользователи/роли/настройки открывались у этого приложения.
+        """
+        from neurocad_dev.back.auth.models import User
+        from neurocad_dev.back.nav.models import NavNode
+        from neurocad_dev.back.nav.roles import RoleService
+        from neurocad_dev.utils.security import create_access_token
+
+        admin = await _root_admin(request, session)
+        if admin is None:
+            return JSONResponse(status_code=403, content={"detail": "Только суперадмин корня"})
+        if nav_id <= 0:
+            return JSONResponse(status_code=400, content={"detail": "Некорректный экземпляр"})
+        node = await session.get(NavNode, nav_id)
+        if node is None or node.is_delete or getattr(node, "module", None) != "webapp":
+            return JSONResponse(status_code=404, content={"detail": "Экземпляр приложения не найден"})
+
+        # админ экземпляра: ищем существующего role=admin с nav_id=nav_id, иначе создаём
+        from sqlalchemy import select as _select
+
+        target = (
+            await session.execute(
+                _select(User).where(User.nav_id == nav_id, User.role == "admin").order_by(User.id)
+            )
+        ).scalars().first()
+        if target is None:
+            base = (("admin" if nav_id == 0 else f"admin{nav_id}") or "admin")[:32]
+            username = base
+            n = 2
+            while (await session.execute(_select(User.id).where(User.nav_id == nav_id, User.username == username))).first() is not None:
+                username = f"{base[:28]}{n}"
+                n += 1
+            email = f"{username}@{('webapp-' + str(nav_id))}.local"
+            target = User(
+                nav_id=nav_id, email=email, username=username, password_hash=None,
+                role="admin", is_verified=True, is_active=True, is_preset=True,
+            )
+            session.add(target)
+            await session.commit()
+            await session.refresh(target)
+        # у экземпляра должны быть системные роли
+        try:
+            await RoleService(session, nav_id).ensure_system_roles()
+        except Exception:  # noqa: BLE001
+            pass
+
+        current_token = manager.token_from_request(request) if hasattr(manager, "token_from_request") else None
+        if current_token is None:
+            current_token = request.cookies.get(manager.settings.cookie_name) or ""
+        auth = manager.auth_service(session, nav_id)
+        info = await auth.start_session(
+            target, remember=True, user_agent=request.headers.get("user-agent"),
+            ip=(request.headers.get("x-forwarded-for", "").split(",")[0].strip() or None),
+            provider="webapp-enter",
+        )
+        await session.commit()  # start_session добавляет сессию — коммит на вызывающем
+        token = create_access_token(str(target.id), manager.settings.secret_key,
+                                    expires_in=info.max_age, sid=info.sid, imp_by=admin.id)
+
+        resp = JSONResponse({
+            "ok": True, "nav_id": nav_id, "title": node.name, "domain": node.domain,
+            "user_id": target.id, "username": target.username,
+        })
+        manager.set_session_cookie(resp, token, info.max_age)
+        if current_token:
+            resp.set_cookie(ENTER_BACKUP_COOKIE, current_token, max_age=60 * 60 * 24 * 30,
+                            httponly=True, samesite="lax", path="/")
+        resp.set_cookie(ENTER_WEBAPP_COOKIE, str(nav_id), max_age=60 * 60 * 24 * 30,
+                        httponly=True, samesite="lax", path="/")
+        return resp
+
+    @router.post("/exit")
+    async def exit_webapp(
+        request: Request,
+        session: AsyncSession = Depends(_session),  # noqa: B008
+    ) -> Any:
+        """Выйти из дочернего приложения — вернуться в сессию админа корня."""
+        from neurocad_dev.back.auth.models import User
+        from neurocad_dev.utils.security import decode_access_token
+
+        backup = request.cookies.get(ENTER_BACKUP_COOKIE) or ""
+        if not backup:
+            # не в режиме входа — просто снимаем контекст
+            resp = JSONResponse({"ok": True, "exited": False})
+            resp.delete_cookie(ENTER_WEBAPP_COOKIE, path="/")
+            return resp
+        try:
+            payload = decode_access_token(backup, manager.settings.secret_key)
+        except Exception:  # noqa: BLE001
+            resp = JSONResponse({"ok": True, "exited": False})
+            resp.delete_cookie(ENTER_WEBAPP_COOKIE, path="/")
+            resp.delete_cookie(ENTER_BACKUP_COOKIE, path="/")
+            return resp
+        sub = payload.get("sub")
+        admin = await session.get(User, int(sub)) if sub and str(sub).isdigit() else None
+        if admin is None or (admin.role or "") != "admin":
+            resp = JSONResponse({"ok": True, "exited": False})
+            resp.delete_cookie(ENTER_WEBAPP_COOKIE, path="/")
+            resp.delete_cookie(ENTER_BACKUP_COOKIE, path="/")
+            return resp
+        user = await manager.auth_service(session, 0).resolve_token(backup)
+        if user is None:
+            resp = JSONResponse({"detail": "Сессия администратора истекла"}, status_code=401)
+            resp.delete_cookie(ENTER_WEBAPP_COOKIE, path="/")
+            resp.delete_cookie(ENTER_BACKUP_COOKIE, path="/")
+            return resp
+
+        resp = JSONResponse({"ok": True, "exited": True, "admin": admin.email})
+        manager.set_session_cookie(resp, backup, 60 * 60 * 24 * 30)
+        resp.delete_cookie(ENTER_WEBAPP_COOKIE, path="/")
+        resp.delete_cookie(ENTER_BACKUP_COOKIE, path="/")
+        return resp
+
     return router

@@ -87,6 +87,15 @@ def build_router(manager: AuthManager) -> APIRouter:
         # его роли (nc_nav_roles, роль guest). Пункт меню «Навигатор» у гостя
         # стоит первым перед списком посадочных страниц.
         branch = await domain_svc.resolve_branch(session, domain_svc.host_of(request))
+        if branch is None:
+            # контекст «вход в дочернее приложение» (cookie nc_webapp_id): Host
+            # не домен, но запрос принадлежит экземпляру webapp (enter) — корень
+            # его навигатора = дети этой карточки (как на домене экземпляра)
+            ctx_id = await manager.request_nav_id(session, request)
+            if ctx_id > 0:
+                from neurocad_dev.back.nav.models import NavNode as _NavNode
+
+                branch = await session.get(_NavNode, ctx_id)
         if branch is not None:
             # Домен экземпляра webapp — «сайт»: его навигатор = дети этой карточки
             # (сама карточка webapp — корень сайта, а не пункт списка).
@@ -256,7 +265,11 @@ def build_router(manager: AuthManager) -> APIRouter:
         node = await session.get(domain_svc.NavNode, nav_id)
         if node is None or node.is_delete:
             raise domain_svc.NotFound("Ветка не найдена")
-        if getattr(node, "module", None) == "webapp" and not manager.settings.app_provider:
+        if getattr(node, "module", None) != "webapp":
+            raise domain_svc.ValidationFailed(
+                "Домен привязывается только к приложению (экземпляру webapp)", code="domain_not_webapp"
+            )
+        if not manager.settings.app_provider:
             raise domain_svc.NotFound("Ветка не найдена")
         if not who.is_superadmin and node.user_id != who.user_id:
             raise domain_svc.ForbiddenAction("Домен привязывает владелец", code="not_owner")
@@ -312,6 +325,10 @@ def build_router(manager: AuthManager) -> APIRouter:
         node = await session.get(domain_svc.NavNode, nav_id)
         if node is None or node.is_delete:
             raise domain_svc.NotFound("Ветка не найдена")
+        if getattr(node, "module", None) != "webapp":
+            raise domain_svc.ValidationFailed(
+                "Домен привязывается только к приложению (экземпляру webapp)", code="domain_not_webapp"
+            )
         if not who.is_superadmin and node.user_id != who.user_id:
             raise domain_svc.ForbiddenAction("Проверка домена — владельцем ветки или суперадмином", code="not_owner")
         result = await domain_svc.check_domain(session, node)
@@ -330,6 +347,10 @@ def build_router(manager: AuthManager) -> APIRouter:
         node = await session.get(domain_svc.NavNode, nav_id)
         if node is None or node.is_delete:
             raise domain_svc.NotFound("Ветка не найдена")
+        if getattr(node, "module", None) != "webapp":
+            raise domain_svc.ValidationFailed(
+                "Домен привязывается только к приложению (экземпляру webapp)", code="domain_not_webapp"
+            )
         if not who.is_superadmin and node.user_id != who.user_id:
             raise domain_svc.ForbiddenAction("Только владелец ветки или суперадмин", code="not_owner")
         if node.domain_status != "verified":

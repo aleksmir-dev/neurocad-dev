@@ -121,12 +121,12 @@ async def set_domain(session: AsyncSession, node: NavNode, domain: str) -> NavNo
     ).scalar_one_or_none()
     if taken is not None:
         raise Conflict("Этот домен уже привязан к другой ветке", code="domain_taken")
-    # Домен привязывается к папке (ветка-сайт, п.13) или к карточке webapp
-    # (модуль webapp — «приложение», домен открывает его экосистему).
-    webapp_card = getattr(node, "module", None) == "webapp"
-    if not webapp_card and node.card_type not in ("folder", "link") and node.parent_id is not None:
+    # Домен — только у экземпляра приложения (карточка webapp). Карточка —
+    # лишь экземпляр модуля; домен «слишком частный случай», чтобы висеть на
+    # произвольной карточке/папке (см. правило: домен = приложение).
+    if getattr(node, "module", None) != "webapp":
         raise ValidationFailed(
-            "Домен привязывается к папке, карточке webapp или к корню каталога", code="domain_not_folder"
+            "Домен привязывается только к приложению (экземпляру webapp)", code="domain_not_webapp"
         )
     node.domain = host
     node.domain_status = "pending"
@@ -137,6 +137,7 @@ async def set_domain(session: AsyncSession, node: NavNode, domain: str) -> NavNo
 
 
 async def clear_domain(session: AsyncSession, node: NavNode) -> NavNode:
+    # отвязать можно и legacy-домен на ветке (если такой остался) — не ограничиваем
     node.domain = None
     node.domain_status = None
     node.domain_token = None

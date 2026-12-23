@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { api, isCard, isFolder } from "@/lib/api";
-import type { NavCardType, NavDomainInfo, NavFolder, NavNode, TrashItem } from "@/lib/api";
+import type { NavCardType, NavFolder, NavNode, TrashItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   Alert,
@@ -80,8 +80,6 @@ export function NavCatalogPage() {
     }
   }, [location.state, navigate]);
   const [bin, setBin] = useState<TrashItem[] | null>(null);
-  // домен ветки (п.13): какой узел редактируем
-  const [domainFor, setDomainFor] = useState<NavNode | null>(null);
   // Правый клик по карточке: выделяем её и показываем toolbox (меню действий)
   // в позиции курсора. Слева — открытие одним кликом (папка — вход, карточка — запуск).
   const [menu, setMenu] = useState<{ node: NavNode; x: number; y: number } | null>(null);
@@ -249,7 +247,19 @@ export function NavCatalogPage() {
   }
 
   function openCard(node: NavNode) {
-    if (isCard(node.cardType) && node.module) navigate(`/core/${node.module}/${node.id}`);
+    if (!isCard(node.cardType) || !node.module) return;
+    if (node.module === "webapp") {
+      // Карточка приложения: сразу вход в него (как его суперадмин), без
+      // окна-сводки. Выйти обратно — пункт «Выйти» в меню приложения.
+      void api
+        .webappEnter(node.id)
+        .then(() => {
+          window.location.assign("/?nav=1");
+        })
+        .catch((err) => toast(errorText(err), "error"));
+      return;
+    }
+    navigate(`/core/${node.module}/${node.id}`);
   }
 
   // Создавать можно: суперадмину — везде; пользователю — в своей личной папке
@@ -433,10 +443,6 @@ export function NavCatalogPage() {
             setMoveFor(menu.node);
             setMenu(null);
           }}
-          onDomain={() => {
-            setDomainFor(menu.node);
-            setMenu(null);
-          }}
           onDelete={() => {
             const node = menu.node;
             setMenu(null);
@@ -471,131 +477,6 @@ export function NavCatalogPage() {
           }}
         />
       ) : null}
-      {domainFor ? (
-        <DomainDialog
-          node={domainFor}
-          onClose={() => setDomainFor(null)}
-          onSaved={() => void load(folderId)}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-/* ---------------------------------------------------------------- domain */
-
-
-function DomainDialog({
-  node,
-  onClose,
-  onSaved,
-}: {
-  node: NavNode;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [value, setValue] = useState(node.domain ?? "");
-  const [info, setInfo] = useState<NavDomainInfo | null>(null);
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-
-  const run = async (name: string, fn: () => Promise<unknown>) => {
-    setBusy(name);
-    setError("");
-    try {
-      const result = (await fn()) as NavDomainInfo;
-      if (result && typeof result === "object") setInfo(result);
-      onSaved();
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const dns = info?.dns ?? info?.expected ?? (info?.domain ? undefined : undefined);
-  const backdrop = useBackdropClose(onClose);
-  return (
-    <div className="modal-backdrop" {...backdrop}>
-      <div className="card card-pad modal-card" onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ marginTop: 0 }}>Домен ветки «{node.name}»</h3>
-        <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
-          Домен 2-го/3-го уровня открывает эту ветку как отдельный сайт (через Caddy).
-          Владение подтверждается TXT-записью.
-        </p>
-        <Field label="Домен">
-          <input
-            className="input"
-            placeholder="sales.example.ru"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-          />
-        </Field>
-        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={!value.trim() || busy !== ""}
-            onClick={() => void run("set", () => api.navDomainSet(node.id, value.trim()))}
-          >
-            {busy === "set" ? "Сохраняю…" : "Привязать"}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!node.domain || busy !== ""}
-            onClick={() => void run("check", () => api.navDomainCheck(node.id))}
-          >
-            {busy === "check" ? "Проверяю…" : "Проверить DNS"}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!node.domain || busy !== ""}
-            onClick={() => void run("caddy", () => api.navDomainCaddy(node.id))}
-          >
-            Обновить Caddy
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!node.domain || busy !== ""}
-            onClick={() => void run("clear", () => api.navDomainClear(node.id))}
-          >
-            Отвязать
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Закрыть
-          </Button>
-        </div>
-        {error ? (
-          <div style={{ marginTop: 10 }}>
-            <Alert kind="error">{error}</Alert>
-          </div>
-        ) : null}
-        {dns ? (
-          <div style={{ marginTop: 12, fontSize: 13 }}>
-            <div>
-              Заведите TXT-запись: <code>{dns.name}</code> = <code>{dns.value}</code>
-            </div>
-          </div>
-        ) : null}
-        {info?.status ? (
-          <div style={{ marginTop: 8 }}>
-            Статус: <Badge kind={info.status === "verified" ? "ok" : "warn"}>{info.status}</Badge>
-          </div>
-        ) : null}
-        {info?.found?.length ? (
-          <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-            Найдено TXT: {info.found.join(", ")}
-          </div>
-        ) : null}
-        {info?.caddy ? (
-          <pre style={{ fontSize: 11, whiteSpace: "pre-wrap", marginTop: 8 }}>
-            {JSON.stringify(info.caddy, null, 2)}
-          </pre>
-        ) : null}
-      </div>
     </div>
   );
 }
@@ -695,7 +576,6 @@ function NavToolbox({
   onUp,
   onDown,
   onMove,
-  onDomain,
   onDelete,
 }: {
   node: NavNode;
@@ -707,7 +587,6 @@ function NavToolbox({
   onUp: (() => void) | null;
   onDown: (() => void) | null;
   onMove: () => void;
-  onDomain: () => void;
   onDelete: () => void;
 }) {
   const folder = isFolder(node.cardType);
@@ -769,11 +648,6 @@ function NavToolbox({
       {node.canEdit ? (
         <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onMove}>
           Переместить…
-        </button>
-      ) : null}
-      {node.canEdit ? (
-        <button type="button" className="nav-toolbox-item" role="menuitem" onClick={onDomain}>
-          Домен ветки…
         </button>
       ) : null}
       {node.canEdit ? (

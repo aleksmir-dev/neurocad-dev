@@ -78,6 +78,8 @@ type MenuItem = {
   depth?: number;
   /** ссылка на серверную страницу (полная навигация, не SPA-маршрут) */
   external?: boolean;
+  /** действие по клику (пункт-кнопка, не ссылка): напр. «Выйти из приложения» */
+  onClick?: () => void;
 };
 
 /** Заголовок раздела в шапке — по адресу (VS Code: заголовок активной вкладки). */
@@ -148,8 +150,10 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
 
   // Меню экземпляра webapp: объявляется модулем (/webapp/meta), одинаково
   // для всех экземпляров; в пути подставляется navId активного экземпляра
-  // (0 — корневой webapp платформы).
-  const webappNavId = activeWebappNavId(location.pathname);
+  // (0 — корневой webapp платформы). Если открыт «вход в дочернее приложение»
+  // (сессия админа экземпляра, user.navId > 0) — активен именно этот экземпляр.
+  const enteredWebappNavId = Number((user as { navId?: number } | null)?.navId || 0) || 0;
+  const webappNavId = enteredWebappNavId > 0 ? enteredWebappNavId : activeWebappNavId(location.pathname);
   const [webappMenu, setWebappMenu] = useState<WebappMenuItem[]>(() => webappMenuCached());
   useEffect(() => {
     let alive = true;
@@ -298,6 +302,17 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         { to: menuPath({ key: "users", title: "Пользователи", path: "/core/webapp/:navId/users" }, base), label: "Пользователи", icon: <IconUsers size={16} /> },
         { to: menuPath({ key: "roles", title: "Роли", path: "/core/webapp/:navId/roles" }, base), label: "Роли", icon: <IconKey size={16} /> },
       );
+      if (enteredWebappNavId > 0) {
+        // вход в дочернее приложение как его суперадмин — вернуться в корень
+        items.push({
+          to: "#exit-webapp",
+          label: "Выйти из приложения",
+          icon: <IconLogout size={16} />,
+          onClick: () => {
+            void api.webappExit().finally(() => window.location.assign("/?nav=1"));
+          },
+        });
+      }
     }
     if (catalogNavId !== null || catalog) {
       // перехват меню каталогом: «Навигатор» + дерево страниц (название
@@ -358,7 +373,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       return [nav, ...extra];
     }
     return items;
-  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, catalogNavId, catalog, instModule, instNavId, allModules, guestMenu]);
+  }, [isAdmin, isGuestUser, inWebapp, webappMenu, webappNavId, enteredWebappNavId, catalogNavId, catalog, instModule, instNavId, allModules, guestMenu]);
 
   // заголовок страницы в топбаре: на экране каталога — название экземпляра
   // (из свойств карточки, напр. «Что я умею»), иначе — по разделу
@@ -486,7 +501,20 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           <aside className={`sidebar ${drawer ? "sidebar-open" : ""}`} aria-label="Меню">
             <nav className="sidebar-nav">
               {menu.map((item) =>
-                item.external ? (
+                item.onClick ? (
+                  <button
+                    key={item.to + item.label}
+                    type="button"
+                    className="sidebar-link"
+                    onClick={() => {
+                      setDrawer(false);
+                      item.onClick?.();
+                    }}
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </button>
+                ) : item.external ? (
                   <a
                     key={item.to + item.label}
                     href={item.to}

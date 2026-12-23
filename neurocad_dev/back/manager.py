@@ -103,6 +103,9 @@ class AuthManager:
         #: список async fn(payload) -> None; например событие ``usage``
         #: (расход токенов) слушает модуль billing.
         self.event_hooks: dict[str, list[Callable[..., Awaitable[Any]]]] = {}
+        #: cookie «вход в дочернее приложение» (суперадмин корня зашёл как админ
+        #: экземпляра webapp) — id экземпляра; Host-домен имеет приоритет.
+        self.webapp_cookie_name: str = "nc_webapp_id"
 
     # ---- services ----------------------------------------------------
 
@@ -144,13 +147,21 @@ class AuthManager:
         иначе корневой webapp (``ROOT_NAV_ID = 0``).
         """
         host = (request.headers.get("host") or "").split(":")[0].strip().lower()
-        if not host or host in ("127.0.0.1", "localhost"):
-            return 0
-        from neurocad_dev.back.nav.domains import get_node_by_domain
+        if host and host not in ("127.0.0.1", "localhost"):
+            from neurocad_dev.back.nav.domains import get_node_by_domain
 
-        node = await get_node_by_domain(session, host)
-        if node is not None and getattr(node, "module", None) == "webapp":
-            return int(node.id)
+            node = await get_node_by_domain(session, host)
+            if node is not None and getattr(node, "module", None) == "webapp":
+                return int(node.id)
+        # контекст «вход в дочернее приложение» (cookie, ставится /webapp/{id}/enter):
+        # только если это живой экземпляр webapp
+        raw = (request.cookies.get(getattr(self, "webapp_cookie_name", "nc_webapp_id")) or "").strip()
+        if raw.isdigit():
+            from neurocad_dev.back.nav.models import NavNode
+
+            node = await session.get(NavNode, int(raw))
+            if node is not None and not node.is_delete and getattr(node, "module", None) == "webapp":
+                return int(node.id)
         return 0
 
     async def resolve_user(self, session: AsyncSession, request: Request) -> User | None:
