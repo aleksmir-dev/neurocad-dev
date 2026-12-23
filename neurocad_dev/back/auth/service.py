@@ -42,7 +42,7 @@ from neurocad_dev.back.mail.mailer import Mailer, MailResult, render_reset, rend
 from neurocad_dev.back.security.passwords import hash_password, needs_rehash, verify_password
 from neurocad_dev.back.security.tokens import InvalidToken, create_access_token, decode_access_token
 from neurocad_dev.back.settings import AuthSettings
-from neurocad_dev.back.social.settings_store import SettingsStore
+from neurocad_dev.back.settings_store import SettingsStore
 logger = logging.getLogger("neurocad_dev.auth")
 
 from neurocad_dev.back.users.repository import UserRepository, user_public

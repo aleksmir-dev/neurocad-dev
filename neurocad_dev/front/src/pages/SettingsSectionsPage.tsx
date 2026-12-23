@@ -15,6 +15,7 @@
 // Соцвходы (social.*) уезжают в отдельный модуль «Вход через партнёров».
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { api } from "@/lib/api";
 import type { SettingDefinition, SettingsPayload } from "@/lib/api";
@@ -170,6 +171,25 @@ export function SectionSettingsPage({
       {error ? (
         <div style={{ marginBottom: 14 }}>
           <Alert kind="error">{error}</Alert>
+        </div>
+      ) : null}
+
+      {section === "auth" ? (
+        <div style={{ marginBottom: 14 }}>
+        <Card className="settings-card">
+          <CardHeader title="Вход через партнёров" />
+          <CardBody className="stack-sm">
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              Яндекс, VK ID, Сбер ID, Mail.ru, MAX — отдельный модуль «Вход через партнёров».
+              Включение и ключи провайдеров настраиваются там же.
+            </p>
+            <div>
+              <Link className="btn btn-sm btn-primary" to="/module/partner_login/settings">
+                Настроить провайдеров
+              </Link>
+            </div>
+          </CardBody>
+        </Card>
         </div>
       ) : null}
 

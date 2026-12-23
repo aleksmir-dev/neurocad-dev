@@ -69,7 +69,7 @@ async def landing_nav_id(session: Any, nav_id: int, node: Any | None = None) -> 
 
     from neurocad_dev.back.auth.models import SettingOverride
     from neurocad_dev.back.nav.models import NavNode
-    from neurocad_dev.back.social.settings_store import SettingsStore
+    from neurocad_dev.back.settings_store import SettingsStore
 
     raw: Any = None
     if nav_id == ROOT_NAV_ID:

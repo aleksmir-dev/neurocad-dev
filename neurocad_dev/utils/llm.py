@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from neurocad_dev.back.social.settings_store import SettingsStore
+from neurocad_dev.back.settings_store import SettingsStore
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from neurocad_dev.back.settings import AuthSettings

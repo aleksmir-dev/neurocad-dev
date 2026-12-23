@@ -24,7 +24,7 @@ from neurocad_dev.back.errors import Conflict, ForbiddenAction, ValidationFailed
 from neurocad_dev.back.security.passwords import hash_password
 from neurocad_dev.back.nav.models import Role
 from neurocad_dev.back.settings import AuthSettings
-from neurocad_dev.back.social.settings_store import SETTING_DEFS, SettingsStore, overridden_keys
+from neurocad_dev.back.settings_store import SETTING_DEFS, SettingsStore, overridden_keys
 from neurocad_dev.back.users.repository import UserRepository, user_admin
 
 __all__ = ["AdminService"]

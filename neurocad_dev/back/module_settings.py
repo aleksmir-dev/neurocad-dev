@@ -93,6 +93,10 @@ def normalise_definitions(raw: list[dict[str, Any]] | None) -> list[dict[str, An
             {
                 "key": key,
                 "group": str(item.get("group") or "general"),
+                # человекочитаемое название группы (необязательно): модуль может
+                # задать его в любом объявлении SETTINGS — страница настроек
+                # модуля покажет его вместо ключа группы
+                "group_title": str(item.get("group_title") or ""),
                 "label": str(item.get("label") or key),
                 "type": kind,
                 "default": item.get("default"),
@@ -174,7 +178,8 @@ def _view(defs: list[dict[str, Any]], stored: dict[str, SettingOverride], fernet
     for d in defs:
         g = d["group"]
         if g not in groups:
-            groups[g] = _GROUP_TITLES.get(g, g if g != "general" else "Основные")
+            title = d.get("group_title") or ""
+            groups[g] = title or _GROUP_TITLES.get(g, g if g != "general" else "Основные")
     return {"setting_values": values, "setting_definitions": definitions, "groups": groups}
 
 

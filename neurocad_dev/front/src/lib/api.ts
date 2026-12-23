@@ -19,7 +19,7 @@ export interface AuthMethod {
   name: string;
   title: string;
   description: string;
-  kind: "password" | "oauth";
+  kind: "password" | "oauth" | "miniapp";
   fields: AuthMethodField[];
   start_url: string | null;
   options?: Record<string, unknown>;
@@ -55,15 +55,6 @@ export interface User {
   profile: Profile;
 }
 
-export type ProviderName = "yandex" | "vk" | "sber" | "mail" | "max";
-
-export interface SocialProvider {
-  provider: ProviderName;
-  title: string;
-  kind: "oauth" | "miniapp";
-  botUsername: string | null;
-}
-
 export interface PublicConfig {
   appTitle: string;
   env: string;
@@ -73,7 +64,6 @@ export interface PublicConfig {
   captcha: CaptchaKind;
   captchaSiteKey: string | null;
   smtpConfigured: boolean;
-  social: SocialProvider[];
   /** auth methods a project module registered (domain login, SMS, …) */
   providers: AuthMethod[];
   modules: { name: string; title: string }[];
@@ -440,13 +430,6 @@ export const api = {
   // ---- custom auth methods (registered by project modules) --------------
   providerLogin: (name: string, payload: Record<string, unknown>, remember = true) =>
     post<User>("/auth/providers/" + encodeURIComponent(name) + "/login", { payload, remember }),
-
-  // ---- social sign-in --------------------------------------------------
-  socialProviders: () => get<SocialProvider[]>("/auth/social/providers"),
-  socialStartUrl: (provider: string, nextPath = "/") =>
-    `/auth/social/${provider}/start?next_path=${encodeURIComponent(nextPath)}`,
-  maxToken: (initData: string, remember = true) =>
-    post<void>("/auth/social/max/token", { initData, remember }),
 
   // ---- profile --------------------------------------------------------
   profile: () => get<User>("/profile"),

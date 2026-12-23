@@ -6,7 +6,7 @@
 // neurocad_dev/back/auth/providers.py), the method shows up in /auth/config and
 // this component renders what the provider described — a form with its fields
 // or a button that leaves for an external page.
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
 import type { AuthMethod } from "@/lib/api";
@@ -20,7 +20,53 @@ interface Props {
   onSignedIn: () => void;
 }
 
+/** The subset of the MAX mini app bridge we rely on (initData in window.WebApp). */
+interface MiniAppBridge {
+  initData?: string;
+  ready?: () => void;
+  expand?: () => void;
+}
+
+declare global {
+  interface Window {
+    WebApp?: MiniAppBridge;
+  }
+}
+
 export function AuthMethods({ methods, remember, onError, onSignedIn }: Props) {
+  const [miniBusy, setMiniBusy] = useState<string | null>(null);
+  const triedAuto = useRef(false);
+
+  const miniSignIn = useCallback(
+    async (method: AuthMethod) => {
+      const initData = window.WebApp?.initData;
+      if (!initData) {
+        onError("Вход через приложение работает внутри него — откройте сайт в приложении и повторите");
+        return;
+      }
+      setMiniBusy(method.name);
+      try {
+        await api.providerLogin(method.name, { initData }, remember);
+        onSignedIn();
+      } catch (err) {
+        onError(errorText(err));
+      } finally {
+        setMiniBusy(null);
+      }
+    },
+    [onError, onSignedIn, remember],
+  );
+
+  // Внутри мини-приложения мост уже доступен — входим сразу, без нажатия.
+  useEffect(() => {
+    const mini = methods.find((m) => m.kind === "miniapp");
+    if (!mini || triedAuto.current || !window.WebApp?.initData) return;
+    triedAuto.current = true;
+    window.WebApp.ready?.();
+    window.WebApp.expand?.();
+    void miniSignIn(mini);
+  }, [methods, miniSignIn]);
+
   if (methods.length === 0) return null;
   return (
     <div className="auth-methods" style={{ display: "grid", gap: 12, marginTop: 16 }}>
@@ -51,6 +97,10 @@ export function AuthMethods({ methods, remember, onError, onSignedIn }: Props) {
                 );
               }}
             >
+              Войти через {method.title}
+            </Button>
+          ) : method.kind === "miniapp" ? (
+            <Button block loading={miniBusy === method.name} onClick={() => void miniSignIn(method)}>
               Войти через {method.title}
             </Button>
           ) : (

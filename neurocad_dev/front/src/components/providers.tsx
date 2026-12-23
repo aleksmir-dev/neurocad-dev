@@ -1,8 +1,6 @@
 // neurocad_dev/front/src/components/providers.tsx
 
 // purpose: no external images, no tracking pixels, one visual language.
-import type { ProviderName } from "@/lib/api";
-
 type Props = { size?: number };
 
 const box = (size: number) => ({ width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": true });
@@ -52,7 +50,7 @@ export function MaxMark({ size = 16 }: Props) {
   );
 }
 
-const MARKS: Record<ProviderName, (p: Props) => React.JSX.Element> = {
+const MARKS: Record<string, (p: Props) => React.JSX.Element> = {
   yandex: YandexMark,
   vk: VkMark,
   sber: SberMark,
@@ -60,7 +58,7 @@ const MARKS: Record<ProviderName, (p: Props) => React.JSX.Element> = {
   max: MaxMark,
 };
 
-export function providerMark(provider: ProviderName, size = 16) {
+export function providerMark(provider: string, size = 16) {
   const Mark = MARKS[provider] ?? VkMark;
   return <Mark size={size} />;
 }

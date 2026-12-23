@@ -14,7 +14,6 @@ and ``uvicorn main:app`` gives you the API plus the bundled admin UI at ``/``.
 Included out of the box:
 
 * ``/auth/*``     login, registration, e-mail confirmation, password reset
-* ``/auth/social`` sign-in via Yandex, VK ID, Sber ID, Mail.ru, MAX
 * ``/nav``        cards (module instances) — personal and shared spaces
 * ``/core/*``     module catalogue and role rights (superadmin)
 * ``/profile``    the signed-in user's data
@@ -40,7 +39,6 @@ from neurocad_dev.back.errors import register_handlers
 from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.router import build_router as build_nav_router
 from neurocad_dev.back.profile.router import build_router as build_profile_router
-from neurocad_dev.back.social.router import build_router as build_social_router
 from neurocad_dev.back.settings import AuthSettings
 from neurocad_dev.core.registry import App
 from neurocad_dev.db.external import ExternalDatabases, declare_registry, declared_names
@@ -136,7 +134,6 @@ def create_app(
         setup_cors(app, host="prod", extra_origins=cors_origins)
 
     app.include_router(build_auth_router(manager))
-    app.include_router(build_social_router(manager))
     app.include_router(build_nav_router(manager))
     app.include_router(build_profile_router(manager))
     app.include_router(build_admin_router(manager))

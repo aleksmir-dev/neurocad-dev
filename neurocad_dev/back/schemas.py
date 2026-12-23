@@ -18,13 +18,6 @@ RoleCode = str
 
 
 
-class PublicProvider(BaseModel):
-    provider: str
-    title: str
-    kind: Literal["oauth", "miniapp"] = "oauth"
-    bot_username: str | None = None
-
-
 class ProviderField(BaseModel):
     name: str
     label: str = ""
@@ -37,7 +30,7 @@ class AuthMethodOut(BaseModel):
     name: str
     title: str
     description: str = ""
-    kind: Literal["password", "oauth"] = "password"
+    kind: Literal["password", "oauth", "miniapp"] = "password"
     fields: list[ProviderField] = Field(default_factory=list)
     start_url: str | None = None
     options: dict[str, Any] = Field(default_factory=dict)
@@ -58,7 +51,6 @@ class PublicConfig(BaseModel):
     captcha: str
     captcha_site_key: str | None = None
     smtp_configured: bool
-    social: list[PublicProvider] = Field(default_factory=list)
     #: modules the current viewer may put on a card (superadmin: all present ones)
     modules: list[dict[str, Any]] = Field(default_factory=list)
     #: scripts to load for *other* module roots (plugins installed separately):
@@ -167,18 +159,6 @@ class AdminStatsOut(BaseModel):
     admins: int
     new7d: int
     social: int = 0
-
-
-class SocialProviderOut(BaseModel):
-    provider: str
-    title: str
-    kind: Literal["oauth", "miniapp"] = "oauth"
-    bot_username: str | None = None
-
-
-class MaxTokenIn(BaseModel):
-    init_data: str = Field(min_length=1, max_length=8192)
-    remember: bool = True
 
 
 class SettingValueOut(BaseModel):

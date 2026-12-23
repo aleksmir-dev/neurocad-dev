@@ -31,7 +31,7 @@ from neurocad_dev.back.auth.utils import client_ip, session_id_from_token
 from neurocad_dev.back.errors import AuthError
 from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.service import Viewer
-from neurocad_dev.back.social.settings_store import SettingsStore
+from neurocad_dev.back.settings_store import SettingsStore
 from neurocad_dev.back.users.repository import user_public
 
 __all__ = ["NAVIGATOR_ITEM", "build_starter_router"]
@@ -231,13 +231,16 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
     async def oauth_available(
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
     ) -> Any:
-        store = SettingsStore(session, settings)
-        return {
-            "providers": [
-                {"provider": p.name, "url": f"/auth/social/{p.name}/start"}
-                for p in await store.enabled_providers()
-            ]
-        }
+        """OAuth-способы входа, зарегистрированные модулями (реестр провайдеров)."""
+        from neurocad_dev.back.auth.providers import get_registry
+
+        out = []
+        for p in await get_registry().enabled_async(session):
+            if getattr(p, "kind", "") != "oauth":
+                continue
+            url = p.start_url or f"/auth/providers/{p.name}/start"
+            out.append({"provider": p.name, "url": url})
+        return {"providers": out}
 
     @router.post("/auth/change-password")
     async def change_password(

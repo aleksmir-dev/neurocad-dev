@@ -2,9 +2,10 @@
 
 """Registry of authentication methods — the extension point for custom logins.
 
-Built-in methods are login/password and the social providers. A project adds
-more without touching the library: its module registers a provider when it is
-imported and the auth mechanism picks it up the same way it picks up Yandex.
+Built-in methods are login/password. A project adds more without touching
+the library: its module registers a provider when it is imported and the auth
+mechanism picks it up (e.g. the module «Вход через партнёров» registers Yandex,
+VK ID, Сбер ID, Mail.ru and MAX).
 
     # app/core/intranet/module.py
     from neurocad_dev.back.auth.providers import AuthProvider, register_provider
@@ -103,7 +104,8 @@ class AuthProvider:
     #: human title on the login page
     title: str = ""
     description: str = ""
-    #: ``"password"`` — form with fields; ``"oauth"`` — button to an external page
+    #: ``"password"`` — form with fields; ``"oauth"`` — button to an external page;
+    #: ``"miniapp"`` — sign-in inside a mini app (initData from ``window.WebApp``)
     kind: str = "password"
     #: for ``kind="password"``: inputs the login form renders
     fields: list[dict[str, Any]] = []
@@ -117,6 +119,15 @@ class AuthProvider:
     def enabled(self) -> bool:
         """Override to hide the provider when it is not configured."""
         return True
+
+    async def enabled_in(self, session: Any) -> bool:
+        """Async check with a DB session (module settings live in the DB).
+
+        A provider whose configuration is stored per-project (module settings,
+        integrations) overrides this instead of :meth:`enabled`: the sync
+        ``enabled()`` cannot read the database. Defaults to ``enabled()``.
+        """
+        return bool(self.enabled())
 
     def describe(self) -> dict[str, Any]:
         """JSON the login page gets from ``/auth/config``."""
@@ -209,6 +220,17 @@ class ProviderRegistry:
                     out.append(provider)
             except Exception as exc:  # a broken provider must not break the login page
                 logger.warning("provider %s.enabled() failed: %s", provider.name, exc)
+        return out
+
+    async def enabled_async(self, session: Any) -> list[AuthProvider]:
+        """Like :meth:`enabled`, but lets a provider check the database."""
+        out: list[AuthProvider] = []
+        for provider in self.all():
+            try:
+                if await provider.enabled_in(session):
+                    out.append(provider)
+            except Exception as exc:  # a broken provider must not break the login page
+                logger.warning("provider %s.enabled_in() failed: %s", provider.name, exc)
         return out
 
 

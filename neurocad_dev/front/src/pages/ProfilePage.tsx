@@ -45,7 +45,11 @@ export function ProfilePage() {
   if (!user) return null;
 
   const linked = new Set((user.identities ?? []).map((i) => i.provider));
-  const unlinked = (config?.social ?? []).filter((p) => !linked.has(p.provider) && p.kind !== "miniapp");
+  // Способы входа — из реестра провайдеров (/auth/config → providers): провайдеры
+  // с kind=oauth (Яндекс, VK ID, …) регистрирует модуль «Вход через партнёров».
+  const unlinked = (config?.providers ?? []).filter(
+    (p) => p.kind === "oauth" && !linked.has(p.name),
+  );
 
   async function unlink(provider: string) {
     setBusyLink(provider);
@@ -251,7 +255,7 @@ export function ProfilePage() {
               </div>
 
               {(user.identities ?? []).map((identity) => {
-                const provider = config?.social.find((p) => p.provider === identity.provider);
+                const provider = config?.providers.find((p) => p.name === identity.provider);
                 return (
                   <div className="linked-row" key={identity.provider}>
                     <span className={`social-mark social-mark--${identity.provider}`}>
@@ -280,15 +284,18 @@ export function ProfilePage() {
               })}
 
               {unlinked.map((provider) => (
-                <div className="linked-row linked-row--add" key={provider.provider}>
-                  <span className={`social-mark social-mark--${provider.provider}`}>
-                    {providerMark(provider.provider, 15)}
+                <div className="linked-row linked-row--add" key={provider.name}>
+                  <span className={`social-mark social-mark--${provider.name}`}>
+                    {providerMark(provider.name, 15)}
                   </span>
                   <div className="linked-text">
-                    <div>{provider.title}</div>
+                    <div>{provider.title || provider.name}</div>
                     <div className="faint">не привязан</div>
                   </div>
-                  <a className="btn btn-sm" href={api.socialStartUrl(provider.provider, "/profile")}>
+                  <a
+                    className="btn btn-sm"
+                    href={`${provider.start_url || `/auth/providers/${encodeURIComponent(provider.name)}/start`}?next=/profile`}
+                  >
                     Привязать
                   </a>
                 </div>

@@ -1,4 +1,4 @@
-# neurocad_dev/back/social/settings_store.py
+# neurocad_dev/back/settings_store.py
 
 """Admin-editable settings stored in the database.
 
@@ -26,7 +26,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.auth.models import SettingOverride
 from neurocad_dev.back.settings import AuthSettings, SmtpSettings
-from neurocad_dev.back.social.providers import PROVIDERS, SocialProvider, provider_spec
 
 __all__ = ["SettingDef", "SettingsStore", "SETTING_DEFS", "definitions", "overridden_keys"]
 
@@ -50,36 +49,6 @@ class SettingDef:
     secret: bool = False
     env: str = ""
     hint: str = ""
-
-
-def _provider_defs() -> tuple[SettingDef, ...]:
-    out: list[SettingDef] = []
-    for name, spec in PROVIDERS.items():
-        g = f"social.{name}"
-        out.append(
-            SettingDef(f"social.{name}.enabled", g, "Включить вход", BOOL, False, env=spec.env_enabled)
-        )
-        if spec.oidc_discovery:
-            out.append(SettingDef(f"social.{name}.discovery_url", g, "URL OIDC-конфигурации", STR, spec.oidc_discovery, env=""))
-        else:
-            out.append(SettingDef(f"social.{name}.authorize_url", g, "URL авторизации", STR, spec.authorize_url))
-            out.append(SettingDef(f"social.{name}.token_url", g, "URL получения токена", STR, spec.token_url))
-            out.append(SettingDef(f"social.{name}.userinfo_url", g, "URL профиля", STR, spec.userinfo_url))
-        out.append(SettingDef(f"social.{name}.client_id", g, "Client ID", STR, ""))
-        out.append(SettingDef(f"social.{name}.client_secret", g, "Client Secret", STR, "", secret=True))
-        out.append(SettingDef(f"social.{name}.scope", g, "Scope", STR, spec.scope))
-        out.append(SettingDef(f"social.{name}.allowed_emails", g, "Разрешённые email (через запятую)", STR, ""))
-        out.append(
-            SettingDef(
-                f"social.{name}.allowed_domains",
-                g,
-                "Разрешённые домены (через запятую)",
-                STR,
-                "",
-                hint="пусто — любой домен; @company.ru — только свои",
-            )
-        )
-    return tuple(out)
 
 
 BASE_DEFS: tuple[SettingDef, ...] = (
@@ -200,7 +169,7 @@ BASE_DEFS: tuple[SettingDef, ...] = (
     ),
 )
 
-SETTING_DEFS: tuple[SettingDef, ...] = BASE_DEFS + _provider_defs()
+SETTING_DEFS: tuple[SettingDef, ...] = BASE_DEFS
 _BY_KEY: dict[str, SettingDef] = {d.key: d for d in SETTING_DEFS}
 
 GROUP_TITLES = {
@@ -211,11 +180,6 @@ GROUP_TITLES = {
     "llm": "ИИ",
     "legal": "Правовые документы",
     "caddy": "Домены и Caddy",
-    "social.yandex": "Яндекс",
-    "social.vk": "VK ID",
-    "social.sber": "Сбер ID",
-    "social.mail": "Mail.ru",
-    "social.max": "MAX",
 }
 
 
@@ -311,38 +275,6 @@ class SettingsStore:
 
     async def get_many(self, *keys: str) -> dict[str, Any]:
         return {key: await self.get(key) for key in keys}
-
-    async def provider(self, name: str) -> SocialProvider:
-        spec = provider_spec(name)
-        values = await self.get_many(
-            f"social.{name}.client_id",
-            f"social.{name}.client_secret",
-            f"social.{name}.scope",
-            f"social.{name}.allowed_emails",
-            f"social.{name}.allowed_domains",
-        )
-        extra: dict[str, Any] = {"client_id": values[f"social.{name}.client_id"] or "",
-                                 "client_secret": values[f"social.{name}.client_secret"] or "",
-                                 "scope": values[f"social.{name}.scope"] or spec.scope}
-        for field_name in ("authorize_url", "token_url", "userinfo_url", "discovery_url"):
-            if spec.oidc_discovery or getattr(spec, field_name):
-                extra[field_name] = await self.get(f"social.{name}.{field_name}")
-        emails = [e.strip().lower() for e in str(values[f"social.{name}.allowed_emails"] or "").split(",") if e.strip()]
-        domains = [
-            d.strip().lower().lstrip("@")
-            for d in str(values[f"social.{name}.allowed_domains"] or "").split(",")
-            if d.strip()
-        ]
-        return SocialProvider(spec, allowed_emails=emails, allowed_domains=domains, **extra)
-
-    async def enabled_providers(self) -> list[SocialProvider]:
-        out: list[SocialProvider] = []
-        for name in PROVIDERS:
-            if await self.get(f"social.{name}.enabled"):
-                provider = await self.provider(name)
-                if provider.configured:
-                    out.append(provider)
-        return out
 
     async def smtp(self) -> SmtpSettings:
         keys = (

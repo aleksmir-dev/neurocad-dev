@@ -278,7 +278,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             host = host[4:]
         apex = host
         if apex in ("", "127.0.0.1", "localhost") or apex.count(".") < 1:
-            from neurocad_dev.back.social.settings_store import SettingsStore
+            from neurocad_dev.back.settings_store import SettingsStore
 
             apex = str(await SettingsStore(session, manager.settings).get("caddy.apex") or "").strip().lower()
         if not apex:

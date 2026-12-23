@@ -37,7 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from neurocad_dev.back.auth.models import User
 from neurocad_dev.back.errors import NotAuthenticated
 from neurocad_dev.back.manager import AuthManager
-from neurocad_dev.back.social.settings_store import SettingsStore
+from neurocad_dev.back.settings_store import SettingsStore
 from neurocad_dev.starter.models import ChatSession
 from neurocad_dev.utils.llm import MODELS, resolve_llm, upstream_headers
 

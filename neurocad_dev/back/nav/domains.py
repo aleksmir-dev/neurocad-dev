@@ -34,7 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.errors import Conflict, ForbiddenAction, NotFound, ValidationFailed
 from neurocad_dev.back.nav.models import NavNode
-from neurocad_dev.back.social.settings_store import SettingsStore
+from neurocad_dev.back.settings_store import SettingsStore
 
 __all__ = [
     "normalize_domain",

@@ -25,7 +25,6 @@ from neurocad_dev.back.schemas import (
     LoginIn,
     ProviderLoginIn,
     PublicConfig,
-    PublicProvider,
     AuthMethodOut,
     RegisterIn,
     RegisterOut,
@@ -34,7 +33,7 @@ from neurocad_dev.back.schemas import (
     VerifyEmailIn,
 )
 from neurocad_dev.back.settings import AuthSettings
-from neurocad_dev.back.social.settings_store import SettingsStore
+from neurocad_dev.back.settings_store import SettingsStore
 from neurocad_dev.back.users.repository import user_public
 
 __all__ = ["build_router"]
@@ -67,7 +66,6 @@ def build_router(manager: AuthManager) -> APIRouter:
         store = SettingsStore(session, settings)
         cap = await captcha_public_config(store)
         smtp = await store.smtp()
-        social = [PublicProvider(**p.public_config()) for p in await store.enabled_providers()]
         viewer = Viewer(await manager.resolve_user(session, request))
         # модули для диалога «Добавить» в навигаторе: пользователь создаёт
         # карточки в своей личной папке — список всех модулей (пока он вошёл)
@@ -81,7 +79,6 @@ def build_router(manager: AuthManager) -> APIRouter:
             captcha=str(cap["kind"]),
             captcha_site_key=cap["site_key"],
             smtp_configured=smtp.configured,
-            social=social,
             modules=modules,
             ui_entries=[
                 {"name": name, "url": f"/ui/{name}.js"} for name in sorted(manager.ui_entries)
@@ -90,7 +87,7 @@ def build_router(manager: AuthManager) -> APIRouter:
                 doc: str(await store.get(f"legal.{doc}") or "")
                 for doc in ("privacy", "terms", "rules", "contacts")
             },
-            providers=[AuthMethodOut(**p.describe()) for p in get_registry().enabled()],
+            providers=[AuthMethodOut(**p.describe()) for p in await get_registry().enabled_async(session)],
         )
 
     @router.get("/captcha", response_model=CaptchaChallengeOut)
@@ -121,7 +118,7 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         """Sign in through a custom method registered by a project module."""
         provider = get_registry().get(name)
-        if provider is None or not provider.enabled():
+        if provider is None or not await provider.enabled_in(session):
             raise NotFound("Этот способ входа не подключён", code="provider_not_found")
         info = await (await svc(session, request)).login_with_provider(
             provider,

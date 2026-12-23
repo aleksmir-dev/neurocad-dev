@@ -26,7 +26,7 @@ from neurocad_dev.back.errors import CaptchaFailed
 from neurocad_dev.back.auth.models import CaptchaChallenge
 from neurocad_dev.back.auth.utils import as_utc, utcnow
 from neurocad_dev.back.settings import AuthSettings
-from neurocad_dev.back.social.settings_store import SettingsStore
+from neurocad_dev.back.settings_store import SettingsStore
 
 __all__ = ["CaptchaService", "captcha_public_config"]
 
