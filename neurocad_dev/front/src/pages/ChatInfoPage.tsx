@@ -4,9 +4,6 @@
 // сводка о том, чем живёт чат-поддержка (LLM-провайдер, модель) и что
 // подключено к базе знаний (источники, чанки). Ручной пересборки здесь нет:
 // БЗ актуализируется сама при выпуске новой версии модуля/приложения.
-//
-// Пока БЗ (сборщик) не реализована — панель показывает то, что знает:
-// настроен ли LLM (ключ/модель/адрес) из /admin/settings.
 
 import { useEffect, useState } from "react";
 
@@ -15,12 +12,37 @@ import type { SettingsPayload } from "@/lib/api";
 import { Alert, Badge, Card, CardBody, CardHeader, Loading } from "@/components/ui";
 import { errorText } from "@/lib/hooks";
 
+interface KnowledgeSourceStat {
+  source: string;
+  version: string;
+  chunks: number;
+  updated_at: string | null;
+}
+
+interface KnowledgeStats {
+  provider: string;
+  nav_id: number;
+  sources: KnowledgeSourceStat[];
+  chunks: number;
+  chars: number;
+  updated_at: string | null;
+}
+
 function onOff(value: unknown): boolean {
   return value === true || value === "true" || value === 1 || value === "1";
 }
 
+function sourceTitle(source: string): string {
+  if (source === "app") return "Приложение";
+  if (source === "blog") return "Статьи (блог)";
+  if (source.startsWith("module:")) return `Модуль «${source.slice(7)}»`;
+  return source;
+}
+
 export function ChatInfoPage() {
   const [data, setData] = useState<SettingsPayload | null>(null);
+  const [kb, setKb] = useState<KnowledgeStats | null>(null);
+  const [kbError, setKbError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,6 +53,10 @@ export function ChatInfoPage() {
         setError(null);
       })
       .catch((err) => setError(errorText(err)));
+    fetch("/chat/knowledge", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      .then((payload: KnowledgeStats) => setKb(payload))
+      .catch((err) => setKbError(errorText(err)));
   }, []);
 
   if (error) return <Alert kind="error">{error}</Alert>;
@@ -85,10 +111,38 @@ export function ChatInfoPage() {
               индексе (FTS5). Актуализируется при выпуске новой версии модуля/приложения — вручную
               пересобирать ничего не нужно.
             </p>
-            <Alert kind="info">
-              Сборщик базы знаний и подключение источников — следующий шаг. Пока чат работает по
-              общей системной подсказке.
-            </Alert>
+            {kbError ? <Alert kind="warn">{kbError}</Alert> : null}
+            {!kb && !kbError ? <Loading label="Загрузка…" /> : null}
+            {kb ? (
+              <>
+                <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  <Badge kind="ok">{kb.chunks} чанков</Badge>
+                  <Badge kind="accent">{kb.sources.length} источников</Badge>
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    {Math.round(kb.chars / 1000)} тыс. знаков · индекс {kb.provider}
+                  </span>
+                </div>
+                {kb.updated_at ? (
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    Последняя сборка: {new Date(kb.updated_at).toLocaleString("ru-RU")}
+                  </div>
+                ) : null}
+                <div className="kb-sources" style={{ maxHeight: 260, overflowY: "auto", fontSize: 12.5 }}>
+                  {kb.sources.map((s) => (
+                    <div
+                      key={s.source}
+                      className="row"
+                      style={{ gap: 8, justifyContent: "space-between", padding: "3px 0" }}
+                    >
+                      <span>{sourceTitle(s.source)}</span>
+                      <span className="muted">
+                        {s.chunks} · v{s.version.split(":")[0] || "—"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : null}
             {prompt ? (
               <div className="muted" style={{ fontSize: 12 }}>
                 Системная подсказка задана (длина {prompt.length} знаков).

@@ -37,6 +37,7 @@ def load_models() -> None:
     """
     import neurocad_dev.back.auth.models  # noqa: F401
     import neurocad_dev.back.nav.models  # noqa: F401
+    import neurocad_dev.back.knowledge.models  # noqa: F401
 
 
 class TimestampMixin:

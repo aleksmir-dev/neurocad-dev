@@ -251,6 +251,15 @@ class AuthManager:
             logger.info("Superadmin %s created", created.email)
         for root, package in self.module_roots.items():
             await self.sync_modules(root, package)
+        # База знаний: фоновая проверка версий источников после старта (не при
+        # старте тяжёлая сборка: пересобираются только изменившиеся источники —
+        # новая версия модуля/приложения, правка статьи). Старт не тормозим.
+        try:
+            from neurocad_dev.back.knowledge import schedule_sync as _knowledge_sync
+
+            _knowledge_sync(self)
+        except Exception as exc:  # noqa: BLE001 — БЗ не должна ломать старт
+            logger.warning("knowledge schedule_sync failed: %s", exc)
 
     async def _ensure_builtin_modules(self, session: Any) -> None:
         """Встроенные модули библиотеки — строки в ``nc_modules`` (идемпотентно).

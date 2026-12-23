@@ -266,6 +266,47 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
     async def models() -> dict[str, Any]:
         return {"data": [{"id": item["id"]} for item in MODELS]}
 
+    # ---- база знаний (инфо-панель «Чат») -----------------------------
+
+    @router.get("/knowledge")
+    async def knowledge_stats(
+        request: Request,
+        session: AsyncSession = Depends(session_dep),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Сводка БЗ экземпляра: источники, чанки, объём, последняя сборка."""
+        from neurocad_dev.back.auth.providers import get_registry  # noqa: F401
+        from neurocad_dev.back.knowledge import stats as knowledge_stats_fn
+
+        user = await manager.resolve_user(session, request)
+        if user is None or user.role != "admin":
+            return _error(403, "Только администратор")
+        nav_id = await manager.request_nav_id(session, request)
+        data = await knowledge_stats_fn(session, manager, nav_id)
+        return data
+
+    @router.get("/knowledge/search")
+    async def knowledge_search(
+        request: Request,
+        q: str = "",
+        limit: int = 8,
+        session: AsyncSession = Depends(session_dep),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Поиск по базе знаний (для отладки/инфо-панели, только админ)."""
+        from neurocad_dev.back.knowledge import search as knowledge_search_fn
+
+        user = await manager.resolve_user(session, request)
+        if user is None or user.role != "admin":
+            return _error(403, "Только администратор")
+        nav_id = await manager.request_nav_id(session, request)
+        chunks = await knowledge_search_fn(session, nav_id, q, limit)
+        return {
+            "query": q,
+            "chunks": [
+                {"source": c.source, "key": c.key, "title": c.title, "text": c.text, "score": c.score}
+                for c in chunks
+            ],
+        }
+
     # ---- история диалогов ------------------------------------------------
 
     @router.get("/api/chats")
@@ -431,6 +472,23 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             # хуки могли поправить тело (например, дописать подсказку в system)
             if isinstance(parsed_body, dict):
                 body = json.dumps(parsed_body, ensure_ascii=False).encode("utf-8")
+
+        # База знаний: чат-поддержка получает ВСЮ базу знаний экземпляра (а не
+        # только текущий модуль) — блок дописывается в system (стабильный
+        # префикс запроса → кэшируется моделью, это дешевле).
+        if is_message and isinstance(parsed_body, dict):
+            try:
+                from neurocad_dev.back.knowledge import (
+                    append_knowledge_to_system,
+                    context_block,
+                )
+
+                nav_id = await manager.request_nav_id(session, request)
+                block = await context_block(session, manager, nav_id)
+                if append_knowledge_to_system(parsed_body, block):
+                    body = json.dumps(parsed_body, ensure_ascii=False).encode("utf-8")
+            except Exception as exc:  # noqa: BLE001 — БЗ не должна ломать чат
+                logger.warning("chat knowledge inject failed: %s", exc)
 
         headers = upstream_headers(llm, beta=beta, accept=request.headers.get("accept", "text/event-stream"))
         try:
