@@ -139,7 +139,7 @@ function matchPath(pattern: string, pathname: string): Record<string, string> | 
   const want = pattern.split("/").filter(Boolean);
   const got = pathname.split("/").filter(Boolean);
   // последний сегмент вида :slug* — «остаток пути» (несколько сегментов),
-  // напр. /blog/p/:slug* ловит slug со слешами: 20261216/011129
+  // напр. /blog/:slug* ловит slug со слешами: 20261216/011129
   const rest = want.length > 0 && want[want.length - 1].endsWith("*");
   const fixed = rest ? want.slice(0, -1) : want;
   if (rest ? got.length < fixed.length : got.length !== fixed.length) return null;

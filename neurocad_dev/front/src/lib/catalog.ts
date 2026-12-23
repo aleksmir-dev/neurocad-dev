@@ -11,7 +11,7 @@ export type CatalogBranch = {
   title: string;
   /** id карточки блога (сервер отдаёт snake_case, API-слой — camelCase) */
   navId?: number;
-  /** slug страницы (для ЧПУ ссылки /blog/p/<slug>) */
+  /** slug страницы (для ЧПУ ссылки /blog/<slug>) */
   slug?: string;
   children?: CatalogBranch[];
 };
@@ -27,12 +27,12 @@ export type CatalogSidebar = {
   menu?: CatalogSidebarMenuItem[];
 } | null;
 
-/** Пункт меню со slug → путь: с «/» — как есть, иначе страница /blog/p/<slug>. */
+/** Пункт меню со slug → путь: с «/» — как есть, иначе страница /blog/<slug>. */
 export function catalogMenuPath(slug: string): string {
   const s = (slug || "").trim();
   if (!s) return "#";
   if (s.startsWith("/")) return s;
-  return `/blog/p/${encodeURIComponent(s.replace(/^\/+/, ""))}`;
+  return `/blog/${encodeURIComponent(s.replace(/^\/+/, ""))}`;
 }
 
 type Listener = (state: CatalogSidebar) => void;

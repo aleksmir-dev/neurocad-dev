@@ -340,7 +340,7 @@ export function ModuleSettingsPage() {
                   </Button>
                 </div>
                 <div className="field-hint">
-                  Slug — адрес страницы: <code>deepseek</code> → <code>/blog/p/deepseek</code>; путь с «/» (например{" "}
+                  Slug — адрес страницы: <code>deepseek</code> → <code>/blog/deepseek</code>; путь с «/» (например{" "}
                   <code>/wallet</code>) открывается как есть.
                 </div>
               </>

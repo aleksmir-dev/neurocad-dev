@@ -394,15 +394,15 @@ def _inject_top_nav(html: str) -> str:
 
 
 def _page_url(slug: str) -> str:
-    """Публичный адрес страницы — под префиксом модуля (не в корне URL)."""
-    return f"/blog/p/{slug.strip('/')}"
+    """Публичный адрес страницы — под префиксом модуля: /blog/<slug>."""
+    return f"/blog/{slug.strip('/')}"
 
 
 async def landing_items(session: AsyncSession, manager: AuthManager, viewer: Viewer) -> list[dict[str, Any]]:
     """HTML-страницы со ``slug``, доступные зрителю (для меню посадочных).
 
     Возвращает ``[{key, title, path, url, slug, icon}]`` — ``path`` это
-    публичный адрес страницы (``/blog/p/<slug>``).
+    публичный адрес страницы (``/blog/<slug>``).
     """
     svc = manager.nav_service(session)
     rows = (
@@ -454,8 +454,9 @@ async def _find_by_slug(session: AsyncSession, slug: str) -> NavNode | None:
 def build_public_router(manager: AuthManager) -> APIRouter:
     """Публичные адреса HTML-страниц.
 
-    Основной адрес — под префиксом модуля: ``/blog/p/<slug>``.
-    Старый ``/page/<slug>`` (как на neurocad.ru) отвечает 301-редиректом на новый.
+    Основной адрес — под префиксом модуля: ``/blog/<slug>`` (напр.
+    ``/blog/20261216/011129``). Старые ``/page/<slug>``, ``/htmlpage/p/<slug>``
+    и ``/blog/p/<slug>`` отвечают 301-редиректом на новый.
     ``GET /blog/landing`` — публичный список посадочных страниц, доступных
     гостю (для меню в левой панели).
     """
@@ -463,10 +464,17 @@ def build_public_router(manager: AuthManager) -> APIRouter:
 
     @router.get("/htmlpage/p/{slug:path}", include_in_schema=False)
     async def legacy_htmlpage_page(slug: str) -> Any:
-        """Старый адрес /htmlpage/p/<slug> → 301 на /blog/p/<slug>."""
+        """Старый адрес /htmlpage/p/<slug> → 301 на /blog/<slug>."""
         from fastapi.responses import RedirectResponse
 
-        return RedirectResponse(url=f"/blog/p/{slug.strip('/')}", status_code=301)
+        return RedirectResponse(url=f"/blog/{slug.strip('/')}", status_code=301)
+
+    @router.get("/blog/p/{slug:path}", include_in_schema=False)
+    async def legacy_blog_p_page(slug: str) -> Any:
+        """Старый адрес /blog/p/<slug> (был с /p/) → 301 на /blog/<slug>."""
+        from fastapi.responses import RedirectResponse
+
+        return RedirectResponse(url=f"/blog/{slug.strip('/')}", status_code=301)
 
     @router.get("/htmlpage/landing", include_in_schema=False)
     async def legacy_htmlpage_landing() -> Any:
@@ -481,7 +489,7 @@ def build_public_router(manager: AuthManager) -> APIRouter:
         request: Request,
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
     ):
-        """Старый корневой адрес /page/<slug> → 301 на /blog/p/<slug>."""
+        """Старый корневой адрес /page/<slug> → 301 на /blog/<slug>."""
         from fastapi.responses import RedirectResponse
 
         node = await _find_by_slug(session, slug)
@@ -546,20 +554,6 @@ def build_public_router(manager: AuthManager) -> APIRouter:
             "render_url": f"/blog/render/{node.id}",
             "html": _to_div_html(raw_html),
         }
-
-    @router.get("/blog/{slug:path}", include_in_schema=False)
-    async def blog_short_url(
-        slug: str,
-        session: AsyncSession = Depends(_session_dep),  # noqa: B008
-    ) -> Any:
-        """Короткий адрес статьи /blog/<slug> (напр. /blog/20261216/011129) → 301
-        на канонический /blog/p/<slug>."""
-        from fastapi.responses import RedirectResponse
-
-        node = await _find_by_slug(session, slug)
-        if node is None:
-            raise HTTPException(status_code=404, detail="Page not found")
-        return RedirectResponse(url=_page_url(slug), status_code=301)
 
     return router
 

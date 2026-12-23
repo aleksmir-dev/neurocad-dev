@@ -302,14 +302,14 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     if (catalogNavId !== null || catalog) {
       // перехват меню каталогом: «Навигатор» + дерево страниц (название
       // каталога — это заголовок страницы в топбаре, в меню его не дублируем).
-      // Текст каталога может быть и на ЧПУ статьи (/blog/p/<slug>) — тогда
+      // Текст каталога может быть и на ЧПУ статьи (/blog/<slug>) — тогда
       // catalogNavId из адреса не извлекается, смотрим на состояние каталога.
       const nav: MenuItem = { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true };
       if (!catalog) return [nav];
       const treeItems: MenuItem[] = flattenCatalog(catalog.tree).map((b) => ({
-        // страница со slug — её ЧПУ (/blog/p/<slug>), иначе — экран каталога
+        // страница со slug — её ЧПУ (/blog/<slug>), иначе — экран каталога
         to: b.slug
-          ? `/blog/p/${b.slug}`
+          ? `/blog/${b.slug}`
           : b.navId
             ? `/core/catalog/${catalog.navId}/page/${b.navId}`
             : `/core/catalog/${catalog.navId}`,
@@ -320,7 +320,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       } as MenuItem & { depth?: number }));
       // Меню leftsidebar настраивается в Настройках каталога (вкладка «Меню
       // (leftsidebar)»): строка «Страницы каталога» разворачивается в дерево
-      // страниц, остальные — пункты со slug (страница /blog/p/<slug> или
+      // страниц, остальные — пункты со slug (страница /blog/<slug> или
       // путь с «/»). Без настроек — как раньше: только дерево страниц.
       const cfg = catalog.menu;
       if (!cfg || cfg.length === 0) return [{ ...nav }, ...treeItems];
@@ -363,7 +363,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   // заголовок страницы в топбаре: на экране каталога — название экземпляра
   // (из свойств карточки, напр. «Что я умею»), иначе — по разделу
   const title =
-    catalog?.title && (catalogNavId !== null || location.pathname.startsWith("/blog/p/"))
+    catalog?.title && (catalogNavId !== null || location.pathname.startsWith("/blog/"))
       ? catalog.title
       : sectionTitle(location.pathname);
 

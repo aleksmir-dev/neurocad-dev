@@ -135,7 +135,7 @@ export interface NavNode {
   domainStatus: string | null;
   domainCheckedAt?: string | null;
   sharedRootId: number | null;
-  /** кастомный адрес карточки (slug): /blog/p/<slug> */
+  /** кастомный адрес карточки (slug): /blog/<slug> */
   slug?: string | null;
   config: Record<string, unknown>;
   canEdit: boolean;
@@ -194,7 +194,7 @@ export interface MenuResponse {
   admin: { key: string; title: string; path: string; icon?: string }[];
   /** посадочные страницы для гостя (когда навигатор гостю выключен) */
   guest?: { key: string; title: string; path: string; icon?: string }[];
-  /** главная посадочная для гостя (куда вести с «/»), напр. /blog/p/landing */
+  /** главная посадочная для гостя (куда вести с «/»), напр. /blog/landing */
   guestHome?: string;
   /** куда уводить вошедшего с главной («/»), например /assistent */
   home?: string;
@@ -225,7 +225,7 @@ export interface CatalogSidebarMenuItem {
   /** «pages» — строка «Страницы каталога» (авто-дерево), остальные — свои пункты */
   key: string;
   title: string;
-  /** slug страницы (/blog/p/<slug>) или путь с «/» */
+  /** slug страницы (/blog/<slug>) или путь с «/» */
   slug: string;
   enabled: boolean;
 }

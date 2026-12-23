@@ -60,12 +60,12 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
       setEntries(data.entries ?? []);
       setError(null);
       setDenied(false);
-      // страничный режим: у статьи есть ЧПУ (/blog/p/<slug>) — старый адрес
+      // страничный режим: у статьи есть ЧПУ (/blog/<slug>) — старый адрес
       // /core/catalog/<id>/page/<pageId> ведём туда же
       if (data.paged && pageNavId) {
         const hit = (data.entries ?? []).find((e) => e.navId === pageNavId);
         if (hit?.slug) {
-          navigate(`/blog/p/${hit.slug}`, { replace: true });
+          navigate(`/blog/${hit.slug}`, { replace: true });
           return;
         }
       }
@@ -318,8 +318,8 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
                     key={e.navId}
                     type="button"
                     className="cat-blog-card"
-                    // страница со slug — открываем её ЧПУ (/blog/p/<slug>, напр. 20261216/011129)
-                    onClick={() => (e.slug ? navigate(`/blog/p/${e.slug}`) : openPage(e.navId))}
+                    // страница со slug — открываем её ЧПУ (/blog/<slug>, напр. 20261216/011129)
+                    onClick={() => (e.slug ? navigate(`/blog/${e.slug}`) : openPage(e.navId))}
                   >
                     <span className="cat-blog-card-art">
                       <img src={e.cover} alt="" loading="lazy" width={720} height={400} />

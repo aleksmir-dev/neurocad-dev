@@ -1,6 +1,6 @@
 // neurocad_dev/front/src/pages/LandingPageScreen.tsx
 //
-// Экран посадочной страницы (/blog/p/<slug>) внутри SPA-оболочки:
+// Экран посадочной страницы (/blog/<slug>) внутри SPA-оболочки:
 // Layout (левое меню посадочных + чат справа) + HTML-страница прямо в div
 // (HtmlPageBody, без iframe). Адрес страницы — под префиксом модуля
 // blog; сама карточка — «Блог» со slug.
@@ -122,7 +122,7 @@ function LandingView({ params }: ModuleEntryProps) {
         const pick = others[Math.floor(Math.random() * others.length)] ?? items[0];
         if (pick?.slug) {
           setRedirecting(true);
-          navigate(`/blog/p/${encodeURIComponent(pick.slug)}`, { replace: true });
+          navigate(`/blog/${encodeURIComponent(pick.slug)}`, { replace: true });
         }
       })
       .catch(() => {
@@ -225,14 +225,14 @@ function LandingView({ params }: ModuleEntryProps) {
   );
 }
 
-/** Маршрут посадочной: /blog/p/<slug>. */
+/** Маршрут посадочной: /blog/<slug>. */
 export const LandingPageScreenModule = defineModule({
   // имя отдельное от "blog": иначе заголовок модуля перекрыл бы
   // «Блог» (titles хранятся по имени модуля)
   name: "assistent-site",
   title: "Что я умею",
   pages: {
-    "/blog/p/:slug*": (props) => <LandingView {...props} />,
+    "/blog/:slug*": (props) => <LandingView {...props} />,
   },
 });
 

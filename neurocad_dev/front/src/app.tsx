@@ -21,7 +21,7 @@ import { AuthProvider } from "./lib/auth";
 import { installModule } from "./lib/modules";
 // Экран встроенного модуля «Блог» (/core/blog/:navId).
 import "./pages/HtmlPageScreen";
-// Экран посадочной страницы (/blog/p/<slug>) внутри оболочки.
+// Экран посадочной страницы (/blog/<slug>) внутри оболочки.
 import "./pages/LandingPageScreen";
 // Экран встроенного модуля «Шаблон HTML» (/core/htmltemplate/:navId).
 import "./pages/HtmlTemplateScreen";
