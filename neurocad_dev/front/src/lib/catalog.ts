@@ -11,6 +11,8 @@ export type CatalogBranch = {
   title: string;
   /** id карточки блога (сервер отдаёт snake_case, API-слой — camelCase) */
   navId?: number;
+  /** slug страницы (для ЧПУ ссылки /blog/p/<slug>) */
+  slug?: string;
   children?: CatalogBranch[];
 };
 

@@ -353,6 +353,27 @@ def _page_nodes_order(items: list[dict[str, Any]]) -> list[int]:
     return out
 
 
+def _with_slugs(items: list[dict[str, Any]], slug_by_id: dict[int, str]) -> list[dict[str, Any]]:
+    """Копия дерева каталога, где у веток-страниц добавлен ``slug`` карточки.
+
+    Нужно, чтобы ссылки в сайдбаре вели на ЧПУ статьи (/blog/p/<slug>), а не
+    на /core/catalog/<id>/page/<navId>.
+    """
+    out: list[dict[str, Any]] = []
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        node = dict(it)
+        nid = it.get("nav_id")
+        if isinstance(nid, int) and slug_by_id.get(nid):
+            node["slug"] = slug_by_id[nid]
+        kids = it.get("children")
+        if isinstance(kids, list) and kids:
+            node["children"] = _with_slugs(kids, slug_by_id)
+        out.append(node)
+    return out
+
+
 async def entries_for_tree(session: AsyncSession, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Страницы каталога (плоско, в порядке дерева) с данными для карточек:
     ``{nav_id, title, description, slug, date, views, cover}``."""
@@ -545,17 +566,23 @@ def build_router(manager: AuthManager) -> APIRouter:
             cfg = {}
         paged = bool(cfg.get("paged")) if isinstance(cfg, dict) else False
         items = row["tree"].get("items") or []
+        entries = await entries_for_tree(session, items) if paged else []
+        tree_out = row["tree"]
+        if entries:
+            # у веток-страниц — slug карточки: ссылки в меню/сайдбаре → ЧПУ /blog/p/<slug>
+            slug_by_id = {e["nav_id"]: e["slug"] for e in entries if e.get("slug")}
+            tree_out = {**row["tree"], "items": _with_slugs(items, slug_by_id)}
         return {
             "nav_id": nav_id,
             "title": title,
             "description": node.description or "",
             "can_write": bool(access.can_write),
-            "tree": row["tree"],
+            "tree": tree_out,
             "default_nav_id": row["tree"].get("default_nav_id"),
             "random_start": await random_start_enabled(session, manager),
             "sidebar": await get_sidebar_menu(session),
             "paged": paged,
-            "entries": await entries_for_tree(session, items) if paged else [],
+            "entries": entries,
         }
 
     @router.get("/lookup")

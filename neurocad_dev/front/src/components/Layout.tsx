@@ -299,13 +299,20 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
         { to: menuPath({ key: "roles", title: "Роли", path: "/core/webapp/:navId/roles" }, base), label: "Роли", icon: <IconKey size={16} /> },
       );
     }
-    if (catalogNavId !== null) {
+    if (catalogNavId !== null || catalog) {
       // перехват меню каталогом: «Навигатор» + дерево страниц (название
-      // каталога — это заголовок страницы в топбаре, в меню его не дублируем)
+      // каталога — это заголовок страницы в топбаре, в меню его не дублируем).
+      // Текст каталога может быть и на ЧПУ статьи (/blog/p/<slug>) — тогда
+      // catalogNavId из адреса не извлекается, смотрим на состояние каталога.
       const nav: MenuItem = { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true };
       if (!catalog) return [nav];
       const treeItems: MenuItem[] = flattenCatalog(catalog.tree).map((b) => ({
-        to: b.navId ? `/core/catalog/${catalog.navId}/page/${b.navId}` : `/core/catalog/${catalog.navId}`,
+        // страница со slug — её ЧПУ (/blog/p/<slug>), иначе — экран каталога
+        to: b.slug
+          ? `/blog/p/${b.slug}`
+          : b.navId
+            ? `/core/catalog/${catalog.navId}/page/${b.navId}`
+            : `/core/catalog/${catalog.navId}`,
         label: b.title,
         icon: <span className="sidebar-tree-mark" aria-hidden />,
         absolute: true,
@@ -356,7 +363,9 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
   // заголовок страницы в топбаре: на экране каталога — название экземпляра
   // (из свойств карточки, напр. «Что я умею»), иначе — по разделу
   const title =
-    catalogNavId !== null && catalog?.title ? catalog.title : sectionTitle(location.pathname);
+    catalog?.title && (catalogNavId !== null || location.pathname.startsWith("/blog/p/"))
+      ? catalog.title
+      : sectionTitle(location.pathname);
 
   // Текущий модуль: экран модуля (/mail, /crm…), карточка (/core/<module>/<id>)
   // или экран модуля-пункта меню. Если у него объявлен блок настроек — внизу

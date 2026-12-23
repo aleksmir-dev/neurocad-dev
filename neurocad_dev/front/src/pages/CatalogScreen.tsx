@@ -60,6 +60,15 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
       setEntries(data.entries ?? []);
       setError(null);
       setDenied(false);
+      // страничный режим: у статьи есть ЧПУ (/blog/p/<slug>) — старый адрес
+      // /core/catalog/<id>/page/<pageId> ведём туда же
+      if (data.paged && pageNavId) {
+        const hit = (data.entries ?? []).find((e) => e.navId === pageNavId);
+        if (hit?.slug) {
+          navigate(`/blog/p/${hit.slug}`, { replace: true });
+          return;
+        }
+      }
       setCatalogSidebar({
         navId,
         title: data.title || "Каталог",
@@ -79,7 +88,7 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
     } finally {
       setLoading(false);
     }
-  }, [navId]);
+  }, [navId, pageNavId, navigate]);
 
   useEffect(() => {
     void load();
@@ -305,7 +314,13 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
             <>
               <div className="cat-blog-grid">
                 {visible.map((e) => (
-                  <button key={e.navId} type="button" className="cat-blog-card" onClick={() => openPage(e.navId)}>
+                  <button
+                    key={e.navId}
+                    type="button"
+                    className="cat-blog-card"
+                    // страница со slug — открываем её ЧПУ (/blog/p/<slug>, напр. 20261216/011129)
+                    onClick={() => (e.slug ? navigate(`/blog/p/${e.slug}`) : openPage(e.navId))}
+                  >
                     <span className="cat-blog-card-art">
                       <img src={e.cover} alt="" loading="lazy" width={720} height={400} />
                     </span>

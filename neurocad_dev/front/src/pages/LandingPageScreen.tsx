@@ -15,6 +15,7 @@ import { useStatusLine } from "@/lib/status";
 import { defineModule, type ModuleEntryProps } from "@/lib/modules";
 import { useModuleAgent } from "@/lib/moduleAgent";
 import { HtmlPageBody } from "@/components/HtmlPageBody";
+import { setCatalogSidebar } from "@/lib/catalog";
 
 type LandingInfo = { slug: string; navId: number; title: string; url: string; renderUrl: string; html?: string };
 
@@ -63,6 +64,41 @@ function LandingView({ params }: ModuleEntryProps) {
   useEffect(() => {
     setRedirecting(false);
   }, [slug]);
+
+  // Страница входит в каталог (напр. статья «Блога»): показываем его левое
+  // меню (дерево страниц / меню из настроек каталога), как на экране каталога.
+  useEffect(() => {
+    const navId = info?.navId;
+    if (!navId) return;
+    let alive = true;
+    api
+      .catalogLookup(navId)
+      .then(async (res) => {
+        if (!alive) return;
+        const cid = res.catalogNavId ?? null;
+        if (!cid) return;
+        try {
+          const data = await api.catalogMenu(cid);
+          if (!alive) return;
+          setCatalogSidebar({
+            navId: cid,
+            title: data.title || "Каталог",
+            canWrite: Boolean(data.canWrite),
+            tree: data.tree?.items ?? [],
+            menu: data.sidebar?.items,
+          });
+        } catch {
+          /* меню каталога необязательно */
+        }
+      })
+      .catch(() => {
+        /* каталог не найден — обычное меню */
+      });
+    return () => {
+      alive = false;
+      setCatalogSidebar(null);
+    };
+  }, [info?.navId]);
 
   useEffect(() => {
     void load();
