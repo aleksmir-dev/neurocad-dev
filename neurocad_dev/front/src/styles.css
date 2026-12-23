@@ -1242,6 +1242,8 @@ input.switch:focus-visible {
   flex-direction: column;
   padding-bottom: 24px;
 }
+/* шапка (кнопки), крошки и панели — не сжимаются: прокручивается только .nav-scroll */
+.page.nav-page > :not(.nav-scroll) { flex: none; }
 .nav-scroll {
   flex: 1 1 auto;
   min-height: 0;
