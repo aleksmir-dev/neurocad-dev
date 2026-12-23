@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { api, type CatalogEntry } from "@/lib/api";
-import { Alert, Button, Card, CardBody, CardHeader, Empty, Loading } from "@/components/ui";
+import { Alert, Button, Card, CardBody, Empty, Loading } from "@/components/ui";
 import { IconRefresh } from "@/components/icons";
 import { errorText, isForbidden } from "@/lib/hooks";
 import { useStatusLine } from "@/lib/status";
@@ -366,14 +366,6 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
 
       {!denied && !loading && activePage ? (
         <Card className="htmlpage-card">
-          <CardHeader
-            title={activeBranch?.title || "Страница"}
-            aside={
-              <Link className="btn btn-sm" to={`/core/blog/${activePage}`}>
-                Открыть карточку
-              </Link>
-            }
-          />
           <CardBody className="htmlpage-frame-wrap">
             <HtmlPageBody html={pageHtml} />
           </CardBody>
