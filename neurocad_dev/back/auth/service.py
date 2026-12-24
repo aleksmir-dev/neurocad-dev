@@ -432,10 +432,14 @@ class AuthService:
             return None  # do not reveal whether the account exists
         return await self._send_verification(user)
 
+    async def _app_title(self) -> str:
+        store = SettingsStore(self.session, self.settings)
+        return str(await store.get("app.title") or "neurocad-dev")
+
     async def _send_verification(self, user: User) -> MailResult:
         token = await self._issue_token(user, VERIFY, ttl_minutes=VERIFY_TTL_MIN)
         link = self._link(f"/verify-email/{token}")
-        subject, text, html = render_verification(self.settings.app_title, link, VERIFY_TTL_MIN)
+        subject, text, html = render_verification(await self._app_title(), link, VERIFY_TTL_MIN)
         return await self.mailer.send(user.email, subject, text, html)
 
     async def verify_email(self, token: str) -> User:
@@ -474,7 +478,7 @@ class AuthService:
             return  # silent: no account enumeration
         token = await self._issue_token(user, RESET, ttl_minutes=RESET_TTL_MIN)
         link = self._link(f"/reset-password/{token}")
-        subject, text, html = render_reset(self.settings.app_title, link, RESET_TTL_MIN)
+        subject, text, html = render_reset(await self._app_title(), link, RESET_TTL_MIN)
         await self.mailer.send(user.email, subject, text, html)
 
     async def reset_password(self, token: str, new_password: str) -> User:

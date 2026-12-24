@@ -78,6 +78,11 @@ BASE_DEFS: tuple[SettingDef, ...] = (
     SettingDef("smtp.tls", "smtp", "STARTTLS", BOOL, True, env="SMTP_TLS"),
     SettingDef("app.base_url", "smtp", "Адрес сайта для ссылок в письмах", STR, "", env="app_base_url"),
     SettingDef(
+        "app.title", "app", "Название сайта", STR, "neurocad-dev",
+        env="app_title",
+        hint="заголовок в шапке, на странице входа и в письмах; по умолчанию neurocad-dev",
+    ),
+    SettingDef(
         "app.guest_nav", "app", "Гостю доступен навигатор (каталог)", BOOL, True,
         env="guest_nav",
         hint="выключено — гостя встречают посадочные страницы (HTML-страницы), навигатор гостю недоступен",

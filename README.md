@@ -401,7 +401,7 @@ async def whoami(user: User = Depends(app.state.auth.current_user())) -> dict[st
 | --- | --- | --- |
 | `SECRET_KEY` | — (генерируется, но сессии не выживут рестарт) | подпись JWT |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./app.db` | база |
-| `APP_TITLE`, `ENV` | `neurocad-dev`, `dev` | заголовок и окружение |
+| `APP_TITLE`, `ENV` | `neurocad-dev`, `dev` | стартовое название сайта и окружение; название меняется в «Настройках» (`app.title`) |
 | `SUPERADMIN_EMAIL` / `_USERNAME` / `_PASSWORD` | — | суперадмин при первом старте |
 | `AUTH_REGISTRATION_ENABLED` | `true` | открыта ли регистрация |
 | `AUTH_EMAIL_VERIFICATION` | `true` | требовать подтверждение (если SMTP настроен) |

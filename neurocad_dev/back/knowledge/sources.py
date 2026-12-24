@@ -129,7 +129,9 @@ async def _collect_app(session: AsyncSession, manager: Any, nav_id: int) -> Sour
     """Знания о самом приложении: название, разделы, ключевые настройки."""
     from neurocad_dev.back.settings_store import GROUP_TITLES, SETTING_DEFS
 
-    app_title = getattr(manager.settings, "app_title", "") or "Приложение"
+    from neurocad_dev.back.settings_store import SettingsStore as _Store
+
+    app_title = str(await _Store(session, manager.settings).get("app.title") or "") or "Приложение"
 
     chunks: list[ChunkIn] = []
     chunks.append(

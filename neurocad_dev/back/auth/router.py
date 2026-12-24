@@ -71,7 +71,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         # карточки в своей личной папке — список всех модулей (пока он вошёл)
         modules = await manager.nav_service(session).creatable_modules(viewer)
         return PublicConfig(
-            app_title=settings.app_title,
+            app_title=str(await store.get("app.title") or "neurocad-dev"),
             env=settings.env,
             registration_enabled=bool(await store.get("auth.registration_enabled")),
             email_verification_required=bool(await store.get("auth.email_verification")) and smtp.configured,
