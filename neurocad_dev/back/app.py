@@ -29,6 +29,7 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from collections.abc import Mapping
+from collections.abc import Callable
 from typing import Any, AsyncIterator
 
 from fastapi import Depends, FastAPI
@@ -133,12 +134,24 @@ def create_app(
     if cors_origins:
         setup_cors(app, host="prod", extra_origins=cors_origins)
 
-    app.include_router(build_auth_router(manager))
-    app.include_router(build_nav_router(manager))
-    app.include_router(build_profile_router(manager))
-    app.include_router(build_admin_router(manager))
-    # Встроенный модуль библиотеки «HTML-страница»: страницу создаёт и правит
-    # LLM из чата (инструменты /blog/tools/*), экран — /core/blog/<navId>.
+    # ---- Именованные наборы роутов ядра ----------------------------------
+    #
+    # Каждый набор можно ЗАМЕНИТЬ модулем: он объявляет в ``module.py``
+    #   REPLACES = ["routes:auth"]         # /auth/*
+    # и приносит свой роутер с тем же префиксом. Core-набор с заменённым
+    # именем не включается; роутер модуля включается как обычно. Имена:
+    #   auth      — /auth/* (вход, регистрация, сессии, подтверждение, пароль)
+    #   nav       — /nav/* (навигатор, карточки, домены)
+    #   profile   — /profile/* (профиль, привязки, смена почты/пароля)
+    #   admin     — /admin/* (пользователи, настройки, статистика)
+    #   blog      — /blog/* (встроенный модуль «Блог»)
+    #   htmltemplate — /htmltemplate/*
+    #   webapp    — /webapp/* (мета, стартовая карточка, вход в дочернее)
+    #   catalog   — /catalog/*
+    #   starter   — /me/status, /auth/oauth/available и адаптеры форм
+    #   chat      — /chat/* (прокси модели, история, база знаний)
+    #   Двойная замена одного набора — ошибка старта.
+
     from neurocad_dev.blog import build_router as build_blog_router
     from neurocad_dev.blog import router as blog_router_doc
     from neurocad_dev.blog.router import build_public_router as build_blog_public_router
@@ -150,15 +163,82 @@ def create_app(
     from neurocad_dev.catalog import router as catalog_router
     from neurocad_dev.back.nav.service import register_module_document
 
-    app.include_router(build_blog_router(manager))
-    app.include_router(build_blog_public_router(manager))
     register_module_document(blog_router_doc.MODULE_NAME, blog_router_doc)
-    app.include_router(build_htmltemplate_router(manager))
     register_module_document(htmltemplate_router.MODULE_NAME, htmltemplate_router)
-    app.include_router(build_webapp_router(manager))
     register_module_document(webapp_router.MODULE_NAME, webapp_router)
-    app.include_router(build_catalog_router(manager))
     register_module_document(catalog_router.MODULE_NAME, catalog_router)
+
+    #: {(name): router} — строится лениво, чтобы включать только не заменённые
+    core_route_builders: dict[str, Callable[[], Any]] = {
+        "auth": lambda: build_auth_router(manager),
+        "nav": lambda: build_nav_router(manager),
+        "profile": lambda: build_profile_router(manager),
+        "admin": lambda: build_admin_router(manager),
+        "blog": lambda: build_blog_router(manager),
+        "htmltemplate": lambda: build_htmltemplate_router(manager),
+        "webapp": lambda: build_webapp_router(manager),
+        "catalog": lambda: build_catalog_router(manager),
+    }
+    if starter:
+        # Imported here, not at module import: a project without the starter
+        # must not even map its tables.
+        from neurocad_dev.starter import build_starter_router
+        from neurocad_dev.starter.chat import build_chat_router
+        from neurocad_dev.starter.models import ChatSession  # noqa: F401  (registers nc_chats)
+
+        core_route_builders["starter"] = lambda: build_starter_router(manager)
+        core_route_builders["chat"] = lambda: build_chat_router(manager)
+
+    # ---- Модули проекта: их REPLACES определяют, какие core-наборы не включать
+    discovered: list[Any] = []
+    replaced_routes: dict[str, str] = {}  # name -> module
+    if auto_discover:
+        from importlib import import_module
+
+        from neurocad_dev.core.discovery import discover_modules
+
+        from neurocad_dev.back.module_settings import build_module_settings_router
+
+        discovered = discover_modules(auto_discover)
+        for module in discovered:
+            doc = module.document
+            if doc is None:
+                continue
+            for item in getattr(doc, "REPLACES", None) or ():
+                item = str(item)
+                if not item.startswith("routes:"):
+                    continue  # контракты заменяются через contracts.register
+                route_name = item.split(":", 1)[1]
+                if route_name not in core_route_builders:
+                    raise RuntimeError(
+                        f"модуль '{module.name}': REPLACES «{item}» — нет такого набора роутов ядра "
+                        f"(есть: {', '.join(sorted(core_route_builders))})"
+                    )
+                if route_name in replaced_routes and replaced_routes[route_name] != module.name:
+                    raise RuntimeError(
+                        f"набор роутов ядра «{route_name}» уже заменён модулем '{replaced_routes[route_name]}'; "
+                        f"модуль '{module.name}' не может заменить его ещё раз"
+                    )
+                replaced_routes[route_name] = module.name
+
+    # Что заменено модулями (для диагностики/лога)
+    app.state.replaced_routes = dict(replaced_routes)
+    from neurocad_dev.core import contracts as _contracts
+
+    app.state.replaced_contracts = _contracts.replaced()
+    if app.state.replaced_contracts:
+        logger.info("contracts replaced: %s", app.state.replaced_contracts)
+
+    for route_name, builder in core_route_builders.items():
+        if route_name in replaced_routes:
+            logger.info(
+                "core routes '%s' replaced by module '%s'", route_name, replaced_routes[route_name]
+            )
+            continue
+        app.include_router(builder())
+        if route_name == "blog":
+            # публичные /blog/* (статьи для спутников) — часть набора «blog»
+            app.include_router(build_blog_public_router(manager))
 
     # Единый API настроек (GET/PATCH /api/<module>/settings) — и для встроенных
     # модулей библиотеки, если они объявили SETTINGS (напр. catalog: random_start).
@@ -172,16 +252,6 @@ def create_app(
             if _settings_router is not None:
                 app.include_router(_settings_router)
 
-    if starter:
-        # Imported here, not at module import: a project without the starter
-        # must not even map its tables.
-        from neurocad_dev.starter import build_starter_router
-        from neurocad_dev.starter.chat import build_chat_router
-        from neurocad_dev.starter.models import ChatSession  # noqa: F401  (registers nc_chats)
-
-        app.include_router(build_starter_router(manager))
-        app.include_router(build_chat_router(manager))
-
     @app.get("/health/databases", include_in_schema=False)
     async def databases_health(_admin: Any = Depends(manager.current_admin())) -> dict[str, Any]:
         """Reachability of every external database (admins only, no credentials)."""
@@ -194,13 +264,10 @@ def create_app(
     if auto_discover:
         from importlib import import_module
 
-        from neurocad_dev.core.discovery import discover_modules
-
         from neurocad_dev.back.nav.service import register_module_document
-
         from neurocad_dev.back.module_settings import build_module_settings_router
 
-        for module in discover_modules(auto_discover):
+        for module in discovered:
             app.include_module(module)
             if module.document is not None:
                 # UI_PATH/ICON/MENU модуля нужны меню — держим документ под рукой

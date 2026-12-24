@@ -16,6 +16,8 @@ export {
   registry,
   type ModuleEntryProps,
   type ModuleUi,
+  type ModuleMenuItem,
+  type ModuleMenuPatch,
 } from "../modules";
 export {
   Alert,

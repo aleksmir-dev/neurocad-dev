@@ -30,11 +30,47 @@ export interface ModuleEntryProps {
   params: Readonly<Record<string, string | undefined>>;
 }
 
+/** Пункт меню приложения, который модуль может добавить или заменить. */
+export interface ModuleMenuItem {
+  key: string;
+  title: string;
+  /** путь от корня; ``:navId`` подставляется активным экземпляром */
+  path: string;
+  icon?: string;
+  /** пункт только администратору */
+  admin?: boolean;
+  /** вставить после пункта с этим ключом (иначе — в конце) */
+  after?: string;
+}
+
+/** Особенности замены пункта меню (имя/путь/иконка) существующего раздела. */
+export interface ModuleMenuPatch {
+  title?: string;
+  path?: string;
+  icon?: string;
+}
+
 export interface ModuleUi {
   name: string;
   title?: string;
   /** ``"/core/subscribe/:navId": Page`` — the route the module owns */
   pages: Record<string, ComponentType<ModuleEntryProps>>;
+  /**
+   * Заменить экран ядра: пути страниц (как в ``pages``), например
+   * ``"/core/webapp/:navId/users"`` — экран «Пользователи»; ``"/login"`` —
+   * вход; ``"/modules"`` — каталог модулей. Экран берётся из ``pages`` по
+   * тому же пути. Ядро рисует его вместо своего (обёртки RequireAuth и т.п.
+   * сохраняются).
+   */
+  replaces?: string[];
+  /**
+   * Меню приложения: переименовать/перенаправить пункты ядра и добавить свои.
+   * ``{ items: { users: { title: "Клиенты" } }, add: [{ key, title, path }] }``
+   */
+  menu?: {
+    items?: Record<string, ModuleMenuPatch>;
+    add?: ModuleMenuItem[];
+  };
 }
 
 export interface ModuleRegistry {
@@ -45,6 +81,12 @@ export interface ModuleRegistry {
   routeTitle(pathname: string): string | null;
   /** имя модуля, которому принадлежит путь (экран, карточка /core/<module>/… или null) */
   moduleForPath(pathname: string): string | null;
+  /** экран-замена ядра для пути-шаблона (например ``/core/webapp/:navId/users``) */
+  pageOverride(pattern: string): { page: ComponentType<ModuleEntryProps>; module: string } | null;
+  /** все замены страниц ядра: ``{ pattern: module }`` */
+  pageOverrides(): Record<string, string>;
+  /** правки/добавления меню приложения от модулей */
+  menu(): { items: Record<string, ModuleMenuPatch>; add: ModuleMenuItem[] };
 }
 
 /** What a module screen's entry file returns: name + the routes it owns. */
@@ -71,6 +113,11 @@ function createRegistry(): ModuleRegistry {
   const pages = new Map<string, ComponentType<ModuleEntryProps>>();
   const pageModule = new Map<string, string>();
   const titles = new Map<string, string>();
+  // Замены экранов ядра: pattern → { page, module } (объявляются в replaces)
+  const overrides = new Map<string, { page: ComponentType<ModuleEntryProps>; module: string }>();
+  // Меню приложения от модулей: правки существующих пунктов и добавленные
+  const menuItems: Record<string, ModuleMenuPatch> = {};
+  const menuAdd: ModuleMenuItem[] = [];
   const api: ModuleRegistry = {
     install(module) {
       if (module.title) titles.set(module.name, module.title);
@@ -81,9 +128,36 @@ function createRegistry(): ModuleRegistry {
         pages.set(path, page);
         pageModule.set(path, module.name);
       }
+      for (const pattern of module.replaces ?? []) {
+        const page = module.pages[pattern];
+        if (!page) {
+          // замена без экрана: должно быть в pages с тем же путём
+          console.warn(`module ${module.name}: replaces "${pattern}" has no page in pages — ignored`);
+          continue;
+        }
+        const prev = overrides.get(pattern);
+        if (prev && prev.module !== module.name) {
+          console.warn(
+            `page "${pattern}" is already replaced by module "${prev.module}" — module "${module.name}" ignored`,
+          );
+          continue;
+        }
+        overrides.set(pattern, { page, module: module.name });
+      }
+      if (module.menu?.items) {
+        for (const [key, patch] of Object.entries(module.menu.items)) {
+          menuItems[key] = { ...(menuItems[key] ?? {}), ...patch };
+        }
+      }
+      for (const item of module.menu?.add ?? []) {
+        if (!menuAdd.some((m) => m.key === item.key)) menuAdd.push(item);
+      }
     },
     pages: () => Object.fromEntries(pages),
     titles: () => Object.fromEntries(titles),
+    pageOverride: (pattern: string) => overrides.get(pattern) ?? null,
+    pageOverrides: () => Object.fromEntries([...overrides].map(([k, v]) => [k, v.module])),
+    menu: () => ({ items: { ...menuItems }, add: [...menuAdd] }),
     routeTitle(pathname) {
       for (const [pattern, page] of pages) {
         if (matchPath(pattern, pathname)) {
@@ -120,6 +194,12 @@ export function installModule(module: ModuleUi): void {
 
 /** Match a location against the registered routes (static segments and ``:param``). */
 export function matchModulePage(pathname: string): ModuleMatch | null {
+  // Сначала — замены экранов ядра (модуль объявил replaces): если модуль
+  // заменил страницу ядра, именно его экран здесь и рисуется.
+  for (const [pattern, ov] of Object.entries(registry().pageOverrides())) {
+    const params = matchPath(pattern, pathname);
+    if (params) return { page: registry().pageOverride(pattern)!.page, params };
+  }
   for (const [pattern, page] of Object.entries(registry().pages())) {
     const params = matchPath(pattern, pathname);
     if (params) return { page, params };

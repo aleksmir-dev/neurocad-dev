@@ -465,6 +465,81 @@ neurocad-dev module info mail               # карточка из реестр
 с `source` (репозиторий модуля), `version`, `requires`/`optional`. Модули в проекте —
 git submodule в `app/core/<name>` (свой приватный репозиторий — свой submodule).
 
+## Расширение и замена компонентов ядра (back + UI)
+
+Модуль может не только дополнять ядро, но и **заменить** любой его компонент —
+без правки библиотеки. Три уровня:
+
+### 1. Контракты сервисов (`neurocad_dev.core.contracts`)
+
+Ядро берёт реализации сервисов из реестра контрактов; модуль регистрирует свою
+фабрику (обычно — наследник штатного класса):
+
+```python
+# app/core/my_users/module.py
+from neurocad_dev.back.admin.service import AdminService
+from neurocad_dev.core import contracts
+
+class MyAdminService(AdminService):
+    async def list_users(self, **kw):
+        ...  # своя логика
+
+contracts.register("admin_service", lambda manager, session, nav_id=0: MyAdminService(manager.settings, session, nav_id), owner="my_users")
+```
+
+Штатные контракты: `auth_service` (вход/сессии/регистрация/пароль),
+`admin_service` (пользователи), `role_service` (роли), `nav_service` (навигатор),
+`mailer` (письма), `captcha`, `llm` (`resolve_llm`). Два модуля не могут заменить
+один контракт — ошибка старта. Что заменено: `app.state.replaced_contracts`,
+`contracts.describe()`.
+
+### 2. Наборы роутов ядра (`REPLACES = ["routes:<имя>"]`)
+
+Модуль объявляет в `module.py`, какой набор эндпоинтов ядра он ЗАМЕНЯЕТ, и
+приносит свой роутер с теми же путями:
+
+```python
+# app/core/my_users/module.py
+REPLACES = ["routes:admin"]      # вместо /admin/* (пользователи, настройки, статистика)
+router = APIRouter(prefix="/admin", tags=["admin"])   # свои /admin/*
+```
+
+Имена: `auth` (`/auth/*`), `nav` (`/nav/*`), `profile` (`/profile/*`),
+`admin` (`/admin/*`), `blog` (`/blog/*`), `htmltemplate`, `webapp` (`/webapp/*`),
+`catalog`, `starter`, `chat` (`/chat/*`). Core-набор с заменённым именем не
+включается; двойная замена — ошибка старта; что заменено — `app.state.replaced_routes`.
+
+### 3. UI: замены страниц и меню (`defineModule`)
+
+```tsx
+// app/core/my_users/front/entry.tsx
+import { defineModule } from "@neurocad/module-entry";
+import { MyUsersPage } from "./ui";
+
+defineModule({
+  name: "my_users",
+  title: "Пользователи (мои)",
+  pages: { "/core/webapp/:navId/users": MyUsersPage },   // экран на пути ядра
+  replaces: ["/core/webapp/:navId/users"],               // заменяем штатный экран «Пользователи»
+  menu: {
+    items: { users: { title: "Клиенты" } },              // переименовать пункт меню
+    add: [{ key: "my_section", title: "Мои разделы", path: "/my", icon: "grid", after: "users" }],
+  },
+});
+```
+
+- `replaces` — пути-шаблоны страниц ядра (`/login`, `/register`, `/modules`,
+  `/core/webapp/:navId/users|roles|settings|auth|mail|llm|chat|legal|domains|profile|overview`,
+  `/legal/:doc`, `/`). Обёртки (`RequireAuth`, `GuestOnly`, `Layout`) сохраняются —
+  модуль получает `{navId, params}`.
+- `menu.items` — переименовать/перенаправить пункт меню приложения (ключи:
+  `navigator, overview, users, roles, auth, modules, mail, llm, chat, legal, domains`);
+  `menu.add` — добавить свой пункт (`after` — после ключа).
+- `registry().pageOverrides()` / `registry().menu()` — что заменено (диагностика).
+
+Кто заменяет что — видно в логе старта (`core routes 'admin' replaced by module …`,
+`contract 'auth_service' replaced by module …`, `contracts replaced: …`).
+
 ## Миграции
 
 ```bash

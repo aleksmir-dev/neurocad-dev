@@ -43,6 +43,7 @@ __all__ = [
     "UPSTREAM_USER_AGENT",
     "ResolvedLlm",
     "resolve_llm",
+    "resolve_llm_for",
     "upstream_headers",
 ]
 
@@ -121,3 +122,12 @@ async def resolve_llm(settings: "AuthSettings", session: AsyncSession) -> Resolv
         or DEFAULT_BASE_URL,
     )
 
+
+async def resolve_llm_for(manager: Any, session: AsyncSession) -> ResolvedLlm:
+    """Контрактная реализация LLM для модулей: ``manager`` может быть
+    заменён модулем (contracts.register("llm", ...))."""
+    from neurocad_dev.core import contracts
+
+    if contracts.has("llm"):
+        return await contracts.resolve("llm", manager, session)
+    return await resolve_llm(manager.settings, session)

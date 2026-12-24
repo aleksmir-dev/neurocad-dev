@@ -269,21 +269,65 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     // Суперадмин: единое меню приложения — одинаковое в Навигаторе и во всех
     // разделах (Авторизация, Почта, LLM, Чат, Legal, Домены, Модули, ...).
     // Вход в дочернее приложение (enteredWebappNavId) — пункт «Выйти из приложения».
+    // Меню — данные (APP_MENU) + правки/добавления от модулей (registry().menu()):
+    // модуль может переименовать/перенаправить пункт или добавить свой.
     if (isAdmin) {
       const base = webappNavId;
-      const appItems: MenuItem[] = [
-        { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
-        { to: menuPath({ key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview" }, base), label: "Обзор", icon: <IconShield size={16} />, end: true },
-        { to: menuPath({ key: "users", title: "Пользователи", path: "/core/webapp/:navId/users" }, base), label: "Пользователи", icon: <IconUsers size={16} /> },
-        { to: menuPath({ key: "roles", title: "Роли", path: "/core/webapp/:navId/roles" }, base), label: "Роли", icon: <IconKey size={16} /> },
-        { to: menuPath({ key: "auth", title: "Авторизация", path: "/core/webapp/:navId/auth" }, base), label: "Авторизация", icon: <IconShield size={16} /> },
-        { to: "/modules", label: "Модули", icon: <IconModules size={16} /> },
-        { to: menuPath({ key: "mail", title: "Почта", path: "/core/webapp/:navId/mail" }, base), label: "Почта", icon: <IconFile size={16} /> },
-        { to: menuPath({ key: "llm", title: "LLM", path: "/core/webapp/:navId/llm" }, base), label: "LLM", icon: <IconSliders size={16} /> },
-        { to: menuPath({ key: "chat", title: "Чат", path: "/core/webapp/:navId/chat" }, base), label: "Чат", icon: <IconChat size={16} /> },
-        { to: menuPath({ key: "legal", title: "Legal", path: "/core/webapp/:navId/legal" }, base), label: "Legal", icon: <IconFile size={16} /> },
-        { to: menuPath({ key: "domains", title: "Домены", path: "/core/webapp/:navId/domains" }, base), label: "Домены", icon: <IconGrid size={16} /> },
+      const modMenu = registry().menu();
+      const coreMenu: { key: string; title: string; path: string; icon: string; end?: boolean }[] = [
+        { key: "navigator", title: "Навигатор", path: "/", icon: "grid", end: true },
+        { key: "overview", title: "Обзор", path: "/core/webapp/:navId/overview", icon: "shield", end: true },
+        { key: "users", title: "Пользователи", path: "/core/webapp/:navId/users", icon: "users" },
+        { key: "roles", title: "Роли", path: "/core/webapp/:navId/roles", icon: "key" },
+        { key: "auth", title: "Авторизация", path: "/core/webapp/:navId/auth", icon: "shield" },
+        { key: "modules", title: "Модули", path: "/modules", icon: "modules" },
+        { key: "mail", title: "Почта", path: "/core/webapp/:navId/mail", icon: "file" },
+        { key: "llm", title: "LLM", path: "/core/webapp/:navId/llm", icon: "sliders" },
+        { key: "chat", title: "Чат", path: "/core/webapp/:navId/chat", icon: "chat" },
+        { key: "legal", title: "Legal", path: "/core/webapp/:navId/legal", icon: "file" },
+        { key: "domains", title: "Домены", path: "/core/webapp/:navId/domains", icon: "grid" },
       ];
+      const iconForMenu = (key?: string) => {
+        switch (key) {
+          case "grid": return <IconGrid size={16} />;
+          case "users": return <IconUsers size={16} />;
+          case "key": return <IconKey size={16} />;
+          case "sliders": return <IconSliders size={16} />;
+          case "user": return <IconUsers size={16} />;
+          case "shield": return <IconShield size={16} />;
+          case "modules": return <IconModules size={16} />;
+          case "chat": return <IconChat size={16} />;
+          case "file": case "page": case "doc": return <IconFile size={16} />;
+          default: return <IconGrid size={16} />;
+        }
+      };
+      const toItem = (it: { key: string; title: string; path: string; icon?: string; end?: boolean }): MenuItem => ({
+        to: it.key === "navigator" ? "/?nav=1" : (it.path.includes(":navId") ? it.path.replace(":navId", String(base)) : it.path),
+        label: it.title,
+        icon: iconForMenu(it.icon),
+        end: it.end,
+      });
+      // правки пунктов от модулей (title/path/icon)
+      const patched = coreMenu.map((it) => {
+        const patch = modMenu.items[it.key];
+        if (!patch) return it;
+        return { ...it, ...(patch.title ? { title: patch.title } : {}), ...(patch.path ? { path: patch.path } : {}), ...(patch.icon ? { icon: patch.icon } : {}) };
+      });
+      // добавленные модулями пункты: вставляем после указанного ключа (или в конец)
+      const added = modMenu.add.filter((m) => m.admin !== false);
+      const result: typeof coreMenu = [];
+      for (const it of patched) {
+        result.push(it);
+        for (const add of added) {
+          if (add.after === it.key) result.push({ key: add.key, title: add.title, path: add.path, icon: add.icon ?? "grid" });
+        }
+      }
+      for (const add of added) {
+        if (!result.some((r) => r.key === add.key)) {
+          result.push({ key: add.key, title: add.title, path: add.path, icon: add.icon ?? "grid" });
+        }
+      }
+      const appItems: MenuItem[] = result.map(toItem);
       if (enteredWebappNavId > 0) {
         appItems.push({
           to: "#exit-webapp",

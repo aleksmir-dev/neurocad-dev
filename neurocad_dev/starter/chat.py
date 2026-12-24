@@ -39,7 +39,7 @@ from neurocad_dev.back.errors import NotAuthenticated
 from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.settings_store import SettingsStore
 from neurocad_dev.starter.models import ChatSession
-from neurocad_dev.utils.llm import MODELS, resolve_llm, upstream_headers
+from neurocad_dev.utils.llm import MODELS, upstream_headers
 
 logger = logging.getLogger("neurocad_dev.chat")
 
@@ -247,7 +247,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         """Что показать панели: модель, есть ли ключ, системная подсказка."""
         user = await manager.resolve_user(session, request)
-        llm = await resolve_llm(manager.settings, session)
+        llm = await manager.resolve_llm(session)
         store = SettingsStore(session, manager.settings)
         prompt = str(await store.get("llm.system_prompt") or "").strip()
         return {
@@ -407,7 +407,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         if request.method == "OPTIONS":
             return JSONResponse({"status": "ok"})
 
-        llm = await resolve_llm(manager.settings, session)
+        llm = await manager.resolve_llm(session)
         if not llm.configured:
             return _error(
                 402,

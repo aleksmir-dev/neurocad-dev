@@ -38,6 +38,7 @@ from neurocad_dev.back.nav.roles import RoleService
 from neurocad_dev.back.nav.service import NavService, Viewer
 from neurocad_dev.back.ratelimit import RateLimiter
 from neurocad_dev.back.settings import AuthSettings
+from neurocad_dev.core import contracts
 from neurocad_dev.db.base import Base, load_models
 from neurocad_dev.db.database import Database
 from neurocad_dev.db.external import ExternalDatabases
@@ -72,8 +73,10 @@ class AuthManager:
         self.ui_entries: dict[str, Path] = {}
         #: external databases from ``DB_<NAME>_URL`` (see db/external.py)
         self.external = ExternalDatabases()
-        self.captcha = CaptchaService(self.settings)
-        self.mailer = Mailer(self.settings)
+        # Реализации по умолчанию для заменяемых контрактов ядра (см.
+        # neurocad_dev/core/contracts.py): модуль может заменить любую из них
+        # через contracts.register(name, factory, owner="<module>").
+        self._register_contract_defaults()
         self.limiter = RateLimiter()
         #: провайдеры доп. полей для GET /api/me/status (тариф и т.п.):
         #: project registers an async fn(session, user) -> dict here
@@ -107,27 +110,80 @@ class AuthManager:
         #: экземпляра webapp) — id экземпляра; Host-домен имеет приоритет.
         self.webapp_cookie_name: str = "nc_webapp_id"
 
-    # ---- services ----------------------------------------------------
+    # ---- services (контракты, заменимые модулем) ------------------------
+
+    def _register_contract_defaults(self) -> None:
+        """Реализации ядра по умолчанию: контракт заменяется через contracts.register."""
+
+        def _auth_service(manager: Any, session: AsyncSession, nav_id: int = 0) -> AuthService:
+            return AuthService(
+                manager.settings,
+                session,
+                captcha=manager.captcha,
+                mailer=manager.mailer,
+                limiter=manager.limiter,
+                nav_id=nav_id,
+                hooks=manager.auth_hooks,
+            )
+
+        def _admin_service(manager: Any, session: AsyncSession, nav_id: int = 0) -> AdminService:
+            return AdminService(manager.settings, session, nav_id)
+
+        def _nav_service(manager: Any, session: AsyncSession) -> NavService:
+            return NavService(session, app_provider=bool(manager.settings.app_provider))
+
+        def _role_service(manager: Any, session: AsyncSession, nav_id: int = 0) -> RoleService:
+            return RoleService(session, nav_id)
+
+        def _mailer(manager: Any) -> Mailer:
+            return Mailer(manager.settings)
+
+        def _captcha(manager: Any) -> CaptchaService:
+            return CaptchaService(manager.settings)
+
+        def _llm(manager: Any, session: AsyncSession) -> Any:
+            from neurocad_dev.utils.llm import resolve_llm as _resolve
+
+            return _resolve(manager.settings, session)
+
+        defaults = {
+            "auth_service": (_auth_service, "AuthService: вход, сессии, регистрация, подтверждение e-mail, пароль"),
+            "admin_service": (_admin_service, "AdminService: пользователи в админке"),
+            "role_service": (_role_service, "RoleService: роли и права"),
+            "nav_service": (_nav_service, "NavService: навигатор"),
+            "mailer": (_mailer, "Mailer: отправка писем"),
+            "captcha": (_captcha, "CaptchaService: капча"),
+            "llm": (_llm, "резолвер LLM (resolve_llm)"),
+        }
+        for name, (fn, title) in defaults.items():
+            # если модуль уже зарегистрировал свою реализацию (напр. при
+            # переинициализации) — не перетираем её реализацией ядра
+            if not contracts.has(name):
+                contracts.register(name, fn, owner="library", title=title)
+
+    @property
+    def captcha(self) -> CaptchaService:
+        return contracts.resolve("captcha", self)
+
+    @property
+    def mailer(self) -> Mailer:
+        return contracts.resolve("mailer", self)
 
     def auth_service(self, session: AsyncSession, nav_id: int = 0) -> AuthService:
-        return AuthService(
-            self.settings,
-            session,
-            captcha=self.captcha,
-            mailer=self.mailer,
-            limiter=self.limiter,
-            nav_id=nav_id,
-            hooks=self.auth_hooks,
-        )
+        return contracts.resolve("auth_service", self, session, nav_id)
 
     def admin_service(self, session: AsyncSession, nav_id: int = 0) -> AdminService:
-        return AdminService(self.settings, session, nav_id)
+        return contracts.resolve("admin_service", self, session, nav_id)
 
     def nav_service(self, session: AsyncSession) -> NavService:
-        return NavService(session, app_provider=bool(self.settings.app_provider))
+        return contracts.resolve("nav_service", self, session)
 
     def role_service(self, session: AsyncSession, nav_id: int = 0) -> RoleService:
-        return RoleService(session, nav_id)
+        return contracts.resolve("role_service", self, session, nav_id)
+
+    async def resolve_llm(self, session: AsyncSession) -> Any:
+        """Действующая конфигурация LLM (контракт ``llm``, заменим модулем)."""
+        return await contracts.resolve("llm", self, session)
 
     # ---- token <-> user ---------------------------------------------
 

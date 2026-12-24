@@ -1,7 +1,7 @@
 // neurocad_dev/front/src/AppRoutes.tsx
 
-import { useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { createElement, useEffect, useState } from "react";
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { ReactNode } from "react";
 
 import { api } from "./lib/api";
@@ -24,7 +24,7 @@ import { ModuleHostPage } from "./pages/ModuleHostPage";
 import { ModuleSettingsPage } from "./pages/ModuleSettingsPage";
 import { LegalPage } from "./pages/LegalPage";
 import { Layout } from "./components/Layout";
-import { matchModulePage } from "./lib/modules";
+import { matchModulePage, renderEntry, registry } from "./lib/modules";
 
 /** «Настройки»: суперадмину — настройки приложения, пользователю — тема. */
 function SettingsRoute() {
@@ -76,7 +76,9 @@ function HomeRoute() {
   if (loading || redirecting) return <Splash />;
   return (
     <Layout data-guest={!user || undefined}>
-      <NavCatalogPage />
+      <Overridable pattern="/">
+        <NavCatalogPage />
+      </Overridable>
     </Layout>
   );
 }
@@ -119,6 +121,26 @@ function Splash() {
   );
 }
 
+/**
+ * Экран ядра, который модуль может ЗАМЕНИТЬ (``defineModule({replaces: [...]})``).
+ * Если модуль объявил замену для пути-шаблона (например
+ * ``"/core/webapp/:navId/users"``) — рисуется его экран; иначе — штатный.
+ * Обёртки (RequireAuth/GuestOnly/Layout) остаются на месте.
+ */
+function Overridable({ pattern, children }: { pattern: string; children: ReactNode }) {
+  const params = useParams();
+  const override = registry().pageOverride(pattern);
+  if (!override) return <>{children}</>;
+  return (
+    <>
+      {createElement(override.page, {
+        navId: Number(params.navId ?? 0),
+        params: params as Record<string, string | undefined>,
+      })}
+    </>
+  );
+}
+
 function RequireAuth({ children, admin }: { children: ReactNode; admin?: boolean }) {
   const { user, loading, isAdmin } = useAuth();
   const location = useLocation();
@@ -144,7 +166,9 @@ export function AppRoutes() {
         path="/login"
         element={
           <GuestOnly>
-            <LoginPage />
+            <Overridable pattern="/login">
+              <LoginPage />
+            </Overridable>
           </GuestOnly>
         }
       />
@@ -152,7 +176,9 @@ export function AppRoutes() {
         path="/register"
         element={
           <GuestOnly>
-            <RegisterPage />
+            <Overridable pattern="/register">
+              <RegisterPage />
+            </Overridable>
           </GuestOnly>
         }
       />
@@ -160,12 +186,14 @@ export function AppRoutes() {
         path="/forgot-password"
         element={
           <GuestOnly>
-            <ForgotPasswordPage />
+            <Overridable pattern="/forgot-password">
+              <ForgotPasswordPage />
+            </Overridable>
           </GuestOnly>
         }
       />
-      <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
-      <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
+      <Route path="/reset-password/:token" element={<Overridable pattern="/reset-password/:token"><ResetPasswordPage /></Overridable>} />
+      <Route path="/verify-email/:token" element={<Overridable pattern="/verify-email/:token"><VerifyEmailPage /></Overridable>} />
 
       <Route
         element={
@@ -176,13 +204,15 @@ export function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route path="modules" element={<ModulesPage />} />
+        <Route path="modules" element={<Overridable pattern="/modules"><ModulesPage /></Overridable>} />
         {/* Экземпляр webapp: системные разделы живут внутри него: /core/webapp/<navId>/users|roles|settings|profile (/core/webapp/0/... — корневой) */}
         <Route
           path="core/webapp/:navId/users"
           element={
             <RequireAuth admin>
-              <AdminUsersPage />
+              <Overridable pattern="/core/webapp/:navId/users">
+                <AdminUsersPage />
+              </Overridable>
             </RequireAuth>
           }
         />
@@ -190,17 +220,21 @@ export function AppRoutes() {
           path="core/webapp/:navId/roles"
           element={
             <RequireAuth admin>
-              <AdminRolesPage />
+              <Overridable pattern="/core/webapp/:navId/roles">
+                <AdminRolesPage />
+              </Overridable>
             </RequireAuth>
           }
         />
-        <Route path="core/webapp/:navId/settings" element={<SettingsRoute />} />
+        <Route path="core/webapp/:navId/settings" element={<Overridable pattern="/core/webapp/:navId/settings"><SettingsRoute /></Overridable>} />
         {/* Разделы приложения (меню суперадмина): у каждого — свои настройки */}
         <Route
           path="core/webapp/:navId/auth"
           element={
             <RequireAuth admin>
-              <SectionSettingsPage section="auth" />
+              <Overridable pattern="/core/webapp/:navId/auth">
+                <SectionSettingsPage section="auth" />
+              </Overridable>
             </RequireAuth>
           }
         />
@@ -208,10 +242,12 @@ export function AppRoutes() {
           path="core/webapp/:navId/mail"
           element={
             <RequireAuth admin>
-              <SectionSettingsPage
-                section="mail"
-                hint="SMTP — отправка писем платформы (подтверждение e-mail, восстановление пароля, уведомления) и адрес сайта для ссылок в письмах."
-              />
+              <Overridable pattern="/core/webapp/:navId/mail">
+                <SectionSettingsPage
+                  section="mail"
+                  hint="SMTP — отправка писем платформы (подтверждение e-mail, восстановление пароля, уведомления) и адрес сайта для ссылок в письмах."
+                />
+              </Overridable>
             </RequireAuth>
           }
         />
@@ -219,10 +255,12 @@ export function AppRoutes() {
           path="core/webapp/:navId/llm"
           element={
             <RequireAuth admin>
-              <SectionSettingsPage
-                section="llm"
-                hint="LLM-провайдер для чата-поддержки и модулей, которые обращаются к модели (ассистент, писатель, агенты)."
-              />
+              <Overridable pattern="/core/webapp/:navId/llm">
+                <SectionSettingsPage
+                  section="llm"
+                  hint="LLM-провайдер для чата-поддержки и модулей, которые обращаются к модели (ассистент, писатель, агенты)."
+                />
+              </Overridable>
             </RequireAuth>
           }
         />
@@ -230,10 +268,12 @@ export function AppRoutes() {
           path="core/webapp/:navId/legal"
           element={
             <RequireAuth admin>
-              <SectionSettingsPage
-                section="legal"
-                hint="Тексты документов подвала: политика конфиденциальности, пользовательское соглашение, правила, контакты (/legal/:doc)."
-              />
+              <Overridable pattern="/core/webapp/:navId/legal">
+                <SectionSettingsPage
+                  section="legal"
+                  hint="Тексты документов подвала: политика конфиденциальности, пользовательское соглашение, правила, контакты (/legal/:doc)."
+                />
+              </Overridable>
             </RequireAuth>
           }
         />
@@ -241,7 +281,9 @@ export function AppRoutes() {
           path="core/webapp/:navId/domains"
           element={
             <RequireAuth admin>
-              <DomainsPage />
+              <Overridable pattern="/core/webapp/:navId/domains">
+                <DomainsPage />
+              </Overridable>
             </RequireAuth>
           }
         />
@@ -249,7 +291,9 @@ export function AppRoutes() {
           path="core/webapp/:navId/chat"
           element={
             <RequireAuth admin>
-              <ChatInfoPage />
+              <Overridable pattern="/core/webapp/:navId/chat">
+                <ChatInfoPage />
+              </Overridable>
             </RequireAuth>
           }
         />
@@ -262,8 +306,8 @@ export function AppRoutes() {
             </RequireAuth>
           }
         />
-        <Route path="core/webapp/:navId/profile" element={<ProfilePage />} />
-        <Route path="core/webapp/:navId/overview" element={<RequireAuth admin><AdminOverviewPage /></RequireAuth>} />
+        <Route path="core/webapp/:navId/profile" element={<Overridable pattern="/core/webapp/:navId/profile"><ProfilePage /></Overridable>} />
+        <Route path="core/webapp/:navId/overview" element={<RequireAuth admin><Overridable pattern="/core/webapp/:navId/overview"><AdminOverviewPage /></Overridable></RequireAuth>} />
         {/* старые адреса: редирект на корневой webapp */}
         <Route path="profile" element={<Navigate to="/core/webapp/0/profile" replace />} />
         <Route path="overview" element={<Navigate to="/core/webapp/0/overview" replace />} />
@@ -276,7 +320,9 @@ export function AppRoutes() {
         path="/legal/:doc"
         element={
           <Layout data-guest>
-            <LegalPage />
+            <Overridable pattern="/legal/:doc">
+              <LegalPage />
+            </Overridable>
           </Layout>
         }
       />
