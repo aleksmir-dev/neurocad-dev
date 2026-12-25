@@ -312,8 +312,10 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
     @router.get("/api/chats")
     async def list_chats(
         request: Request,
+        deleted: int = 0,
         session: AsyncSession = Depends(session_dep),  # noqa: B008
     ) -> list[dict[str, Any]]:
+        """Чаты пользователя: ``deleted=0`` — живые (по умолчанию), ``deleted=1`` — удалённые."""
         user = await manager.resolve_user(session, request)
         if user is None:
             return []  # у гостя истории нет — пустой список, не ошибка
@@ -321,7 +323,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             (
                 await session.execute(
                     select(ChatSession)
-                    .where(ChatSession.user_id == user.id, ChatSession.is_deleted.is_(False))
+                    .where(ChatSession.user_id == user.id, ChatSession.is_deleted.is_(bool(deleted)))
                     .order_by(ChatSession.updated_at_ms.desc())
                 )
             )
@@ -386,12 +388,36 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         request: Request,
         session: AsyncSession = Depends(session_dep),  # noqa: B008
     ) -> dict[str, str]:
+        """Мягкое удаление: чат помечается ``is_deleted`` и виден в списке удалённых."""
         user = await _user(request, session)
-        await session.execute(
-            delete(ChatSession).where(ChatSession.id == chat_id, ChatSession.user_id == user.id)
-        )
+        row = await session.get(ChatSession, chat_id)
+        if row is not None and row.user_id == user.id:
+            row.is_deleted = True
+            row.updated_at_ms = int(datetime.now(UTC).timestamp() * 1000)
         await session.commit()
         return {"status": "ok"}
+
+    @router.post("/api/chats/{chat_id}/restore")
+    async def restore_chat(
+        chat_id: str,
+        request: Request,
+        session: AsyncSession = Depends(session_dep),  # noqa: B008
+    ) -> Any:
+        """Восстановить удалённый чат из списка удалённых."""
+        user = await _user(request, session)
+        row = await session.get(ChatSession, chat_id)
+        if row is None or row.user_id != user.id:
+            return _error(404, "Чат не найден", "chat_not_found")
+        row.is_deleted = False
+        row.updated_at_ms = int(datetime.now(UTC).timestamp() * 1000)
+        await session.commit()
+        return {
+            "status": "ok",
+            "id": row.id,
+            "title": row.title,
+            "createdAt": row.created_at_ms,
+            "updatedAt": row.updated_at_ms,
+        }
 
     # ---- прокси к модели -------------------------------------------------
 

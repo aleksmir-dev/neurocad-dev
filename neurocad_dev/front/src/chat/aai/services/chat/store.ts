@@ -77,6 +77,8 @@ type ChatState = {
   importingHistory: boolean
   /** List metadata only, sorted descending by updatedAt; streaming message updates do not change this array. */
   sessions: SessionSummary[]
+  /** Удалённые (мягко) чаты: доступны для восстановления из списка удалённых. */
+  deletedSessions: SessionSummary[]
   sessionCache: Record<string, Session>
   sessionLoadErrors: Record<string, boolean>
   sessionSaveErrors: Record<string, boolean>
@@ -91,6 +93,7 @@ export const useChatStore = create<ChatState>(() => ({
   initError: false,
   importingHistory: false,
   sessions: [],
+  deletedSessions: [],
   sessionCache: {},
   sessionLoadErrors: {},
   sessionSaveErrors: {},
@@ -551,6 +554,38 @@ const removeSessionData = async (id: string): Promise<boolean> => {
 }
 
 export const stopReply = (sessionId: string) => getStreamController(sessionId)?.abort()
+
+/** Загрузить список удалённых (мягко) чатов — для диалога восстановления. */
+export const loadDeletedSessions = async (): Promise<void> => {
+  if (get().importingHistory) return
+  try {
+    const summaries = await db.loadDeletedSessionSummaries()
+    set({ deletedSessions: sortSessions(summaries) })
+  } catch (error) {
+    db.reportStorageError('load deleted sessions')(error)
+  }
+}
+
+/** Восстановить удалённый чат: снова в списке живых, выбрать активным. */
+export const restoreDeletedSession = async (id: string): Promise<boolean> => {
+  if (get().importingHistory) return false
+  try {
+    await db.restoreSession(id)
+  } catch (error) {
+    db.reportStorageError('restore session')(error)
+    return false
+  }
+  const restored = get().deletedSessions.find((x) => x.id === id) ?? null
+  set((state) => ({
+    deletedSessions: state.deletedSessions.filter((x) => x.id !== id),
+    sessions: restored && !state.sessions.some((x) => x.id === id)
+      ? sortSessions([...state.sessions, restored])
+      : state.sessions,
+    activeId: id,
+  }))
+  void ensureSessionLoaded(id)
+  return true
+}
 
 /**
  * Submit latest draft for specified session; null means new session.

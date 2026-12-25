@@ -1980,6 +1980,17 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 }
 .chat-picker-act:hover { background: var(--bg-hover); color: inherit; }
 .chat-picker-act--danger:hover { color: #b42318; }
+/* Удалённые (мягко) чаты: сворачиваемая секция внизу списка чатов */
+.chat-picker-deleted { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.chat-picker-deleted-toggle {
+  display: block; width: 100%; text-align: left; border: 0; background: none;
+  padding: 4px 8px; border-radius: 6px; font: inherit; font-size: 12.5px;
+  color: var(--text-muted); cursor: pointer;
+}
+.chat-picker-deleted-toggle:hover { background: var(--bg-hover); color: inherit; }
+.chat-picker-row--deleted { cursor: default; }
+.chat-picker-row--deleted .chat-picker-row-title { color: var(--text-muted); text-decoration: line-through; }
+.chat-picker-row--deleted .chat-picker-act { font-size: 12px; white-space: nowrap; }
 .chat-dock-close { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px; border-radius: var(--radius-sm); }
 .chat-dock-close:hover { background: var(--bg-hover); color: inherit; }
 .chat-dock-body { flex: 1; min-height: 0; overflow: hidden; position: relative; }

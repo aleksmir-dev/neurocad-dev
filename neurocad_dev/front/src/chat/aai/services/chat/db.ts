@@ -87,6 +87,21 @@ export const loadSessionSummaries = async (): Promise<SessionSummary[]> => {
   return await res.json()
 }
 
+/** Удалённые (мягко) чаты — для восстановления из списка удалённых. */
+export const loadDeletedSessionSummaries = async (): Promise<SessionSummary[]> => {
+  if (isGuest()) return []
+  const res = await fetch(`${CHAT_API}/chats?deleted=1`, withTicket())
+  if (!res.ok) throw new Error('Failed to load deleted chats')
+  return await res.json()
+}
+
+/** Восстановить удалённый чат (is_deleted → false). */
+export const restoreSession = async (sessionId: string): Promise<void> => {
+  if (isGuest()) return
+  const res = await fetch(`${CHAT_API}/chats/${sessionId}/restore`, withTicket({ method: 'POST' }))
+  if (!res.ok) throw new Error('Failed to restore chat')
+}
+
 export const loadSession = async (id: string): Promise<Session | undefined> => {
   if (isGuest()) return undefined
   const res = await fetch(`${CHAT_API}/chats/${id}`, withTicket())

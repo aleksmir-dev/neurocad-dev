@@ -22,9 +22,11 @@ import {
 import { activeModuleAgent, subscribeModuleAgent } from "@/lib/moduleAgent";
 import { useChatWidth } from "@/lib/layoutPrefs";
 import {
+  loadDeletedSessions,
   newChat,
   removeSession,
   renameSession,
+  restoreDeletedSession,
   selectSession,
   useChatStore,
 } from "@/chat/aai/services/chat/store.js";
@@ -156,12 +158,19 @@ export function ChatDock() {
  */
 function ChatPicker({ agentTitle }: { agentTitle: string }) {
   const sessions = useChatStore((s) => s.sessions);
+  const deletedSessions = useChatStore((s) => s.deletedSessions);
   const activeId = useChatStore((s) => s.activeId);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [showDeleted, setShowDeleted] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+
+  // при открытии меню — подтянуть список удалённых чатов (для восстановления)
+  useEffect(() => {
+    if (open) void loadDeletedSessions();
+  }, [open]);
 
   const ordered = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt);
   const active = ordered.find((x) => x.id === activeId) ?? null;
@@ -243,7 +252,7 @@ function ChatPicker({ agentTitle }: { agentTitle: string }) {
                       type="button"
                       className="chat-picker-act chat-picker-act--danger"
                       onClick={() => {
-                        void removeSession(s.id);
+                        void removeSession(s.id).then(() => loadDeletedSessions());
                         setConfirmDelete(null);
                       }}
                     >
@@ -292,6 +301,37 @@ function ChatPicker({ agentTitle }: { agentTitle: string }) {
               );
             })}
           </div>
+          {deletedSessions.length > 0 ? (
+            <div className="chat-picker-deleted">
+              <button
+                type="button"
+                className="chat-picker-deleted-toggle"
+                onClick={() => setShowDeleted((v) => !v)}
+              >
+                {showDeleted ? "▾" : "▸"} Удалённые ({deletedSessions.length})
+              </button>
+              {showDeleted ? (
+                <div className="chat-picker-list">
+                  {deletedSessions.map((s: SessionSummary) => (
+                    <div key={s.id} className="chat-picker-row chat-picker-row--deleted">
+                      <span className="chat-picker-row-title">{s.title || "Чат без названия"}</span>
+                      <button
+                        type="button"
+                        className="chat-picker-act"
+                        title="Восстановить"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void restoreDeletedSession(s.id);
+                        }}
+                      >
+                        ↺ Восстановить
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
