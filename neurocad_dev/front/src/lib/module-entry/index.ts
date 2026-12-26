@@ -49,3 +49,6 @@ export {
 export { useAuth } from "../auth";
 export { FullChatScreen } from "../../chat/FullChatScreen";
 export type { NavNode, RoleInfo, User } from "../api";
+// чат: экран модуля может открыть нужный диалог в правом доке (навигатор чатов)
+export { chatDockOpen, setChatDockOpen, toggleChatDock } from "../chatdock";
+export { initChat, newChat, selectSession, useChatStore } from "../../chat/aai/services/chat/store.js";
