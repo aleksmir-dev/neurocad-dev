@@ -16,6 +16,7 @@ import { App as PortedChat } from "../chat/aai/app/App";
 // sticky-поля ввода невалиден (transparent) и текст сообщений просвечивает
 // сквозь него («каша» внизу чата).
 import "../chat/aai/app/theme.css";
+import { activeModuleAgent, subscribeModuleAgent } from "../lib/moduleAgent";
 import { selectSession, useChatStore } from "../chat/aai/services/chat/store.js";
 import { useSettings } from "../chat/aai/services/settings.js";
 
@@ -29,6 +30,14 @@ export function ChatDockWidget() {
   const [config, setConfig] = useState<ChatConfig | null>(null);
   const [error, setError] = useState("");
   const setSiderCollapsed = useSettings((s) => s.siderCollapsed);
+  // Агент открытого модуля (coder, coder_client …): его чат идёт через свой API
+  // модуля (direct), системный ключ модели для него не нужен.
+  const [agent, setAgent] = useState<ReturnType<typeof activeModuleAgent>>(() => activeModuleAgent());
+  useEffect(() => {
+    const sync = () => setAgent(activeModuleAgent());
+    sync();
+    return subscribeModuleAgent(sync);
+  }, []);
 
   // Панель справа — только чат: боковая панель портированного чата
   // (новые чаты, «Тариф», «Настройки») здесь лишняя.
@@ -96,7 +105,7 @@ export function ChatDockWidget() {
   if (!config) {
     return <div className="chat-dock-note">Готовим ассистента…</div>;
   }
-  if (!config.llm.configured) {
+  if (!config.llm.configured && !agent) {
     return (
       <div className="chat-dock-note">
         Ключ модели не задан. Администратор вводит его в <b>Настройки → ИИ</b> — это
