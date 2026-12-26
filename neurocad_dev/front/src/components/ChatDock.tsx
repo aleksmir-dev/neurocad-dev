@@ -140,8 +140,7 @@ export function ChatDock() {
           <ChatPicker agentTitle={agentTitle} />
         ) : (
           <div className="chat-dock-heading">
-            <span className="chat-dock-title">Ассистент</span>
-            {agentTitle ? <span className="chat-dock-agent">{agentTitle}</span> : null}
+            <span className="chat-dock-title">{agentTitle || "Ассистент"}</span>
           </div>
         )}
         <button type="button" className="chat-dock-close" onClick={() => setChatDockOpen(false)} title="Свернуть">
