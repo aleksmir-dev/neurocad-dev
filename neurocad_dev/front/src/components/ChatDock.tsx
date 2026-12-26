@@ -20,6 +20,7 @@ import {
   subscribeChatDockSuppressed,
 } from "@/lib/chatdock";
 import { activeModuleAgent, subscribeModuleAgent } from "@/lib/moduleAgent";
+import { useAuth } from "@/lib/auth";
 import { useChatWidth } from "@/lib/layoutPrefs";
 import {
   loadDeletedSessions,
@@ -86,6 +87,8 @@ export function ChatDock() {
   // Агент открытого модуля (coder, writer, …) — подпись в шапке чата.
   // multiChat: список диалогов/«Новый чат» показываем только модулям, которые
   // его попросили (например, «Генератор кода»); в остальных — один общий чат.
+  const { user } = useAuth();
+  const isAdmin = Boolean(user && user.role === "admin");
   const [agent, setAgent] = useState<ReturnType<typeof activeModuleAgent>>(() => activeModuleAgent());
   useEffect(() => {
     const sync = () => setAgent(activeModuleAgent());
@@ -102,6 +105,10 @@ export function ChatDock() {
 
   const current = widget.current;
   if (!current) return null;
+
+  // Ассистент платформы (без агента модуля) — только администратору:
+  // обычному пользователю док доступен лишь как чат модуля (агент).
+  if (!isAdmin && !agent) return null;
 
   // Полноэкранный чат модуля — док не нужен.
   if (suppressed) return null;

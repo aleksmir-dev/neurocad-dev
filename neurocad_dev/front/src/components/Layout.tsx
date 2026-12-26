@@ -516,7 +516,9 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           <div className="topbar-user">
             {/* «Чат» — просто текст, в одном блоке с пользователем/Войти.
                 На экране полноэкранного чата (/assistent) кнопка не нужна. */}
-            {chatSuppressed ? null : (
+            {/* «Чат» (ассистент платформы) — только администратору: у обычных
+                пользователей это тратило бы системный ключ модели. */}
+            {chatSuppressed || !isAdmin ? null : (
               <button
                 type="button"
                 className={`topbar-chat${chatOpen ? " is-open" : ""}`}
