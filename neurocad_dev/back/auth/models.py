@@ -91,6 +91,8 @@ class Profile(TimestampMixin, Base):
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     locale: Mapped[str] = mapped_column(String(10), default="ru", nullable=False)
     timezone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
+    #: персональная стартовая страница вошедшего (напр. /core/coder_client/64); пусто — app.home_path / навигатор
+    home_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     user: Mapped[User] = relationship(back_populates="profile")
 

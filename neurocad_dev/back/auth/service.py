@@ -647,6 +647,7 @@ class AuthService:
         bio: str | None = None,
         locale: str | None = None,
         timezone: str | None = None,
+        home_path: str | None = None,
         unset: set[str] | None = None,
     ) -> User:
         profile = user.profile or Profile(user_id=user.id)
@@ -660,6 +661,8 @@ class AuthService:
             profile.locale = locale[:10] or "ru"
         if timezone is not None:
             profile.timezone = timezone[:64] or "UTC"
+        if home_path is not None:
+            profile.home_path = home_path.strip()[:255] or None
         user.profile = profile
         await self.session.commit()
         await self.session.refresh(user, attribute_names=["profile"])

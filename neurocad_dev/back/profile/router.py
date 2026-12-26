@@ -36,6 +36,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             bio=payload.bio,
             locale=payload.locale,
             timezone=payload.timezone,
+            home_path=payload.home_path,
         )
         return user_public(updated)
 

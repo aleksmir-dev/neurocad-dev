@@ -134,6 +134,7 @@ def user_public(user: User) -> dict[str, Any]:
             "bio": profile.bio if profile else None,
             "locale": profile.locale if profile else "ru",
             "timezone": profile.timezone if profile else "UTC",
+            "home_path": getattr(profile, "home_path", None) if profile else None,
         },
     }
 

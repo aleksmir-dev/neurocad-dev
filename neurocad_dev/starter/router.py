@@ -89,6 +89,11 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         store = SettingsStore(session, settings)
         guest_nav = bool(await store.get("app.guest_nav"))
         home_path = str(await store.get("app.home_path") or "")
+        # персональная стартовая страница вошедшего важнее глобальной app.home_path
+        if user is not None:
+            personal_home = str(getattr(user.profile, "home_path", None) or "").strip() if user.profile else ""
+            if personal_home:
+                home_path = personal_home
         if user is None and not guest_nav:
             guest_items: list[dict[str, Any]] = []
             try:

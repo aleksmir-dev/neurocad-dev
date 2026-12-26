@@ -31,6 +31,8 @@ export interface Profile {
   bio: string | null;
   locale: string;
   timezone: string;
+  /** персональная стартовая страница (напр. /core/coder_client/64), пусто — по умолчанию */
+  homePath?: string | null;
 }
 
 export interface Identity {
@@ -439,6 +441,7 @@ export const api = {
     bio?: string | null;
     locale?: string;
     timezone?: string;
+    homePath?: string | null;
   }) => patch<User>("/profile", body),
   updateAccount: (body: { email?: string; username?: string }) =>
     patch<User>("/profile/account", body),

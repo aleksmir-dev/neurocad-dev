@@ -32,6 +32,7 @@ export function ProfilePage() {
   const [displayName, setDisplayName] = useState(user?.profile.displayName ?? "");
   const [phone, setPhone] = useState(user?.profile.phone ?? "");
   const [bio, setBio] = useState(user?.profile.bio ?? "");
+  const [homePath, setHomePath] = useState(user?.profile.homePath ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [username, setUsername] = useState(user?.username ?? "");
   const [busyProfile, setBusyProfile] = useState(false);
@@ -75,6 +76,7 @@ export function ProfilePage() {
           displayName: displayName.trim() || null,
           phone: phone.trim() || null,
           bio: bio.trim() || null,
+          homePath: homePath.trim() || null,
         }),
       );
       toast("Профиль сохранён", "success");
@@ -159,6 +161,15 @@ export function ProfilePage() {
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+7 999 123-45-67"
                 inputMode="tel"
+              />
+            </Field>
+            <Field label="Стартовая страница" htmlFor="homePath" hint="Куда вести с главной «/» после входа; пусто — навигатор (напр. /core/coder_client/64)">
+              <input
+                id="homePath"
+                className="input"
+                value={homePath}
+                onChange={(e) => setHomePath(e.target.value)}
+                placeholder="/core/coder_client/64"
               />
             </Field>
             <Field label="О себе" htmlFor="bio" hint="До 500 символов">
