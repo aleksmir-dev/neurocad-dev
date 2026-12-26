@@ -115,6 +115,12 @@ function sectionTitle(pathname: string): string {
     if (name === "blog") return "Блог";
     if (name === "catalog") return "Каталог страниц";
     if (name === "webapp") return "WebApp";
+    try {
+      const regTitle = registry().titles()[name];
+      if (regTitle) return regTitle;
+    } catch {
+      /* registry not ready */
+    }
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
   if (pathname.startsWith("/legal/")) return "Документы";

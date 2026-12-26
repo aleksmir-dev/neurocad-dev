@@ -88,6 +88,8 @@ type ChatState = {
   streaming: Record<string, AbortController>
   /** Явно нажат «Новый чат»: док не должен автоматически открывать последний сохранённый */
   freshChat: boolean
+  /** id будущей сессии для нового чата (проект заранее создал карточку с этим id) */
+  pendingChatId: string | null
 }
 
 export const useChatStore = create<ChatState>(() => ({
@@ -102,6 +104,7 @@ export const useChatStore = create<ChatState>(() => ({
   activeId: null,
   streaming: {},
   freshChat: false,
+  pendingChatId: null,
 }))
 
 const { getState: get, setState: set } = useChatStore
@@ -498,13 +501,15 @@ export const resetChat = (): void => {
     sessionSaveErrors: {},
     activeId: null,
     freshChat: false,
+    pendingChatId: null,
     streaming: {},
   })
 }
 
-export const newChat = () => {
+export const newChat = (sessionId?: string) => {
   if (!get().importingHistory) {
-    set({ activeId: null, freshChat: true })
+    // sessionId — заранее известный id нового чата (проект уже создал карточку)
+    set({ activeId: null, freshChat: true, pendingChatId: sessionId ?? null })
     trimSessionCache()
   }
 }
@@ -512,7 +517,7 @@ export const newChat = () => {
 export const selectSession = (id: string) => {
   if (!get().importingHistory && get().sessions.some((session) => session.id === id)) {
     touchSession(id)
-    set({ activeId: id, freshChat: false })
+    set({ activeId: id, freshChat: false, pendingChatId: null })
     void ensureSessionLoaded(id)
     trimSessionCache()
   }
@@ -657,8 +662,9 @@ export const sendMessage = (targetSessionId: string | null) => {
     return false
   }
   if (sessionId === null) {
+    const pendingId = get().pendingChatId
     const session: Session = {
-      id: createId(),
+      id: pendingId ?? createId(),
       title: '',
       createdAt: now,
       updatedAt: now,
@@ -671,6 +677,7 @@ export const sendMessage = (targetSessionId: string | null) => {
       sessions: [toSessionSummary(session), ...state.sessions],
       sessionCache: { ...state.sessionCache, [session.id]: session },
       activeId: session.id,
+      pendingChatId: null,
     }))
   }
   const current = getSession(sessionId)
