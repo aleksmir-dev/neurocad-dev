@@ -43,10 +43,17 @@ export function ChatDockWidget() {
   const ready = useChatStore((s) => s.ready);
   const activeId = useChatStore((s) => s.activeId);
   const sessions = useChatStore((s) => s.sessions);
+  const freshChat = useChatStore((s) => s.freshChat);
   const autoSelected = useRef(false);
   useEffect(() => {
     if (!ready || autoSelected.current) return;
     autoSelected.current = true;
+    // «Новый чат» нажат до монтирования виджета (док был закрыт) — не навязываем
+    // последний сохранённый чат
+    if (freshChat) {
+      useChatStore.setState({ freshChat: false });
+      return;
+    }
     if (activeId === null && sessions.length > 0) {
       const last = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt)[0];
       selectSession(last.id);

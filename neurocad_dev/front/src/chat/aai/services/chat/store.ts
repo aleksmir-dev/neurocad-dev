@@ -86,6 +86,8 @@ type ChatState = {
   activeId: string | null
   /** Sessions currently generating replies */
   streaming: Record<string, AbortController>
+  /** Явно нажат «Новый чат»: док не должен автоматически открывать последний сохранённый */
+  freshChat: boolean
 }
 
 export const useChatStore = create<ChatState>(() => ({
@@ -99,6 +101,7 @@ export const useChatStore = create<ChatState>(() => ({
   sessionSaveErrors: {},
   activeId: null,
   streaming: {},
+  freshChat: false,
 }))
 
 const { getState: get, setState: set } = useChatStore
@@ -494,13 +497,14 @@ export const resetChat = (): void => {
     sessionLoadErrors: {},
     sessionSaveErrors: {},
     activeId: null,
+    freshChat: false,
     streaming: {},
   })
 }
 
 export const newChat = () => {
   if (!get().importingHistory) {
-    set({ activeId: null })
+    set({ activeId: null, freshChat: true })
     trimSessionCache()
   }
 }
@@ -508,7 +512,7 @@ export const newChat = () => {
 export const selectSession = (id: string) => {
   if (!get().importingHistory && get().sessions.some((session) => session.id === id)) {
     touchSession(id)
-    set({ activeId: id })
+    set({ activeId: id, freshChat: false })
     void ensureSessionLoaded(id)
     trimSessionCache()
   }
