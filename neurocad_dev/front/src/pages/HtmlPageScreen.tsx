@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
 
 import { api, type NavNode } from "@/lib/api";
 import { Alert, Button, Card, CardBody, Empty, Loading } from "@/components/ui";
@@ -21,6 +22,7 @@ import { setHtmlPageInstance } from "@/lib/htmlPageInstance";
 
 function HtmlPageView({ navId }: ModuleEntryProps) {
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
   const [node, setNode] = useState<NavNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [denied, setDenied] = useState(false);
@@ -38,8 +40,14 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
       setError(null);
       setDenied(false);
     } catch (err) {
-      if (isForbidden(err)) setDenied(true);
-      else setError(errorText(err));
+      if (isForbidden(err)) {
+        // не-админу чужую страницу не показываем (и «Нет доступа» тоже) — в навигатор
+        if (!isAdmin) {
+          navigate("/", { replace: true });
+          return true;
+        }
+        setDenied(true);
+      } else setError(errorText(err));
     }
     return true;
   }, [navId, navigate]);

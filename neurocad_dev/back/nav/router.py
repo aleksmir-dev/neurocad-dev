@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from neurocad_dev.back.auth.models import User
 from neurocad_dev.back.manager import AuthManager
-from neurocad_dev.back.nav.models import NavModule
+from neurocad_dev.back.nav.models import NavModule, NavNode
 from neurocad_dev.back.nav import domains as domain_svc
 from neurocad_dev.back.nav.roles import RoleService
 from neurocad_dev.back.nav.service import NavService, Viewer, _module_meta
@@ -83,6 +83,21 @@ def build_router(manager: AuthManager) -> APIRouter:
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
     ) -> dict[str, Any]:
         """Каталог; если запрос пришёл на домен ветки — корнем становится она."""
+
+        async def _landing_ok(nav_id: int | None, module: str | None) -> tuple[int | None, str | None]:
+            """Стартовая карточка — только если зрителю она доступна (иначе без редиректа)."""
+            if not nav_id:
+                return None, None
+            node = await session.get(NavNode, int(nav_id))
+            if node is None or getattr(node, "is_delete", False):
+                return None, None
+            try:
+                acc = await svc.access(node, who)
+            except Exception:  # noqa: BLE001
+                return None, None
+            if not acc.can_read:
+                return None, None
+            return int(nav_id), module
         # Гостю навигатор доступен всегда: он видит только карточки, открытые
         # его роли (nc_nav_roles, роль guest). Пункт меню «Навигатор» у гостя
         # стоит первым перед списком посадочных страниц.
@@ -104,7 +119,7 @@ def build_router(manager: AuthManager) -> APIRouter:
                 items = list(node.get("children") or [])
                 from neurocad_dev.webapp.module import landing_nav_id as _webapp_landing
 
-                landing_id, landing_module = await _webapp_landing(session, branch.id)
+                landing_id, landing_module = await _landing_ok(*await _webapp_landing(session, branch.id))
                 return {
                     "space": "personal",
                     "spaces": list(who.spaces),
@@ -132,7 +147,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         # корневой webapp (домен сайта): стартовая карточка из его настроек
         from neurocad_dev.webapp.module import landing_nav_id as _webapp_landing
 
-        landing_id, landing_module = await _webapp_landing(session, 0)
+        landing_id, landing_module = await _landing_ok(*await _webapp_landing(session, 0))
         return {
             "space": "personal",
             "spaces": list(who.spaces),

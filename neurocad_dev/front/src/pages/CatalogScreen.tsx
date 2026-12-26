@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
 
 import { api, type CatalogEntry } from "@/lib/api";
 import { Alert, Button, Card, CardBody, Empty, Loading } from "@/components/ui";
@@ -26,6 +27,7 @@ import {
 
 function CatalogView({ navId, params }: ModuleEntryProps) {
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
   const pageNavId = Number(params.pageNavId ?? 0) || null;
   const [title, setTitle] = useState("");
   const [tree, setTree] = useState<CatalogBranch[]>([]);
@@ -78,6 +80,11 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
       });
     } catch (err) {
       if (isForbidden(err)) {
+        // не-админу чужой каталог не показываем (и «Нет доступа» тоже) — в навигатор
+        if (!isAdmin) {
+          navigate("/", { replace: true });
+          return;
+        }
         setDenied(true);
         setError(null);
       } else {
