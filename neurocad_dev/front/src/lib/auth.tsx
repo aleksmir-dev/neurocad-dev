@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 
 import { api, ApiError, setUnauthorizedHandler } from "./api";
+import { initChat, resetChat } from "../chat/aai/services/chat/store.js";
 import type { PublicConfig, User } from "./api";
 
 interface AuthState {
@@ -58,7 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (identifier: string, password: string, remember: boolean) => {
     const me = await api.login(identifier, password, remember);
+    // история чата — у каждого пользователя своя: сбрасываем стор от прошлого
+    resetChat();
     setUser(me);
+    void initChat();
     // Модули в /auth/config зависят от роли: перечитываем после входа, иначе
     // выпадающий список модулей в «Добавить» остаётся гостевым (пустым).
     try {
@@ -78,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.logout();
     } finally {
       setUser(null);
+      resetChat();
       try {
         setConfig(await api.config());
       } catch {

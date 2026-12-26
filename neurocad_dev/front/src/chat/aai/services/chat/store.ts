@@ -454,6 +454,50 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
   }
 }
 
+/**
+ * Сбросить стор при смене пользователя (вход/выход): у каждого пользователя
+ * своя история чатов, а стор живёт в памяти вкладки — без сброса новый
+ * пользователь видел бы сессии и активный диалог предыдущего.
+ */
+export const resetChat = (): void => {
+  for (const controller of Object.values(get().streaming)) {
+    try {
+      controller.abort()
+    } catch {
+      /* ignore */
+    }
+  }
+  for (const controller of titleRequests) {
+    try {
+      controller.abort()
+    } catch {
+      /* ignore */
+    }
+  }
+  titleRequests.clear()
+  sessionAccess.clear()
+  unsavedSessions.clear()
+  pendingFiles.clear()
+  deletingSessions.clear()
+  deletionTasks.clear()
+  streamFlushes.clear()
+  sessionLoads.clear()
+  historyEpoch += 1
+  initTask = undefined
+  set({
+    ready: false,
+    initError: false,
+    importingHistory: false,
+    sessions: [],
+    deletedSessions: [],
+    sessionCache: {},
+    sessionLoadErrors: {},
+    sessionSaveErrors: {},
+    activeId: null,
+    streaming: {},
+  })
+}
+
 export const newChat = () => {
   if (!get().importingHistory) {
     set({ activeId: null })
