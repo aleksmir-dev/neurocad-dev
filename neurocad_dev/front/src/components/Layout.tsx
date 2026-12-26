@@ -139,6 +139,8 @@ function sectionTitle(pathname: string): string {
 export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren & { "data-guest"?: boolean }) {
   const { user, config, isAdmin, logout } = useAuth();
   const isGuestUser = !user;
+  // чат-ассистент (техподдержка) гостю: настройка chat.guest_chat
+  const guestChat = isGuestUser && Boolean(config?.chatGuestEnabled);
   const navigate = useNavigate();
   const location = useLocation();
   const [drawer, setDrawer] = useState(false);
@@ -524,7 +526,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 На экране полноэкранного чата (/assistent) кнопка не нужна. */}
             {/* «Чат» (ассистент платформы) — только администратору: у обычных
                 пользователей это тратило бы системный ключ модели. */}
-            {chatSuppressed || !isAdmin ? null : (
+            {chatSuppressed || (!isAdmin && !guestChat) ? null : (
               <button
                 type="button"
                 className={`topbar-chat${chatOpen ? " is-open" : ""}`}
@@ -618,7 +620,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 «Войти» / профиль и «Выйти», — чтобы всё было в одном месте.
                 На широком экране блок скрыт (они и так в топбаре). */}
             <nav className="sidebar-nav sidebar-nav-mobile" aria-label="Мобильное меню">
-              {!chatSuppressed ? (
+              {!chatSuppressed && (isAdmin || guestChat) ? (
                 <button
                   type="button"
                   className="sidebar-link"

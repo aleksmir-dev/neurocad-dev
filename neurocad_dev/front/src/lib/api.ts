@@ -69,6 +69,8 @@ export interface PublicConfig {
   /** auth methods a project module registered (domain login, SMS, …) */
   providers: AuthMethod[];
   modules: { name: string; title: string }[];
+  /** чат-ассистент (техподдержка) доступен гостю без входа */
+  chatGuestEnabled?: boolean;
 }
 
 export type SettingType = "bool" | "str" | "text" | "int" | "choice";

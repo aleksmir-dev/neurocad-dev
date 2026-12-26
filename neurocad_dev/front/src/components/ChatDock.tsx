@@ -87,8 +87,10 @@ export function ChatDock() {
   // Агент открытого модуля (coder, writer, …) — подпись в шапке чата.
   // multiChat: список диалогов/«Новый чат» показываем только модулям, которые
   // его попросили (например, «Генератор кода»); в остальных — один общий чат.
-  const { user } = useAuth();
+  const { user, config } = useAuth();
   const isAdmin = Boolean(user && user.role === "admin");
+  // гость получает чат-ассистента (техподдержку), если включена настройка chat.guest_chat
+  const guestChat = !user && Boolean(config?.chatGuestEnabled);
   const [agent, setAgent] = useState<ReturnType<typeof activeModuleAgent>>(() => activeModuleAgent());
   useEffect(() => {
     const sync = () => setAgent(activeModuleAgent());
@@ -106,9 +108,10 @@ export function ChatDock() {
   const current = widget.current;
   if (!current) return null;
 
-  // Ассистент платформы (без агента модуля) — только администратору:
-  // обычному пользователю док доступен лишь как чат модуля (агент).
-  if (!isAdmin && !agent) return null;
+  // Ассистент платформы (без агента модуля) — администратору и гостю (если
+  // включена настройка chat.guest_chat — чат техподдержки); обычному
+  // пользователю док доступен лишь как чат модуля (агент).
+  if (!isAdmin && !agent && !guestChat) return null;
 
   // Полноэкранный чат модуля — док не нужен.
   if (suppressed) return null;

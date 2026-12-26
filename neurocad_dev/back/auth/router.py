@@ -88,6 +88,7 @@ def build_router(manager: AuthManager) -> APIRouter:
                 for doc in ("privacy", "terms", "rules", "contacts")
             },
             providers=[AuthMethodOut(**p.describe()) for p in await get_registry().enabled_async(session)],
+            chat_guest_enabled=bool(await store.get("chat.guest_chat")),
         )
 
     @router.get("/captcha", response_model=CaptchaChallengeOut)

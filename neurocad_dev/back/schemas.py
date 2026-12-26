@@ -60,6 +60,8 @@ class PublicConfig(BaseModel):
     providers: list[AuthMethodOut] = Field(default_factory=list)
     #: тексты правовых документов подвала (/legal/:doc), задаёт владелец
     legal: dict[str, str] = Field(default_factory=dict)
+    #: чат-ассистент (техподдержка) доступен гостю без входа (настройка chat.guest_chat)
+    chat_guest_enabled: bool = False
 
 
 class CaptchaChallengeOut(BaseModel):
