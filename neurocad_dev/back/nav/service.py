@@ -991,6 +991,13 @@ class NavService:
         key = f"{self.USER_KEY}{user.id}"
         folder = await self._system_node(key)
         if folder is not None:
+            # id мог остаться от удалённого пользователя (SQLite переиспользует
+            # id): папка старая, а имя должно быть текущего username
+            want = (user.username or f"user{user.id}")[:128]
+            if not folder.is_delete and want and folder.name != want:
+                folder.name = await self._unique_child_name(folder.parent_id, want)
+                await self.session.commit()
+                await self.session.refresh(folder)
             return folder
         users = await self.ensure_system_tree()
         parent_id = users.id if users is not None else None
