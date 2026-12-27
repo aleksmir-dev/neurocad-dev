@@ -9,7 +9,7 @@
 // пункт-название каталога с деревом страниц).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 
 import { api, type CatalogEntry } from "@/lib/api";
@@ -235,16 +235,13 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
 
   return (
     <div className="page htmlpage-screen">
-      {paged && !pageNavId ? null : (
-      <div className="page-head page-head--slim">
-        <h1 className="page-title">{title || "Каталог страниц"}</h1>
-        <div className="page-head-actions">
-          {paged && pageNavId ? (
-            <Link className="btn btn-sm" to={`/core/catalog/${navId}`}>
-              ← Все статьи
-            </Link>
-          ) : null}
-          {canWrite && !paged && flat.filter((b) => b.navId).length > 0 ? (
+      {/* Шапка каталога/статьи в контент не выводится: название каталога — в
+          топбаре, активная страница — в дереве слева и в статусбаре; служебные
+          действия (по умолчанию / обновить / все статьи) — в шапке только
+          администратору и только когда каталог листает дерево. */}
+      {canWrite && !paged && flat.filter((b) => b.navId).length > 0 ? (
+        <div className="page-head page-head--slim">
+          <div className="page-head-actions">
             <label className="catalog-default row" style={{ gap: 6, alignItems: "center", fontSize: 13 }}>
               <span className="muted" style={{ whiteSpace: "nowrap" }}>По умолчанию:</span>
               <select
@@ -264,15 +261,12 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
                   ))}
               </select>
             </label>
-          ) : null}
-          {!paged ? (
             <Button variant="ghost" size="sm" className="btn-icon" onClick={refresh} title="Обновить" aria-label="Обновить">
               <IconRefresh size={15} />
             </Button>
-          ) : null}
+          </div>
         </div>
-      </div>
-      )}
+      ) : null}
 
       {denied ? (
         <Card>
@@ -409,9 +403,11 @@ function CatalogView({ navId, params }: ModuleEntryProps) {
         </Card>
       ) : null}
 
-      <p className="muted htmlpage-hint">
-        Дерево каталога правится ассистентом в чате (например, «создай каталог из папки Документация»).
-      </p>
+      {canWrite ? (
+        <p className="muted htmlpage-hint">
+          Дерево каталога правится ассистентом в чате (например, «создай каталог из папки Документация»).
+        </p>
+      ) : null}
     </div>
   );
 }
