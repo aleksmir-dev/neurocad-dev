@@ -55,6 +55,8 @@ export function RegisterPage() {
   const [captcha, setCaptcha] = useState<{ id: string; answer: string } | null>(null);
   const [externalToken, setExternalToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ message: string; emailSent: boolean } | null>(null);
 
@@ -101,6 +103,19 @@ export function RegisterPage() {
   }
 
   if (done) {
+    async function resend() {
+      setResending(true);
+      setResent(null);
+      try {
+        const r = await api.resendVerification(email.trim());
+        setResent(r.message || "Письмо отправлено повторно.");
+      } catch (err) {
+        setError(errorText(err));
+      } finally {
+        setResending(false);
+      }
+    }
+
     return (
       <div className="auth-wrap">
         <div className="auth-card">
@@ -113,6 +128,21 @@ export function RegisterPage() {
               ? "Письмо с подтверждением отправлено. Перейдите по ссылке из письма."
               : "SMTP не настроен — письмо не отправлено. Попросите администратора подтвердить аккаунт."}
           </Alert>
+          {resent ? (
+            <div style={{ marginTop: 12 }}>
+              <Alert kind="success">{resent}</Alert>
+            </div>
+          ) : null}
+          {error ? (
+            <div style={{ marginTop: 12 }}>
+              <Alert kind="error">{error}</Alert>
+            </div>
+          ) : null}
+          <div style={{ marginTop: 16 }}>
+            <Button variant="ghost" block loading={resending} onClick={resend}>
+              Отправить письмо повторно
+            </Button>
+          </div>
           <p style={{ marginTop: 18, marginBottom: 0 }}>
             <Link to="/login">Вернуться ко входу</Link>
           </p>

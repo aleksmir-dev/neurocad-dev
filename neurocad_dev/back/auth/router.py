@@ -105,6 +105,9 @@ def build_router(manager: AuthManager) -> APIRouter:
             remember=payload.remember,
             user_agent=request.headers.get("user-agent"),
             ip=client_ip(request),
+            captcha_id=payload.captcha_id,
+            captcha_answer=payload.captcha_answer,
+            captcha_token=payload.captcha_token,
         )
         manager.set_session_cookie(response, info.token, info.max_age)
         return user_public(info.user)

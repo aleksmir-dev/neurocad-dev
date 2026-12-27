@@ -12,7 +12,12 @@ interface AuthState {
   config: PublicConfig | null;
   loading: boolean;
   isAdmin: boolean;
-  login: (identifier: string, password: string, remember: boolean) => Promise<User>;
+  login: (
+    identifier: string,
+    password: string,
+    remember: boolean,
+    captcha?: { captchaId?: string; captchaAnswer?: string; captchaToken?: string },
+  ) => Promise<User>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   reloadConfig: () => Promise<void>;
@@ -57,8 +62,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
-  const login = useCallback(async (identifier: string, password: string, remember: boolean) => {
-    const me = await api.login(identifier, password, remember);
+  const login = useCallback(
+    async (
+      identifier: string,
+      password: string,
+      remember: boolean,
+      captcha?: { captchaId?: string; captchaAnswer?: string; captchaToken?: string },
+    ) => {
+      const me = await api.login(identifier, password, remember, captcha);
     // история чата — у каждого пользователя своя: сбрасываем стор от прошлого
     resetChat();
     setUser(me);

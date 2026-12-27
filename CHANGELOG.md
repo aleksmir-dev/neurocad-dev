@@ -10,6 +10,46 @@
 
 Пока пусто.
 
+## [0.10.3] — 2026-12-27
+
+### Исправлено
+
+- **Настройки из `.env` для SMTP (и других групп настроек) не читались.**
+  `_env_value()` в `settings_store.py` делал `getattr(settings, "SMTP_HOST")`,
+  а поле `AuthSettings` называется `smtp_host` — `SettingDef.env` хранит имя
+  переменной окружения в ВЕРХНЕМ регистре. В результате `store.smtp()`
+  возвращал пустой хост даже при заполненном `SMTP_HOST` в `.env`:
+  `smtp_configured` был `false`, письма не отправлялись, а подтверждение
+  email (`auth.email_verification`, по умолчанию `true`) из-за этого
+  отключалось. Теперь `_env_value` сначала пробует точное имя (алиасы),
+  затем имя в нижнем регистре.
+- **Ссылка подтверждения email в письме была без домена.** `_link()` в
+  `auth/service.py` брал `settings.base_url` — это адрес LLM API
+  (`https://api.deepseek.com`), а не публичный адрес сайта. Без схемы и
+  хоста получалось `http://verify-email/<token>`, которое почтовый клиент
+  считал недействительным. Теперь `_link` берёт `settings.app_base_url`
+  (`APP_BASE_URL`), с fallback на `base_url`.
+
+### Добавлено
+
+- **Капча при входе (`POST /auth/login`).** Раньше капча проверялась только
+  при регистрации; вход защищался лишь rate-limit. Теперь `LoginIn`
+  принимает `captcha_id` / `captcha_answer` / `captcha_token`, `AuthService.login()`
+  вызывает `CaptchaService.verify()`, а форма входа (`LoginPage`) показывает
+  капчу (math / yandex / cloudflare) — кнопка «Войти» недоступна без ответа.
+- **Кнопка «Отправить письмо повторно»** на экране «Проверьте почту»
+  (`RegisterPage`) — вызывает `POST /auth/resend-verification`; при ошибке
+  показывается сообщение (раньше `error` на этом экране не выводился).
+
+### Изменено
+
+- `scripts/smoke_auth.py`: логины в smoke-тесте передают капчу (`_captcha`),
+  т.к. вход теперь её требует.
+- Фронт: `onClick={newChat}` → `onClick={() => newChat()}` в `MobileHeader.tsx`
+  и `CollapsedSider.tsx` — TypeScript-ошибка (`newChat(sessionId?: string)` не
+  подходит под `MouseEventHandler`), из-за которой падал `npx tsc --noEmit` и
+  сборка фронта (`build_frontend.sh`).
+
 ## [0.10.2] — 2026-12-27
 
 ### Изменено

@@ -399,8 +399,20 @@ export const api = {
 
   // ---- session --------------------------------------------------------
   me: () => get<User>("/auth/me"),
-  login: (identifier: string, password: string, remember = true) =>
-    post<User>("/auth/login", { identifier, password, remember }),
+  login: (
+    identifier: string,
+    password: string,
+    remember = true,
+    captcha?: { captchaId?: string; captchaAnswer?: string; captchaToken?: string },
+  ) =>
+    post<User>("/auth/login", {
+      identifier,
+      password,
+      remember,
+      captcha_id: captcha?.captchaId,
+      captcha_answer: captcha?.captchaAnswer,
+      captcha_token: captcha?.captchaToken,
+    }),
   logout: () => post<{ ok: boolean }>("/auth/logout"),
 
   // ---- registration ---------------------------------------------------

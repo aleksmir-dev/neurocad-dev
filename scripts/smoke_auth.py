@@ -56,7 +56,7 @@ def run() -> None:
         # superadmin bootstrapped and logs in
         r = client.post(
             "/auth/login",
-            json={"identifier": "admin@example.com", "password": "admin-password-123"},
+            json={"identifier": "admin@example.com", "password": "admin-password-123", **_captcha(client)},
         )
         assert r.status_code == 200, r.text
         admin = r.json()
@@ -89,7 +89,10 @@ def run() -> None:
 
         # regular user: can log in with the temporary password, cannot reach /admin
         client.post("/auth/logout")
-        assert client.post("/auth/login", json={"identifier": "user1", "password": temp}).status_code == 200
+        assert (
+            client.post("/auth/login", json={"identifier": "user1", "password": temp, **_captcha(client)}).status_code
+            == 200
+        )
         assert client.get("/admin/users").status_code == 403
 
         # logout invalidates the session server-side

@@ -1,11 +1,12 @@
 // neurocad_dev/front/src/pages/LoginPage.tsx
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/lib/auth";
 import { Alert, Button, Field, PasswordField } from "@/components/ui";
 import { AuthMethods } from "@/components/AuthMethods";
+import { Captcha, ExternalCaptcha } from "@/components/Captcha";
 import { errorText } from "@/lib/hooks";
 
 export function LoginPage() {
@@ -18,15 +19,33 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice] = useState<string | null>(location.state?.message ?? null);
+  const [captcha, setCaptcha] = useState<{ id: string; answer: string } | null>(null);
+  const [externalToken, setExternalToken] = useState<string | null>(null);
   // Провайдер входа (модуль) возвращает ошибку редиректом: ?login_error=…
   const socialError = new URLSearchParams(window.location.search).get("login_error");
 
+  const captchaKind = config?.captcha ?? "none";
+  const needsCaptcha = captchaKind !== "none";
+  const captchaSatisfied = useMemo(() => {
+    if (!needsCaptcha) return true;
+    if (captchaKind === "math") return captcha?.id && Boolean(captcha?.answer.trim());
+    return Boolean(externalToken);
+  }, [needsCaptcha, captchaKind, captcha, externalToken]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!captchaSatisfied) {
+      setError("Пройдите проверку");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      await login(identifier.trim(), password, remember);
+      await login(identifier.trim(), password, remember, {
+        captchaId: captchaKind === "math" ? captcha?.id : undefined,
+        captchaAnswer: captchaKind === "math" ? captcha?.answer : undefined,
+        captchaToken: captchaKind === "math" ? undefined : externalToken ?? undefined,
+      });
       navigate(location.state?.from ?? "/", { replace: true });
     } catch (err) {
       setError(errorText(err));
@@ -106,7 +125,19 @@ export function LoginPage() {
             ) : null}
           </div>
 
-          <Button type="submit" variant="primary" block loading={busy} disabled={!identifier || !password}>
+          {captchaKind === "math" ? (
+            <Captcha value={captcha} onChange={setCaptcha} />
+          ) : captchaKind === "yandex" || captchaKind === "cloudflare" ? (
+            <ExternalCaptcha kind={captchaKind} siteKey={config?.captchaSiteKey ?? null} onToken={setExternalToken} />
+          ) : null}
+
+          <Button
+            type="submit"
+            variant="primary"
+            block
+            loading={busy}
+            disabled={!identifier || !password || !captchaSatisfied}
+          >
             Войти
           </Button>
         </form>

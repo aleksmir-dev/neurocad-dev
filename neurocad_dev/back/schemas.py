@@ -75,6 +75,10 @@ class LoginIn(BaseModel):
     identifier: str = Field(min_length=1, max_length=320)
     password: str = Field(min_length=1, max_length=1024)
     remember: bool = True
+    # Капча при входе — как при регистрации (math: id + answer; yandex/cloudflare: token)
+    captcha_id: str | None = None
+    captcha_answer: str | None = None
+    captcha_token: str | None = None
 
 
 class RegisterIn(BaseModel):

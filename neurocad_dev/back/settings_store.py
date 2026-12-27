@@ -212,10 +212,19 @@ def definitions() -> tuple[SettingDef, ...]:
 
 
 def _env_value(settings: AuthSettings, field: str) -> Any:
-    """Value from ``.env``; ``field`` is the ``AuthSettings`` attribute name."""
+    """Value from ``.env``; ``field`` is the ``AuthSettings`` attribute name.
+
+    ``SettingDef.env`` хранит имя переменной окружения в ВЕРХНЕМ регистре
+    (``SMTP_HOST``), а атрибут ``AuthSettings`` — в нижнем (``smtp_host``).
+    Поэтому сначала пробуем точное имя (алиасы), затем нижний регистр.
+    """
     if not field:
         return None
-    return getattr(settings, _ALIAS_FIELDS.get(field, field), None)
+    name = _ALIAS_FIELDS.get(field, field)
+    if hasattr(settings, name):
+        return getattr(settings, name)
+    lower = name.lower()
+    return getattr(settings, lower, None) if hasattr(settings, lower) else None
 
 
 class SettingsStore:

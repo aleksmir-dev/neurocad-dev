@@ -129,11 +129,22 @@ class AuthService:
         remember: bool = True,
         user_agent: str | None = None,
         ip: str | None = None,
+        captcha_id: str | None = None,
+        captcha_answer: str | None = None,
+        captcha_token: str | None = None,
     ) -> SessionInfo:
         identifier = identifier.strip()
         self.limiter.check(f"login:{ip}", self.settings.login_rate_limit, self.settings.login_rate_window)
         self.limiter.check(
             f"login:{identifier.lower()}", self.settings.login_rate_limit, self.settings.login_rate_window
+        )
+        # Капча при входе (как при регистрации): защищает от перебора паролей ботами.
+        await self.captcha.verify(
+            self.session,
+            captcha_id=captcha_id,
+            captcha_answer=captcha_answer,
+            captcha_token=captcha_token,
+            ip=ip,
         )
 
         user = await self.users.by_identifier(identifier)
@@ -570,7 +581,10 @@ class AuthService:
     # ------------------------------------------------------------------
 
     def _link(self, path: str) -> str:
-        base = self.settings.base_url.rstrip("/")
+        # Публичный адрес сайта для ссылок в письмах — APP_BASE_URL
+        # (``base_url`` занят адресом LLM API и без схемы/хоста вовсе даёт
+        # относительную ссылку вроде ``http://verify-email/...``).
+        base = (self.settings.app_base_url or self.settings.base_url).rstrip("/")
         return f"{base}{path}" if base else path
 
     async def _issue_token(self, user: User, kind: str, *, ttl_minutes: int) -> str:
