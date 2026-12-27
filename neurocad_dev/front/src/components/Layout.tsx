@@ -368,7 +368,9 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
       return [...nav, ...rest];
     }
     // Гость: «Навигатор» первым пунктом + список посадочных страниц.
-    if (isGuestUser && guestMenu.length > 0) {
+    // Исключение — открыт каталог (catalog/catalogNavId): его дерево важнее
+    // списка посадочных, в т.ч. для гостя (ниже строится меню каталога).
+    if (isGuestUser && guestMenu.length > 0 && catalogNavId === null && !catalog) {
       return [
         { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
         ...guestMenu.map((g) => ({
