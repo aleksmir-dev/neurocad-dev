@@ -2218,6 +2218,14 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 .app-shell:has(.page.htmlpage-screen) .shell-content { background: #ffffff; }
 .main > .page.htmlpage-screen { height: 100%; }
 .htmlpage-screen { display: flex; flex-direction: column; min-height: 0; }
+/* Шапка экрана-страницы (заголовок каталога/статьи, кнопки): во flex-колонке
+   .htmlpage-screen она НЕ сжимается — иначе flex сжимает её вместе с
+   карточкой статьи (page-head становится 7px, заголовок обрезается), и
+   получает отступ от верхнего края (main в этом экране без padding). */
+.htmlpage-screen > .page-head {
+  flex: none;
+  padding: 10px 24px 0;
+}
 .catalog-default { flex-wrap: nowrap; white-space: nowrap; }
 .catalog-default select { flex: 0 0 auto; }
 /* блок статьи — во весь экран без полей/рамки/скругления/тени */
