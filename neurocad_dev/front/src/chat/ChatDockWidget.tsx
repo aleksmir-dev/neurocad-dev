@@ -71,7 +71,7 @@ export function ChatDockWidget() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/chat/config", { credentials: "same-origin" })
+    fetch("/api/chat/config", { credentials: "same-origin" })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data: ChatConfig) => {
         if (!alive) return;

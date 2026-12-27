@@ -32,7 +32,7 @@ export function FullChatScreen() {
   // подсказка роли и признак гостя — с сервера (/chat/config), как в доке
   useEffect(() => {
     let alive = true;
-    fetch("/chat/config", { credentials: "same-origin" })
+    fetch("/api/chat/config", { credentials: "same-origin" })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data: { system_prompt?: string; user?: { id: number; role: string } }) => {
         if (!alive) return;

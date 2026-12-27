@@ -10,7 +10,7 @@ import type {
 } from './types.js'
 
 /** Базовый адрес API модели: по умолчанию — прокси модуля /chat (ключ на сервере). */
-export const API_ORIGIN = __API_ORIGIN__ || '/chat'
+export const API_ORIGIN = __API_ORIGIN__ || '/api/chat'
 /** Anthropic 兼容接口的前缀 */
 const ANTHROPIC_BASE_URL = `${API_ORIGIN}/anthropic/v1`
 /** 引用 Files API 上传的图片、调用 Anthropic 兼容 Files API 时必须携带 */

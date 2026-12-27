@@ -10,6 +10,22 @@
 
 Пока пусто.
 
+## [0.10.7] — 2026-12-27
+
+### Исправлено
+
+- **Чат-ассистент (aai) — под `/api/chat`.** После миграции API под `/api`
+  часть чат-фронта ходила на старые пути без префикса и получала 404
+  («Не удалось открыть ассистента: HTTP 404»):
+  - `__API_ORIGIN__` (`/chat` → `/api/chat`) в `vite.config.ts` (библиотека);
+  - `fetch("/chat/config")` → `/api/chat/config` (`ChatDockWidget`,
+    `FullChatScreen`), `fetch("/chat/knowledge")` → `/api/chat/knowledge`
+    (`ChatInfoPage`);
+  - `CHAT_API` (db.ts) → `/api/chat`;
+  - `services/api/client.ts` — fallback `/api/chat`.
+- Модули проекта (`coder_client`, `coder`, `writer`) переведены на
+  `/api/coder-client`, `/api/coder`, `/api/writer` (в проекте neurocad.ru).
+
 ## [0.10.6] — 2026-12-27
 
 ### Добавлено

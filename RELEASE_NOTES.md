@@ -11,6 +11,14 @@
 
 ---
 
+## 0.10.7 — 2026-12-27 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.7/)
+
+**Чат-ассистент и модули проекта — под /api (фикс 404 после миграции API).**
+
+- Часть чат-фронта (aai) оставалась на путях без `/api`: `__API_ORIGIN__`,
+  `fetch("/chat/config")`, `/chat/knowledge`, `CHAT_API` → `/api/chat/*`.
+- Модули проекта: `/api/coder-client`, `/api/coder`, `/api/writer`.
+
 ## 0.10.6 — 2026-12-27 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.6/)
 
 **Каталог страниц: настройки экземпляра + «Страничный режим»; гость видит навигатор.**

@@ -53,7 +53,7 @@ export function ChatInfoPage() {
         setError(null);
       })
       .catch((err) => setError(errorText(err)));
-    fetch("/chat/knowledge", { credentials: "same-origin" })
+    fetch("/api/chat/knowledge", { credentials: "same-origin" })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((payload: KnowledgeStats) => setKb(payload))
       .catch((err) => setKbError(errorText(err)));

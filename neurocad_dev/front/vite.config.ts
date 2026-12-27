@@ -35,7 +35,7 @@ export default defineConfig({
   // Чат-порт assistent-ai читает базовый адрес модели из __API_ORIGIN__;
   // в библиотеке чат живёт под /chat (прокси к DeepSeek).
   define: {
-    __API_ORIGIN__: JSON.stringify("/chat"),
+    __API_ORIGIN__: JSON.stringify("/api/chat"),
   },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

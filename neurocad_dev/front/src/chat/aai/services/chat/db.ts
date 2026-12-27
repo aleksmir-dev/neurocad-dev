@@ -11,7 +11,7 @@ const DB_VERSION = 11
 
 //: API истории чата (модуль app/core/chat). Переопределяется через window для встраивания.
 export const CHAT_API: string =
-  (globalThis as { __neurocadChatApi__?: string }).__neurocadChatApi__ ?? '/chat/api'
+  (globalThis as { __neurocadChatApi__?: string }).__neurocadChatApi__ ?? '/api/chat'
 
 export type StoredFile = {
   id: string
