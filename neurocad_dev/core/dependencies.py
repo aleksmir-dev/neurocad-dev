@@ -34,7 +34,7 @@ from neurocad_dev.utils.security import decode_token
 
 __all__ = ["BearerAuth", "CurrentUser", "oauth2_scheme", "UNAUTHORIZED_HEADERS"]
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 UNAUTHORIZED_HEADERS: dict[str, str] = {"WWW-Authenticate": "Bearer"}
 

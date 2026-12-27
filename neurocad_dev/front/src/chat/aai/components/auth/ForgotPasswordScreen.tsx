@@ -25,7 +25,7 @@ export function ForgotPasswordScreen({ onNavigate }: Props) {
     setError('')
     setLoading(true)
     try {
-      const res = await fetch('/auth/forgot-password', {
+      const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim() }),

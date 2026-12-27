@@ -406,7 +406,7 @@ async def entries_for_tree(session: AsyncSession, items: list[dict[str, Any]]) -
                 "slug": node.slug or "",
                 "date": created.isoformat() if created else None,
                 "views": views,
-                "cover": f"/blog/cover/{node.id}.svg",
+                "cover": f"/api/blog/cover/{node.id}.svg",
             }
         )
     return out
@@ -534,7 +534,7 @@ def tools() -> list[dict[str, Any]]:
 
 
 def build_router(manager: AuthManager) -> APIRouter:
-    router = APIRouter(prefix="/catalog", tags=["catalog"])
+    router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
     def nav_service(session: AsyncSession):
         return manager.nav_service(session)

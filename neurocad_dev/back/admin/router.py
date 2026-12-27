@@ -25,7 +25,7 @@ __all__ = ["build_router"]
 
 
 def build_router(manager: AuthManager) -> APIRouter:
-    router = APIRouter(prefix="/admin", tags=["admin"])
+    router = APIRouter(prefix="/api/admin", tags=["admin"])
 
     async def service(session: AsyncSession, request: Request | None = None):
         nav_id = await manager.request_nav_id(session, request) if request is not None else 0

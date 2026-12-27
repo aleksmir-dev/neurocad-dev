@@ -76,7 +76,7 @@ export function AuthScreen({ onLoginSuccess, onNavigate, initialMode = 'login' }
 
   const [oauthProviders, setOauthProviders] = useState<{ provider: string; url: string }[]>([])
     useEffect(() => {
-      fetch('/auth/oauth/available')
+      fetch('/api/auth/oauth/available')
         .then(r => (r.ok ? r.json() : { providers: [] }))
         .then(d => setOauthProviders(d.providers || []))
         .catch(() => setOauthProviders([]))

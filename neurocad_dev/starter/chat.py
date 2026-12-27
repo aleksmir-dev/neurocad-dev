@@ -221,7 +221,7 @@ def _parse_usage(buf: bytes) -> dict[str, Any] | None:
 
 
 def build_chat_router(manager: AuthManager) -> APIRouter:
-    router = APIRouter(prefix="/chat", tags=["chat"])
+    router = APIRouter(prefix="/api/chat", tags=["chat"])
 
     def _error(status: int, message: str, code: str = "chat_error") -> JSONResponse:
         return JSONResponse(status_code=status, content={"detail": message, "code": code})
@@ -309,7 +309,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
 
     # ---- история диалогов ------------------------------------------------
 
-    @router.get("/api/chats")
+    @router.get("/chats")
     async def list_chats(
         request: Request,
         deleted: int = 0,
@@ -340,7 +340,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             for row in rows
         ]
 
-    @router.post("/api/chats")
+    @router.post("/chats")
     async def save_chat(
         request: Request,
         session: AsyncSession = Depends(session_dep),  # noqa: B008
@@ -367,7 +367,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         await session.commit()
         return {"status": "ok"}
 
-    @router.get("/api/chats/{chat_id}")
+    @router.get("/chats/{chat_id}")
     async def get_chat(
         chat_id: str,
         request: Request,
@@ -382,7 +382,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         except json.JSONDecodeError:
             return _error(500, "Чат повреждён", "chat_corrupted")
 
-    @router.delete("/api/chats/{chat_id}")
+    @router.delete("/chats/{chat_id}")
     async def delete_chat(
         chat_id: str,
         request: Request,
@@ -397,7 +397,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         await session.commit()
         return {"status": "ok"}
 
-    @router.post("/api/chats/{chat_id}/restore")
+    @router.post("/chats/{chat_id}/restore")
     async def restore_chat(
         chat_id: str,
         request: Request,

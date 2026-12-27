@@ -11,6 +11,23 @@
 
 ---
 
+## 0.10.5 — 2026-12-27 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.5/)
+
+**Все API — под единым префиксом `/api`; страница `/blog/landing` снова открывается.**
+
+- **Breaking:** API-эндпоинты переехали на `/api/blog/*`, `/api/catalog/*`,
+  `/api/auth/*`, `/api/nav/*`, `/api/admin/*`, `/api/profile/*`, `/api/webapp/*`,
+  `/api/htmltemplate/*`, `/api/chat/*`, `/api/core/*`, `/api/me/*`, `/api/captcha`,
+  `/api/menu`. Страницы SPA — без префикса: `/blog/<slug>`, `/core/<module>/<id>`, `/`.
+- Исправлен конфликт: slug `landing` у карточки «Главная» совпадал с
+  JSON-эндпоинтом `/blog/landing` — по прямой ссылке открывался JSON вместо
+  страницы. Теперь список посадочных — `/api/blog/landing`, страница
+  `/blog/landing` отдаёт SPA.
+- `lib/api.ts` добавляет `/api` автоматически ко всем запросам фронта.
+- URL у папки навигатора: `?folder=<id>`; «Личное» показывает содержимое
+  своей папки; «Добавить» в «Общем» — `disabled`; исправлена гонка
+  переключения «Общее»/«Личное».
+
 ## 0.10.4 — 2026-12-27 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.4/)
 
 **Навигатор: «Общее» / «Личное» + заголовок вкладки из `APP_TITLE`.**

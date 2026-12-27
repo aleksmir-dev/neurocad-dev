@@ -146,7 +146,7 @@ async def main() -> None:
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=APP_PORT, log_level="warning"))
     start(server, APP_PORT)
     base = f"http://127.0.0.1:{APP_PORT}"
-    await wait_ready(base + "/auth/config")
+    await wait_ready(base + "/api/auth/config")
 
     manager = app.state.auth
     fake = f"http://127.0.0.1:{PROVIDER_PORT}"
@@ -181,17 +181,17 @@ async def main() -> None:
 
     async with httpx.AsyncClient(base_url=base, follow_redirects=False, timeout=10) as client:
         print("1. only enabled providers are advertised")
-        config = (await client.get("/auth/config")).json()
+        config = (await client.get("/api/auth/config")).json()
         names = {p["provider"] for p in config["social"]}
-        check(names == {"yandex", "vk", "mail", "max"}, f"/auth/config lists {sorted(names)}")
+        check(names == {"yandex", "vk", "mail", "max"}, f"/api/auth/config lists {sorted(names)}")
         check(config["captcha"] == "none", "captcha=none comes from the database, not .env")
-        disabled = await client.get("/auth/social/sber/start")
+        disabled = await client.get("/api/auth/social/sber/start")
         check(disabled.status_code == 404, "disabled provider (sber) -> 404")
-        listing = (await client.get("/auth/social/providers")).json()
-        check({p["provider"] for p in listing} == names, "/auth/social/providers matches config")
+        listing = (await client.get("/api/auth/social/providers")).json()
+        check({p["provider"] for p in listing} == names, "/api/auth/social/providers matches config")
 
         print("2. Yandex: start -> authorize URL")
-        response = await client.get("/auth/social/yandex/start", params={"next_path": "/profile"})
+        response = await client.get("/api/auth/social/yandex/start", params={"next_path": "/api/profile"})
         check(response.status_code == 303, "start redirects (303)")
         location = response.headers["location"]
         params = parse_qs(urlparse(location).query)
@@ -204,37 +204,37 @@ async def main() -> None:
 
         print("3. Yandex: callback creates a new account")
         response = await client.get(
-            "/auth/social/yandex/callback", params={"code": "yandex:abc", "state": state}
+            "/api/auth/social/yandex/callback", params={"code": "yandex:abc", "state": state}
         )
         check(response.status_code == 303, "callback redirects to the SPA")
-        check(response.headers["location"] == "/profile", "returns to next_path")
+        check(response.headers["location"] == "/api/profile", "returns to next_path")
         check("nc_session" in response.cookies, "session cookie is set")
-        me = await client.get("/auth/me")
+        me = await client.get("/api/auth/me")
         body = me.json()
-        check(me.status_code == 200 and body["email"] == "yan@example.com", "/auth/me is the Yandex account")
+        check(me.status_code == 200 and body["email"] == "yan@example.com", "/api/auth/me is the Yandex account")
         check(body["is_verified"] is True and body["has_password"] is False, "verified, no password")
         check([i["provider"] for i in body["identities"]] == ["yandex"], "identity is linked")
-        await client.post("/auth/logout")
+        await client.post("/api/auth/logout")
 
         print("4. VK ID: PKCE, device_id and wrapped profile")
-        response = await client.get("/auth/social/vk/start")
+        response = await client.get("/api/auth/social/vk/start")
         params = parse_qs(urlparse(response.headers["location"]).query)
         check(params["code_challenge_method"] == ["S256"], "VK sends a PKCE challenge")
         state = params["state"][0]
         response = await client.get(
-            "/auth/social/vk/callback", params={"code": "vk:abc", "state": state, "device_id": "dev-1"}
+            "/api/auth/social/vk/callback", params={"code": "vk:abc", "state": state, "device_id": "dev-1"}
         )
         check(response.status_code == 303, "VK callback ok")
-        me = (await client.get("/auth/me")).json()
+        me = (await client.get("/api/auth/me")).json()
         check(me["email"] == "vk@example.com" and me["profile"]["display_name"] == "Витя", "VK profile mapped")
-        await client.post("/auth/logout")
+        await client.post("/api/auth/logout")
 
         print("5. state is single-use")
-        again = await client.get("/auth/social/vk/callback", params={"code": "vk:abc", "state": state})
+        again = await client.get("/api/auth/social/vk/callback", params={"code": "vk:abc", "state": state})
         check(again.status_code == 303 and "social_error" in again.headers["location"], "replayed state refused")
 
         print("6. existing email -> account is linked, not duplicated")
-        await client.post("/auth/logout")
+        await client.post("/api/auth/logout")
         async with manager.database.session() as session:
             user = User(
                 email="mail@example.com",
@@ -246,52 +246,52 @@ async def main() -> None:
             session.add(user)
             await session.commit()
             existing_id = user.id
-        response = await client.get("/auth/social/mail/start")
+        response = await client.get("/api/auth/social/mail/start")
         state = parse_qs(urlparse(response.headers["location"]).query)["state"][0]
-        callback = await client.get("/auth/social/mail/callback", params={"code": "mail:abc", "state": state})
+        callback = await client.get("/api/auth/social/mail/callback", params={"code": "mail:abc", "state": state})
         check(
             callback.status_code == 303 and "nc_session" in callback.cookies,
             f"mail callback issues a session (status={callback.status_code}, location={callback.headers.get('location')})",
         )
-        me = (await client.get("/auth/me")).json()
+        me = (await client.get("/api/auth/me")).json()
         check(me.get("id") == existing_id, f"signed in as the existing user ({me})")
         async with manager.database.session() as session:
             users = (await session.execute(select(User).where(User.email == "mail@example.com"))).scalars().all()
             identity = (await session.execute(select(Identity).where(Identity.user_id == existing_id))).scalars().all()
         check(len(users) == 1 and len(identity) == 1, "no duplicate user, one identity")
-        await client.post("/auth/logout")
+        await client.post("/api/auth/logout")
 
         print("7. email outside the allow-list is refused")
-        response = await client.get("/auth/social/mail/start")
+        response = await client.get("/api/auth/social/mail/start")
         state = parse_qs(urlparse(response.headers["location"]).query)["state"][0]
-        blocked = await client.get("/auth/social/mail/callback", params={"code": "blocked", "state": state})
+        blocked = await client.get("/api/auth/social/mail/callback", params={"code": "blocked", "state": state})
         check("social_error" in blocked.headers["location"], "refused with a message")
         check("nc_session" not in blocked.cookies, "no session issued")
 
         print("8. MAX mini app: signed initData")
         init_data = max_init_data(bot_token, {"id": 555, "first_name": "Максим", "email": "max@example.com"})
-        response = await client.post("/auth/social/max/token", json={"init_data": init_data, "remember": False})
+        response = await client.post("/api/auth/social/max/token", json={"init_data": init_data, "remember": False})
         check(response.status_code == 204, "valid initData signs in")
-        me = (await client.get("/auth/me")).json()
+        me = (await client.get("/api/auth/me")).json()
         check(me["email"] == "max@example.com" and me["identities"][0]["provider"] == "max", "MAX identity linked")
-        await client.post("/auth/logout")
+        await client.post("/api/auth/logout")
         tampered = init_data.replace("max%40example.com", "evil%40example.com")
-        response = await client.post("/auth/social/max/token", json={"init_data": tampered})
+        response = await client.post("/api/auth/social/max/token", json={"init_data": tampered})
         check(response.status_code == 400, "tampered initData rejected")
         stale = max_init_data(bot_token, {"id": 556, "email": "old@example.com"}, auth_date=int(time.time()) - 7200)
-        response = await client.post("/auth/social/max/token", json={"init_data": stale})
+        response = await client.post("/api/auth/social/max/token", json={"init_data": stale})
         check(response.status_code == 400, "stale initData rejected")
 
         print("9. social accounts cannot use the password form")
-        response = await client.post("/auth/login", json={"identifier": "yan@example.com", "password": "whatever1"})
+        response = await client.post("/api/auth/login", json={"identifier": "yan@example.com", "password": "whatever1"})
         check(response.status_code == 401, "passwordless account -> invalid credentials, not a crash")
 
     async with httpx.AsyncClient(base_url=base, follow_redirects=False, timeout=10) as admin:
         await admin.post(
-            "/auth/login", json={"identifier": "admin@example.com", "password": "admin-password-123"}
+            "/api/auth/login", json={"identifier": "admin@example.com", "password": "admin-password-123"}
         )
         print("10. admin settings API")
-        payload = (await admin.get("/admin/settings")).json()
+        payload = (await admin.get("/api/admin/settings")).json()
         check("setting_values" in payload and "setting_definitions" in payload, "flat key names (UI mapper safe)")
         check(
             payload["setting_values"]["auth.captcha.kind"]["value"] == "none",
@@ -310,21 +310,21 @@ async def main() -> None:
         )
         saved = (
             await admin.patch(
-                "/admin/settings",
+                "/api/admin/settings",
                 json={"values": {"auth.password_min_length": 10, "social.vk.enabled": False}},
             )
         ).json()
         check(saved["setting_values"]["auth.password_min_length"]["value"] == 10, "int setting saved")
-        config = (await admin.get("/auth/config")).json()
+        config = (await admin.get("/api/auth/config")).json()
         check("vk" not in {p["provider"] for p in config["social"]}, "disabled provider leaves the login page")
-        bad = await admin.patch("/admin/settings", json={"values": {"auth.password_min_length": 2}})
+        bad = await admin.patch("/api/admin/settings", json={"values": {"auth.password_min_length": 2}})
         check(bad.status_code == 422, "absurd password length rejected")
-        restored = (await admin.delete("/admin/settings/auth.password_min_length")).json()
+        restored = (await admin.delete("/api/admin/settings/auth.password_min_length")).json()
         check(restored["setting_values"]["auth.password_min_length"]["is_default"] is True, "reset falls back to default")
 
         print("11. values stored in the database beat .env")
-        await admin.patch("/admin/settings", json={"values": {"auth.access_token_minutes": 42}})
-        changed = (await admin.get("/admin/settings")).json()
+        await admin.patch("/api/admin/settings", json={"values": {"auth.access_token_minutes": 42}})
+        changed = (await admin.get("/api/admin/settings")).json()
         check(
             changed["setting_values"]["auth.access_token_minutes"]["value"] == 42
             and any(
@@ -333,8 +333,8 @@ async def main() -> None:
             ),
             "override is visible as `overridden`",
         )
-        await admin.delete("/admin/settings/auth.access_token_minutes")
-        restored = (await admin.get("/admin/settings")).json()
+        await admin.delete("/api/admin/settings/auth.access_token_minutes")
+        restored = (await admin.get("/api/admin/settings")).json()
         minutes = restored["setting_values"]["auth.access_token_minutes"]
         check(
             minutes["value"] == 60 and minutes["is_default"] is True,
@@ -344,11 +344,11 @@ async def main() -> None:
         print("12. settings are admin-only")
         outsider = httpx.AsyncClient(base_url=base, follow_redirects=False, timeout=10)
         await outsider.post(
-            "/auth/login", json={"identifier": "yan@example.com", "password": "irrelevant1"}
+            "/api/auth/login", json={"identifier": "yan@example.com", "password": "irrelevant1"}
         )
-        forbidden = await outsider.get("/admin/settings")
+        forbidden = await outsider.get("/api/admin/settings")
         check(forbidden.status_code == 401, "settings are admin-only")
-        write = await outsider.patch("/admin/settings", json={"values": {"auth.captcha.kind": "none"}})
+        write = await outsider.patch("/api/admin/settings", json={"values": {"auth.captcha.kind": "none"}})
         check(write.status_code == 401, "anonymous cannot write settings")
         await outsider.aclose()
 

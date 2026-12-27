@@ -622,12 +622,11 @@ class NavService:
 
         Дерево одно на проект: корень — у суперадмина (его ``parent_id = NULL``),
         в его корне лежит папка «Пользователи», внутри неё — папка пользователя
-        (``system_key = user:<id>``), которая и есть корень дерева этого
-        пользователя. Поэтому:
+        (``system_key = user:<id>``) — это и есть личное пространство. Поэтому:
 
         * суперадмин видит корни всего дерева (``parent_id = NULL``);
-        * обычный пользователь видит свою папку (одним корнем), а всё её
-          содержимое приходит с ней;
+        * обычный пользователь видит **содержимое** своей папки (её дети),
+          а не саму папку карточкой;
         * если папки пользователя ещё нет (старые данные) — его собственные
           корни, как раньше.
         """
@@ -648,7 +647,17 @@ class NavService:
             )
         ).scalar_one_or_none()
         if folder is not None:
-            return [folder]
+            # Личное пространство = содержимое папки пользователя
+            stmt = (
+                select(NavNode)
+                .where(
+                    NavNode.parent_id == folder.id,
+                    NavNode.is_delete.is_(False),
+                    NavNode.shared_root_id.is_(None),
+                )
+                .order_by(NavNode.sort_order, NavNode.name)
+            )
+            return list((await self.session.execute(stmt)).scalars().all())
 
         stmt = select(NavNode).where(
             NavNode.user_id == viewer.user_id,

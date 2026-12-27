@@ -19,7 +19,7 @@ __all__ = ["build_router"]
 
 
 def build_router(manager: AuthManager) -> APIRouter:
-    router = APIRouter(prefix="/profile", tags=["profile"])
+    router = APIRouter(prefix="/api/profile", tags=["profile"])
 
     @router.get("")
     async def get_profile(user: User = Depends(manager.current_user())) -> dict[str, Any]:

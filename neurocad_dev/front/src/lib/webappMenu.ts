@@ -44,7 +44,7 @@ export function webappMenuCached(): WebappMenuItem[] {
 export function loadWebappMenu(): Promise<WebappMenuItem[]> {
   if (cached) return Promise.resolve(cached);
   if (!pending) {
-    pending = fetch("/webapp/meta", { credentials: "same-origin" })
+    pending = fetch("/api/webapp/meta", { credentials: "same-origin" })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
       .then((data: { menu?: WebappMenuItem[] }) => {
         cached = Array.isArray(data.menu) && data.menu.length ? data.menu : WEBAPP_MENU_FALLBACK;

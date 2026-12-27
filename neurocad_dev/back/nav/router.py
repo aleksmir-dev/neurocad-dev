@@ -74,7 +74,7 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     # ---- tree ---------------------------------------------------------
 
-    @router.get("/nav/tree", response_model=NavTreeOut)
+    @router.get("/api/nav/tree", response_model=NavTreeOut)
     async def tree(
         request: Request,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -159,7 +159,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             "landing_module": landing_module,
         }
 
-    @router.post("/nav", status_code=201)
+    @router.post("/api/nav", status_code=201)
     async def create(
         payload: NavCreateIn,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -178,7 +178,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             slug=payload.slug,
         )
 
-    @router.get("/nav/trash", response_model=TrashOut)
+    @router.get("/api/nav/trash", response_model=TrashOut)
     async def trash(
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
         limit: int = Query(50, ge=1, le=200),
@@ -187,7 +187,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         """Deleted cards of the viewer's own tree — restore or ignore them."""
         return {"items": await svc.trashed(who, limit)}
 
-    @router.get("/nav/folders", response_model=list[NavFolderOut])
+    @router.get("/api/nav/folders", response_model=list[NavFolderOut])
     async def folders(
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
         exclude: int | None = Query(None, description="карточку исключить вместе с потомками"),
@@ -198,7 +198,7 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     # ---- домены веток (п.13): домен 2/3 уровня → ветка-сайт -----------
 
-    @router.get("/nav/domains")
+    @router.get("/api/nav/domains")
     async def domains_list(
         admin: User = Depends(manager.current_admin()),  # noqa: B008
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
@@ -215,7 +215,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             out.append(info)
         return out
 
-    @router.get("/nav/domains/status")
+    @router.get("/api/nav/domains/status")
     async def domains_status(
         admin: User = Depends(manager.current_admin()),  # noqa: B008
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
@@ -223,7 +223,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         """Доступность Caddy и текущие настройки доменов (суперадмин)."""
         return await domain_svc.caddy_status(session, manager)
 
-    @router.get("/nav/{nav_id}/domain")
+    @router.get("/api/nav/{nav_id}/domain")
     async def domain_get(
         nav_id: int,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -234,7 +234,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             raise domain_svc.NotFound("Ветка не найдена")
         return domain_svc.domain_info(node)
 
-    @router.put("/nav/{nav_id}/domain")
+    @router.put("/api/nav/{nav_id}/domain")
     async def domain_set(
         nav_id: int,
         payload: dict[str, Any],
@@ -252,7 +252,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         result["nav_id"] = node.id
         return result
 
-    @router.delete("/nav/{nav_id}/domain")
+    @router.delete("/api/nav/{nav_id}/domain")
     async def domain_clear(
         nav_id: int,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -267,7 +267,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         await domain_svc.clear_domain(session, node)
         return {"ok": True, "caddy": removed}
 
-    @router.post("/nav/{nav_id}/domain/free")
+    @router.post("/api/nav/{nav_id}/domain/free")
     async def domain_free(
         nav_id: int,
         request: Request,
@@ -332,7 +332,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         result["caddy"] = caddy
         return result
 
-    @router.post("/nav/{nav_id}/domain/check")
+    @router.post("/api/nav/{nav_id}/domain/check")
     async def domain_check(
         nav_id: int,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -354,7 +354,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             result["caddy"] = await domain_svc.caddy_apply(session, manager, node)
         return result
 
-    @router.post("/nav/{nav_id}/domain/caddy")
+    @router.post("/api/nav/{nav_id}/domain/caddy")
     async def domain_caddy(
         nav_id: int,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -374,7 +374,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             raise domain_svc.ValidationFailed("Сначала подтвердите домен TXT-записью", code="domain_not_verified")
         return await domain_svc.caddy_apply(session, manager, node)
 
-    @router.get("/nav/{nav_id}")
+    @router.get("/api/nav/{nav_id}")
     async def get_node(
         nav_id: int,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -382,7 +382,7 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         return await svc.node(nav_id, who)
 
-    @router.patch("/nav/{nav_id}")
+    @router.patch("/api/nav/{nav_id}")
     async def update(
         nav_id: int,
         payload: NavUpdateIn,
@@ -391,7 +391,7 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         return await svc.update(who, nav_id, **payload.model_dump(exclude_unset=True))
 
-    @router.post("/nav/{nav_id}/reorder")
+    @router.post("/api/nav/{nav_id}/reorder")
     async def reorder(
         nav_id: int,
         payload: NavReorderIn,
@@ -401,7 +401,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         """Переставить карточку выше/ниже среди соседей (``direction``: up/down)."""
         return await svc.reorder(who, nav_id, payload.direction)
 
-    @router.put("/nav/{nav_id}/move")
+    @router.put("/api/nav/{nav_id}/move")
     async def move(
         nav_id: int,
         payload: NavMoveIn,
@@ -411,7 +411,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         """Move a card or a folder to another folder (or to the top level)."""
         return await svc.update(who, nav_id, parent_id=payload.parent_id)
 
-    @router.delete("/nav/{nav_id}", response_model=SimpleOk)
+    @router.delete("/api/nav/{nav_id}", response_model=SimpleOk)
     async def delete(
         nav_id: int,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -420,7 +420,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         await svc.delete(who, nav_id)
         return SimpleOk()
 
-    @router.post("/nav/{nav_id}/restore")
+    @router.post("/api/nav/{nav_id}/restore")
     async def restore(
         nav_id: int,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -428,7 +428,7 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         return await svc.restore(who, nav_id)
 
-    @router.get("/nav/{nav_id}/roles")
+    @router.get("/api/nav/{nav_id}/roles")
     async def card_roles(
         nav_id: int,
         who: Viewer = Depends(manager.viewer()),  # noqa: B008
@@ -437,7 +437,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         """Роли, которым открыта карточка (владелец или суперадмин)."""
         return await svc.card_roles(nav_id, who)
 
-    @router.put("/nav/{nav_id}/roles")
+    @router.put("/api/nav/{nav_id}/roles")
     async def card_role_set(
         nav_id: int,
         payload: NavCardRoleIn,
@@ -449,7 +449,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             who, nav_id, payload.role, can_read=payload.can_read, can_write=payload.can_write
         )
 
-    @router.delete("/nav/{nav_id}/roles/{role_code}")
+    @router.delete("/api/nav/{nav_id}/roles/{role_code}")
     async def card_role_remove(
         nav_id: int,
         role_code: str,
@@ -461,7 +461,7 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     # ---- module catalogue (superadmin) ---------------------------------
 
-    @router.get("/core/modules", response_model=list[ModuleOut])
+    @router.get("/api/core/modules", response_model=list[ModuleOut])
     async def modules(
         admin: User = Depends(manager.current_admin()),  # noqa: B008
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
@@ -490,7 +490,7 @@ def build_router(manager: AuthManager) -> APIRouter:
             )
         return out
 
-    @router.post("/core/roles", response_model=RoleOut, status_code=201)
+    @router.post("/api/core/roles", response_model=RoleOut, status_code=201)
     async def create_role(
         payload: RoleCreateIn,
         admin: User = Depends(manager.current_admin()),  # noqa: B008
@@ -498,7 +498,7 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         return await svc.create(code=payload.code, title=payload.title, description=payload.description)
 
-    @router.patch("/core/roles/{role_id}", response_model=list[RoleOut])
+    @router.patch("/api/core/roles/{role_id}", response_model=list[RoleOut])
     async def update_role(
         role_id: int,
         payload: RoleUpdateIn,
@@ -507,7 +507,7 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> list[dict[str, Any]]:
         return await svc.update(role_id, title=payload.title, description=payload.description)
 
-    @router.delete("/core/roles/{role_id}", response_model=list[RoleOut])
+    @router.delete("/api/core/roles/{role_id}", response_model=list[RoleOut])
     async def delete_role(
         role_id: int,
         admin: User = Depends(manager.current_admin()),  # noqa: B008
@@ -515,14 +515,14 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> list[dict[str, Any]]:
         return await svc.delete(role_id)
 
-    @router.get("/core/roles", response_model=list[RoleOut])
+    @router.get("/api/core/roles", response_model=list[RoleOut])
     async def list_roles(
         admin: User = Depends(manager.current_admin()),  # noqa: B008
         svc: RoleService = Depends(roles),  # noqa: B008
     ) -> list[dict[str, Any]]:
         return await svc.list_roles()
 
-    @router.put("/core/roles/{role_id}/rights", response_model=list[RoleOut])
+    @router.put("/api/core/roles/{role_id}/rights", response_model=list[RoleOut])
     async def set_right(
         role_id: int,
         payload: RoleRightIn,
@@ -532,7 +532,7 @@ def build_router(manager: AuthManager) -> APIRouter:
         await svc.set_right(role_id, payload.module, can_read=payload.can_read, can_write=payload.can_write)
         return await svc.list_roles()
 
-    @router.delete("/core/roles/{role_id}/rights/{module}", response_model=list[RoleOut])
+    @router.delete("/api/core/roles/{role_id}/rights/{module}", response_model=list[RoleOut])
     async def remove_right(
         role_id: int,
         module: str,

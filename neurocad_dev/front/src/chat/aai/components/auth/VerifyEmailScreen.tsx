@@ -27,7 +27,7 @@ export function VerifyEmailScreen({ onSuccess }: VerifyEmailScreenProps) {
       return
     }
 
-    fetch('/auth/verify', {
+    fetch('/api/auth/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token }),

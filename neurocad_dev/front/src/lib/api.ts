@@ -323,7 +323,9 @@ async function request<T>(
   path: string,
   opts: { query?: Query; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
-  const url = new URL(path, window.location.origin);
+  // Все API — под единым префиксом /api (страницы SPA живут без него).
+  const apiPath = path.startsWith("/api/") || path === "/api" ? path : `/api${path}`;
+  const url = new URL(apiPath, window.location.origin);
   if (opts.query) {
     for (const [k, v] of Object.entries(opts.query)) {
       if (v !== undefined && v !== null && v !== "") url.searchParams.set(snake(k), String(v));

@@ -59,9 +59,13 @@ export function NavCatalogPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
-  /** folders opened so far, top level first; старт — папка, где были (localStorage) */
+  /** номер последнего запущенного load — устаревшие ответы игнорируем */
+  const loadSeq = useRef(0);
+  /** folders opened so far, top level first; старт — папка из URL (?folder=)
+   *  или где были (localStorage) */
   const [trail, setTrail] = useState<Crumb[]>(() => {
-    const saved = readNavSaved().folderId;
+    const fromUrl = Number(new URLSearchParams(window.location.search).get("folder"));
+    const saved = Number.isFinite(fromUrl) && fromUrl > 0 ? fromUrl : readNavSaved().folderId;
     return saved ? [{ id: saved, name: "" }] : [];
   });
   const [items, setItems] = useState<NavNode[]>([]);
@@ -94,6 +98,17 @@ export function NavCatalogPage() {
   const parent = trail.length > 1 ? trail[trail.length - 2] : null;
   const folderId = current?.id ?? null;
 
+  // Адрес открытой папки: /?nav=1&folder=<id> — можно скопировать и открыть
+  // в другой вкладке (той же папкой). Без папки параметр убираем.
+  const syncFolderUrl = useCallback((id: number | null) => {
+    const params = new URLSearchParams(window.location.search);
+    if (id === null) params.delete("folder");
+    else params.set("folder", String(id));
+    const qs = params.toString();
+    const url = window.location.pathname + (qs ? `?${qs}` : "");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+
   // Строка контекста в статусбаре (VS Code): права, содержимое.
   useStatusLine(
     isGuest
@@ -103,11 +118,15 @@ export function NavCatalogPage() {
 
   const skipLanding = new URLSearchParams(location.search).get("nav") === "1";
   const load = useCallback(async (folder: number | null) => {
+    // Параллельные вызовы (смена пространства + смена папки) — выигрывает
+    // последний: ответы устаревших запросов не трогают состояние.
+    const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
     try {
       if (folder !== null) {
         const node = await api.navNode(folder);
+        if (seq !== loadSeq.current) return;
         setItems(node.children ?? []);
         const crumbs = (node.path ?? [{ id: node.id, name: node.name }]).map((p) => ({ id: p.id, name: p.name }));
         // право на добавление в текущей папке — из самой папки (последний пункт пути)
@@ -115,6 +134,7 @@ export function NavCatalogPage() {
         return;
       }
       const tree = await api.navTree(space);
+      if (seq !== loadSeq.current) return;
       // домен экземпляра webapp: на "/" открываем стартовую карточку (если задана).
       // Пункт меню «Навигатор» ведёт на /?nav=1 — там стартовую карточку НЕ открываем:
       // пользователь явно попросил дерево навигатора.
@@ -125,16 +145,19 @@ export function NavCatalogPage() {
       setItems(tree.items);
       setIsGuest(tree.isGuest);
       setTrail([]);
+      syncFolderUrl(null);
     } catch (err) {
+      if (seq !== loadSeq.current) return;
       // сохранённой папки больше нет (удалена) — открываем с верхнего уровня
       if (folder !== null) {
         writeNavSaved({ folderId: null });
         setTrail([]);
+        syncFolderUrl(null);
         return;
       }
       setError(errorText(err));
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [skipLanding, navigate, space]);
 
@@ -247,10 +270,15 @@ export function NavCatalogPage() {
 
   function enter(node: NavNode) {
     setTrail((prev) => [...prev, { id: node.id, name: node.name, canEdit: node.canEdit }]);
+    syncFolderUrl(node.id);
   }
 
   function goUp() {
-    setTrail((prev) => prev.slice(0, -1));
+    setTrail((prev) => {
+      const next = prev.slice(0, -1);
+      syncFolderUrl(next.length ? next[next.length - 1].id : null);
+      return next;
+    });
   }
 
   function openCard(node: NavNode) {
@@ -269,10 +297,14 @@ export function NavCatalogPage() {
     navigate(`/core/${node.module}/${node.id}`);
   }
 
-  // Создавать можно: суперадмину — везде; пользователю — в своей личной папке
-  // (её узлы принадлежат ему: canEdit). Гостю — нельзя.
+  // Создавать можно только в «Личном» пространстве: суперадмину — везде;
+  // пользователю — в своей личной папке (её узлы принадлежат ему: canEdit).
+  // В «Общем» кнопка «Добавить» видна, но недоступна. Гостю — нельзя.
   const canCreate =
-    !isGuest && (isAdmin === true || (current ? current.canEdit : items.some((it) => it.canEdit)));
+    !isGuest &&
+    space === "personal" &&
+    (isAdmin === true || (current ? current.canEdit : items.some((it) => it.canEdit)));
+  const showCreate = !isGuest;
 
   return (
     <div className="page nav-page">
@@ -289,6 +321,7 @@ export function NavCatalogPage() {
                   setSpace("shared");
                   setTrail([]);
                   writeNavSaved({ folderId: null });
+                  syncFolderUrl(null);
                 }}
                 title="Общее пространство"
               >
@@ -302,6 +335,7 @@ export function NavCatalogPage() {
                   setSpace("personal");
                   setTrail([]);
                   writeNavSaved({ folderId: null });
+                  syncFolderUrl(null);
                 }}
                 title="Личное пространство"
               >
@@ -309,8 +343,14 @@ export function NavCatalogPage() {
               </button>
             </div>
           ) : null}
-          {canCreate ? (
-            <Button variant="primary" size="sm" onClick={() => setCreating((v) => !v)}>
+          {showCreate ? (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!canCreate}
+              title={canCreate ? undefined : "Создавать можно только в «Личном» пространстве"}
+              onClick={() => setCreating((v) => !v)}
+            >
               <IconPlus size={15} /> {creating ? "Скрыть" : "Добавить"}
             </Button>
           ) : null}
@@ -335,7 +375,10 @@ export function NavCatalogPage() {
 
       {trail.length > 0 ? (
       <nav className="crumbs" aria-label="Путь">
-        <button type="button" className="crumb" onClick={() => setTrail([])}>
+        <button type="button" className="crumb" onClick={() => {
+          setTrail([]);
+          syncFolderUrl(null);
+        }}>
           Навигатор
         </button>
         {trail.map((step, index) => (

@@ -325,7 +325,7 @@ export async function runHtmlTool(name: string, input: Record<string, unknown>):
     }
   }
   try {
-    const res = await fetch('/blog/tools/call', {
+    const res = await fetch('/api/blog/tools/call', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

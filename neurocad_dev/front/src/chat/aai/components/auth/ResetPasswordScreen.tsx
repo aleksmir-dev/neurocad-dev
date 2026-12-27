@@ -45,7 +45,7 @@ export function ResetPasswordScreen({ onSuccess }: ResetPasswordScreenProps) {
     setIsLoading(true)
 
     try {
-      const res = await fetch('/auth/reset-password', {
+      const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, password })

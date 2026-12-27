@@ -247,7 +247,7 @@ def tools() -> list[dict[str, Any]]:
 
 
 def build_router(manager: AuthManager) -> APIRouter:
-    router = APIRouter(prefix="/htmltemplate", tags=["htmltemplate"])
+    router = APIRouter(prefix="/api/htmltemplate", tags=["htmltemplate"])
 
     @router.get("/tools")
     async def tool_list() -> dict[str, Any]:

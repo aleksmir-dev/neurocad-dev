@@ -166,7 +166,7 @@ async def main() -> None:
     for _ in range(100):
         try:
             async with httpx.AsyncClient() as probe:
-                await probe.get(base + "/auth/config")
+                await probe.get(base + "/api/auth/config")
             break
         except httpx.HTTPError:
             await asyncio.sleep(0.1)
@@ -209,7 +209,7 @@ async def main() -> None:
         print("5. reachability endpoint, admin only")
         anonymous = await client.get("/health/databases")
         check(anonymous.status_code in (401, 403), "anonymous is refused")
-        await client.post("/auth/login", json={"identifier": "root@example.com", "password": "root-password-123"})
+        await client.post("/api/auth/login", json={"identifier": "root@example.com", "password": "root-password-123"})
         health = (await client.get("/health/databases")).json()
         check(health == {"databases": [{"name": "crm", "kind": "sqlite", "reachable": True}]}, f"{health}")
         check("secret" not in str(health) and "sqlite+aiosqlite" not in str(health), "no URL or password leaks")

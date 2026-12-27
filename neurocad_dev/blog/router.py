@@ -497,7 +497,7 @@ def build_public_router(manager: AuthManager) -> APIRouter:
             raise HTTPException(status_code=404, detail="Page not found")
         return RedirectResponse(url=_page_url(slug), status_code=301)
 
-    @router.get("/blog/landing", include_in_schema=False)
+    @router.get("/api/blog/landing", include_in_schema=False)
     async def landing_list(
         request: Request,
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
@@ -527,7 +527,7 @@ def build_public_router(manager: AuthManager) -> APIRouter:
             "default_slug": default_slug,
         }
 
-    @router.get("/blog/landing/{slug:path}", include_in_schema=False)
+    @router.get("/api/blog/landing/{slug:path}", include_in_schema=False)
     async def landing_one(
         slug: str,
         request: Request,
@@ -551,7 +551,7 @@ def build_public_router(manager: AuthManager) -> APIRouter:
             "nav_id": node.id,
             "title": node.name or node.slug,
             "url": _page_url(node.slug or ""),
-            "render_url": f"/blog/render/{node.id}",
+            "render_url": f"/api/blog/render/{node.id}",
             "html": _to_div_html(raw_html),
         }
 
@@ -559,7 +559,7 @@ def build_public_router(manager: AuthManager) -> APIRouter:
 
 
 def build_router(manager: AuthManager) -> APIRouter:
-    router = APIRouter(prefix="/blog", tags=["blog"])
+    router = APIRouter(prefix="/api/blog", tags=["blog"])
 
     @router.get("/tools")
     async def tool_list() -> dict[str, Any]:

@@ -160,7 +160,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
     # Adapters for the bundled forms (same rules, other shapes)
     # =================================================================
 
-    @router.post("/auth/custom-login")
+    @router.post("/api/auth/custom-login")
     async def custom_login(
         request: Request,
         response: Response,
@@ -181,7 +181,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         manager.set_session_cookie(response, info.token, info.max_age)
         return {"status": "ok"}
 
-    @router.post("/auth/custom-register")
+    @router.post("/api/auth/custom-register")
     async def custom_register(
         request: Request,
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
@@ -232,7 +232,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
                 payload.update(extra)
         return payload
 
-    @router.get("/auth/oauth/available")
+    @router.get("/api/auth/oauth/available")
     async def oauth_available(
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
     ) -> Any:
@@ -243,11 +243,11 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
         for p in await get_registry().enabled_async(session):
             if getattr(p, "kind", "") != "oauth":
                 continue
-            url = p.start_url or f"/auth/providers/{p.name}/start"
+            url = p.start_url or f"/api/auth/providers/{p.name}/start"
             out.append({"provider": p.name, "url": url})
         return {"providers": out}
 
-    @router.post("/auth/change-password")
+    @router.post("/api/auth/change-password")
     async def change_password(
         request: Request,
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
@@ -266,7 +266,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
             return _json_error(exc.status_code, exc.message)
         return {"status": "ok"}
 
-    @router.post("/auth/forgot-password")
+    @router.post("/api/auth/forgot-password")
     async def forgot_password(
         request: Request,
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
@@ -284,7 +284,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
             return _json_error(exc.status_code, exc.message)
         return {"status": "ok"}
 
-    @router.post("/auth/reset-password")
+    @router.post("/api/auth/reset-password")
     async def reset_password(
         request: Request,
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008
@@ -299,7 +299,7 @@ def build_starter_router(manager: AuthManager) -> APIRouter:
             return _json_error(exc.status_code, exc.message)
         return {"status": "ok"}
 
-    @router.post("/auth/verify")
+    @router.post("/api/auth/verify")
     async def verify(
         request: Request,
         session: AsyncSession = Depends(manager.get_session),  # noqa: B008

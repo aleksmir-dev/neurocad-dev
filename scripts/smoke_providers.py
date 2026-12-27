@@ -123,7 +123,7 @@ async def main() -> None:
     for _ in range(100):
         try:
             async with httpx.AsyncClient() as probe:
-                await probe.get(base + "/auth/config")
+                await probe.get(base + "/api/auth/config")
             break
         except httpx.HTTPError:
             await asyncio.sleep(0.1)
@@ -132,7 +132,7 @@ async def main() -> None:
         print("1. the module registered the provider on import")
         check(get_registry().get("intranet") is not None, "provider is in the registry")
 
-        config = (await client.get("/auth/config")).json()
+        config = (await client.get("/api/auth/config")).json()
         methods = {m["name"]: m for m in config["providers"]}
         check("intranet" in methods, "the login page is told about it")
         check(methods["intranet"]["kind"] == "password", "it is a form-based method")
@@ -143,41 +143,41 @@ async def main() -> None:
 
         print("2. signing in through the provider")
         response = await client.post(
-            "/auth/providers/intranet/login",
+            "/api/auth/providers/intranet/login",
             json={"payload": {"login": "Petrov", "password": "secret-petrov"}},
         )
         check(response.status_code == 200, "credentials accepted (login is case-insensitive)")
         check("nc_session" in response.cookies, "a session cookie was issued")
-        me = (await client.get("/auth/me")).json()
+        me = (await client.get("/api/auth/me")).json()
         check(me["email"] == "petrov@corp.ru", "the account was created from the identity")
         check(me["is_verified"] is True, "identity from the provider counts as verified")
         check(me["profile"]["display_name"] == "Пётр Петров", "display name comes from the provider")
         check([i["provider"] for i in me["identities"]] == ["intranet"], "the identity is linked")
-        await client.post("/auth/logout")
+        await client.post("/api/auth/logout")
 
         print("3. wrong credentials and unknown methods")
         bad = await client.post(
-            "/auth/providers/intranet/login", json={"payload": {"login": "petrov", "password": "nope"}}
+            "/api/auth/providers/intranet/login", json={"payload": {"login": "petrov", "password": "nope"}}
         )
         check(bad.status_code == 401, "wrong password -> 401")
         check("nc_session" not in bad.cookies, "no session on failure")
-        unknown = await client.post("/auth/providers/nope/login", json={"payload": {}})
+        unknown = await client.post("/api/auth/providers/nope/login", json={"payload": {}})
         check(unknown.status_code == 404, f"unknown provider -> 404 (got {unknown.status_code}: {unknown.text[:120]})")
 
         print("4. second login reuses the same account")
         again = await client.post(
-            "/auth/providers/intranet/login",
+            "/api/auth/providers/intranet/login",
             json={"payload": {"login": "petrov", "password": "secret-petrov"}},
         )
-        check(again.status_code == 200 and (await client.get("/auth/me")).json()["id"] == me["id"],
+        check(again.status_code == 200 and (await client.get("/api/auth/me")).json()["id"] == me["id"],
               "same user, no duplicate")
-        await client.post("/auth/logout")
+        await client.post("/api/auth/logout")
 
         print("5. an existing account with the same e-mail is linked, not duplicated")
         root = httpx.AsyncClient(base_url=base, timeout=10)
-        await root.post("/auth/login", json={"identifier": "root@example.com", "password": "root-password-123"})
+        await root.post("/api/auth/login", json={"identifier": "root@example.com", "password": "root-password-123"})
         created = await root.post(
-            "/admin/users",
+            "/api/admin/users",
             json={"email": "ivanov@corp.ru", "username": "ivanov", "password": "ivan-password-123", "role": "user"},
         )
         check(created.status_code == 201, "an ordinary account exists")
@@ -190,13 +190,13 @@ async def main() -> None:
 
         provider.authenticate = authenticate  # type: ignore[method-assign]
         linked = await client.post(
-            "/auth/providers/intranet/login", json={"payload": {"login": "ivanov", "password": "x"}}
+            "/api/auth/providers/intranet/login", json={"payload": {"login": "ivanov", "password": "x"}}
         )
         check(linked.status_code == 200, "signed in")
-        me = (await client.get("/auth/me")).json()
+        me = (await client.get("/api/auth/me")).json()
         check(me["username"] == "ivanov", "the existing account is used")
         check([i["provider"] for i in me["identities"]] == ["intranet"], "and linked to the provider")
-        await client.post("/auth/logout")
+        await client.post("/api/auth/logout")
         await root.aclose()
 
         print("6. the module's own route is reachable (no manual re-include)")
@@ -216,10 +216,10 @@ async def main() -> None:
 
         print("8. a disabled provider disappears from the login page")
         provider.enabled = lambda: False  # type: ignore[method-assign]
-        config = (await client.get("/auth/config")).json()
+        config = (await client.get("/api/auth/config")).json()
         check(all(m["name"] != "intranet" for m in config["providers"]), "not listed")
         disabled = await client.post(
-            "/auth/providers/intranet/login", json={"payload": {"login": "petrov", "password": "secret-petrov"}}
+            "/api/auth/providers/intranet/login", json={"payload": {"login": "petrov", "password": "secret-petrov"}}
         )
         check(disabled.status_code == 404, "and cannot be used")
 

@@ -41,7 +41,7 @@ __all__ = ["build_router"]
 
 def build_router(manager: AuthManager) -> APIRouter:
     settings: AuthSettings = manager.settings
-    router = APIRouter(prefix="/auth", tags=["auth"])
+    router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
     async def svc(session: AsyncSession, request: Request | None = None) -> AuthService:

@@ -70,7 +70,7 @@ export async function startApp(): Promise<void> {
 /** Bundles served at /ui/<name>.js that call installModule themselves. */
 export async function loadPluginBundles(): Promise<void> {
   try {
-    const response = await fetch("/auth/config", { headers: { Accept: "application/json" } });
+    const response = await fetch("/api/auth/config", { headers: { Accept: "application/json" } });
     if (!response.ok) return;
     const config = (await response.json()) as { ui_entries?: Array<{ url: string }> };
     await Promise.all(

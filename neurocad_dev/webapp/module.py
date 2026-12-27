@@ -198,7 +198,7 @@ def build_router(manager: Any = None) -> APIRouter:
     Данные экземпляра (пользователи/роли/настройки) обслуживают
     соответствующие разделы ядра, привязанные к ``nav_id``.
     """
-    router = APIRouter(prefix="/webapp", tags=["webapp"])
+    router = APIRouter(prefix="/api/webapp", tags=["webapp"])
 
     async def _session(request: Request):
         gen = request.app.state.auth.get_session().__aiter__()

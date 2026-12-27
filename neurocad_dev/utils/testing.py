@@ -15,7 +15,7 @@ Typical use::
     from neurocad_dev.utils.testing import Client
 
     client = Client("http://127.0.0.1:8000")
-    client.login("/auth/login", username="admin", password="secret")
+    client.login("/api/auth/login", username="admin", password="secret")
     client.get("/core/engine/admin").raise_for_status()
 """
 
@@ -72,7 +72,7 @@ class Client:
 
     def login(
         self,
-        path: str = "/auth/login",
+        path: str = "/api/auth/login",
         *,
         token_field: str = "access_token",
         header: str = "Authorization",

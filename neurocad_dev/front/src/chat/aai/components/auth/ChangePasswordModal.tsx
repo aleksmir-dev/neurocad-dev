@@ -40,7 +40,7 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
     formData.append('new_password', newPassword)
 
     try {
-      const res = await fetch('/auth/change-password', {
+      const res = await fetch('/api/auth/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: formData
