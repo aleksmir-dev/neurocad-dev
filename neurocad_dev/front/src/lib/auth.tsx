@@ -62,6 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
+  // Заголовок вкладки — название сайта из APP_TITLE (как в шапке),
+  // а не статичный «neurocad-dev» из index.html.
+  useEffect(() => {
+    if (config?.appTitle) document.title = config.appTitle;
+  }, [config?.appTitle]);
+
   const login = useCallback(
     async (
       identifier: string,

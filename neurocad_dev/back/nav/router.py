@@ -38,7 +38,7 @@ from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.models import NavModule, NavNode
 from neurocad_dev.back.nav import domains as domain_svc
 from neurocad_dev.back.nav.roles import RoleService
-from neurocad_dev.back.nav.service import NavService, Viewer, _module_meta
+from neurocad_dev.back.nav.service import SPACE_SHARED, NavService, Viewer, _module_meta
 from neurocad_dev.back.schemas import (
     ModuleOut,
     NavCreateIn,
@@ -140,17 +140,19 @@ def build_router(manager: AuthManager) -> APIRouter:
                 "domain": branch.domain,
                 "root_id": branch.id,
             }
-        # space query оставлен для совместимости, но пространство одно —
-        # «личное» (у каждого пользователя своя папка), деления на личное/общее нет
-        del space
-        items = await svc.tree(who)
+        # Два пространства: «личное» (своя папка) и «общее» (карточки роли,
+        # дерево суперадмина без папки «Пользователи»). Гость видит только общее.
+        spaces = list(who.spaces)
+        if space not in spaces:
+            space = spaces[0] if spaces else SPACE_SHARED
+        items = await svc.tree(who, space)
         # корневой webapp (домен сайта): стартовая карточка из его настроек
         from neurocad_dev.webapp.module import landing_nav_id as _webapp_landing
 
         landing_id, landing_module = await _landing_ok(*await _webapp_landing(session, 0))
         return {
-            "space": "personal",
-            "spaces": list(who.spaces),
+            "space": space,
+            "spaces": spaces,
             "is_guest": not who.is_authenticated,
             "items": items,
             "landing_nav_id": landing_id,

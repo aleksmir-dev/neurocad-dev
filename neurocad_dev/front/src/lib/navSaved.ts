@@ -9,6 +9,8 @@ export type NavSavedState = {
   folderId: number | null;
   /** прокрутка по папкам: ключ String(folderId) или "root" → scrollTop */
   scrolls: Record<string, number>;
+  /** пространство навигатора: «общее» (по умолчанию) или «личное» */
+  space: "shared" | "personal";
 };
 
 const KEY = "nc.nav.state.v1";
@@ -20,15 +22,16 @@ export function scrollKey(folderId: number | null): string {
 export function readNavSaved(): NavSavedState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return { folderId: null, scrolls: {} };
+    if (!raw) return { folderId: null, scrolls: {}, space: "shared" };
     const data = JSON.parse(raw) as Partial<NavSavedState>;
     const folderId = Number(data?.folderId);
     return {
       folderId: Number.isFinite(folderId) && folderId > 0 ? folderId : null,
       scrolls: data?.scrolls && typeof data.scrolls === "object" ? data.scrolls : {},
+      space: data?.space === "personal" ? "personal" : "shared",
     };
   } catch {
-    return { folderId: null, scrolls: {} };
+    return { folderId: null, scrolls: {}, space: "shared" };
   }
 }
 

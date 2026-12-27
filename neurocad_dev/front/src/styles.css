@@ -1502,6 +1502,13 @@ input.switch:focus-visible {
   margin-left: auto;
   flex-wrap: nowrap;
 }
+
+/* «Общее» / «Личное» — переключатель пространства навигатора */
+.nav-spaces {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .nav-card--opens {
   cursor: pointer;
 }

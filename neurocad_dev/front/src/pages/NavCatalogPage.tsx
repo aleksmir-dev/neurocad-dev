@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { api, isCard, isFolder } from "@/lib/api";
-import type { NavCardType, NavFolder, NavNode, TrashItem } from "@/lib/api";
+import type { NavCardType, NavFolder, NavNode, NavSpace, TrashItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   Alert,
@@ -69,6 +69,8 @@ export function NavCatalogPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  /** пространство навигатора: «общее» (по умолчанию) или «личное» — помним в localStorage */
+  const [space, setSpace] = useState<NavSpace>(() => readNavSaved().space);
   // «Создать карточку» со страницы «Модули»: { createModule: "htmlpage" }
   const [defaultModule, setDefaultModule] = useState<string | null>(null);
   useEffect(() => {
@@ -112,7 +114,7 @@ export function NavCatalogPage() {
         setTrail(crumbs.map((c, i) => (i === crumbs.length - 1 ? { ...c, canEdit: node.canEdit } : c)));
         return;
       }
-      const tree = await api.navTree("personal");
+      const tree = await api.navTree(space);
       // домен экземпляра webapp: на "/" открываем стартовую карточку (если задана).
       // Пункт меню «Навигатор» ведёт на /?nav=1 — там стартовую карточку НЕ открываем:
       // пользователь явно попросил дерево навигатора.
@@ -134,7 +136,7 @@ export function NavCatalogPage() {
     } finally {
       setLoading(false);
     }
-  }, [skipLanding, navigate]);
+  }, [skipLanding, navigate, space]);
 
   useEffect(() => {
     void load(folderId);
@@ -146,6 +148,11 @@ export function NavCatalogPage() {
     if (!loading) writeNavSaved({ folderId: current?.id ?? null });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- только по смене папки
   }, [loading, folderId]);
+
+  // Выбранное пространство («Общее» / «Личное») переживает перезагрузку.
+  useEffect(() => {
+    writeNavSaved({ space });
+  }, [space]);
 
   // Прокрутка: прокручивается только область карточек (.nav-scroll) — шапка
   // с кнопками закреплена. Слушаем её и сохраняем позицию для текущей папки;
@@ -272,6 +279,36 @@ export function NavCatalogPage() {
       <header className="page-head page-head--slim">
         {current ? <h1 className="page-title">{current.name}</h1> : null}
         <div className="page-head-actions">
+          {!isGuest ? (
+            <div className="nav-spaces" role="group" aria-label="Пространство навигатора">
+              <button
+                type="button"
+                className={`btn btn-sm ${space === "shared" ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => {
+                  if (space === "shared") return;
+                  setSpace("shared");
+                  setTrail([]);
+                  writeNavSaved({ folderId: null });
+                }}
+                title="Общее пространство"
+              >
+                Общее
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${space === "personal" ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => {
+                  if (space === "personal") return;
+                  setSpace("personal");
+                  setTrail([]);
+                  writeNavSaved({ folderId: null });
+                }}
+                title="Личное пространство"
+              >
+                Личное
+              </button>
+            </div>
+          ) : null}
           {canCreate ? (
             <Button variant="primary" size="sm" onClick={() => setCreating((v) => !v)}>
               <IconPlus size={15} /> {creating ? "Скрыть" : "Добавить"}

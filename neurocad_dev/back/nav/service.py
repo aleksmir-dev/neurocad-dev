@@ -70,8 +70,13 @@ class Viewer:
 
     @property
     def spaces(self) -> tuple[str, ...]:
-        """Пространство одно — личное дерево (деления на «личное/общее» нет)."""
-        return (SPACE_PERSONAL,)
+        """Два пространства: «личное» (своя папка) и «общее» (карточки роли).
+
+        У гостя личного дерева нет — ему доступно только общее.
+        """
+        if not self.is_authenticated:
+            return (SPACE_SHARED,)
+        return (SPACE_SHARED, SPACE_PERSONAL)
 
     def __repr__(self) -> str:  # pragma: no cover - debug helper
         return f"<Viewer user={self.user_id} role={self.role}>"
@@ -204,23 +209,25 @@ class NavService:
         rights = await self.roles.rights(viewer.role)
         return {module for module, (can_read, _) in rights.items() if can_read}
 
-    async def tree(self, viewer: Viewer, space: str = SPACE_PERSONAL) -> list[dict[str, Any]]:
-        """Дерево навигатора для зрителя (деления на «личное/общее» нет).
+    async def tree(self, viewer: Viewer, space: str = SPACE_SHARED) -> list[dict[str, Any]]:
+        """Дерево навигатора для зрителя — с разделением «личное» / «общее».
 
-        * суперадмин — корень всего дерева (папка «Пользователи» и его карточки);
-        * пользователь — своя личная папка (одним корнем) + карточки, открытые
-          его роли (``nc_nav_roles``);
-        * гость — только карточки, открытые роли guest.
+        * ``space="personal"`` — личное пространство: своя папка пользователя
+          (``system_key = user:<id>``); гость его не видит;
+        * ``space="shared"`` — общее пространство: карточки, открытые роли
+          (``nc_nav_roles``); у суперадмина — всё дерево, кроме папки
+          «Пользователи» (она доступна только ему в личном пространстве).
         """
-        if not viewer.is_authenticated:
-            # гость: своё ему не нужно, но карточки, открытые роли guest, показываем
-            rows = await self._role_granted_rows(viewer)
-        else:
+        if space == SPACE_PERSONAL:
+            if not viewer.is_authenticated:
+                return []
             rows = await self._own_rows(viewer)
-            if not viewer.is_superadmin:
+        else:
+            rows = await self._shared_rows(viewer)
+            if viewer.is_authenticated:
                 seen = {row.id for row in rows}
                 for extra in await self._role_granted_rows(viewer):
-                    if extra.id not in seen:
+                    if extra.id not in seen and not self._is_system_row(extra):
                         seen.add(extra.id)
                         rows.append(extra)
 
@@ -237,6 +244,11 @@ class NavService:
                 )
             )
         return out
+
+    def _is_system_row(self, node: NavNode) -> bool:
+        """Служебные узлы («Пользователи» и папки пользователей) — не для общего."""
+        key = getattr(node, "system_key", None) or ""
+        return key == self.USERS_KEY or key.startswith(self.USER_KEY)
 
     async def _role_granted_rows(self, viewer: Viewer) -> list[NavNode]:
         """Карточки, открытые роли зрителя (``nc_nav_roles``) — корнем.
@@ -647,16 +659,22 @@ class NavService:
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def _shared_rows(self, viewer: Viewer) -> list[NavNode]:
-        """Shared roots — the whole subtree shows once its root is visible."""
+        """Корни «общего пространства»: всё дерево суперадмина, кроме «Пользователи».
+
+        Личные папки пользователей (``system_key = user:<id>``) и сама папка
+        «Пользователи» в общее не попадают — они видны только суперадмину
+        (в его личном пространстве).
+        """
         stmt = select(NavNode).where(
             NavNode.is_delete.is_(False),
-            NavNode.shared_root_id == NavNode.id,
+            NavNode.parent_id.is_(None),
+            NavNode.shared_root_id.is_(None),
         )
-        if not viewer.is_superadmin:
-            # only the superadmin's shared subtrees are public
-            superadmins = select(User.id).where(User.role == ROLE_ADMIN)
-            stmt = stmt.where(NavNode.user_id.in_(superadmins))
-        return list((await self.session.execute(stmt)).scalars().all())
+        # корни общего пространства — дерево суперадмина
+        superadmins = select(User.id).where(User.role == ROLE_ADMIN)
+        stmt = stmt.where(NavNode.user_id.in_(superadmins))
+        rows = list((await self.session.execute(stmt)).scalars().all())
+        return [row for row in rows if not self._is_system_row(row)]
 
     async def creatable_modules(self, viewer: Viewer) -> list[dict[str, Any]]:
         """Модули для диалога «Добавить» в навигаторе.
