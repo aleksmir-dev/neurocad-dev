@@ -399,17 +399,19 @@ def _page_url(slug: str) -> str:
 
 
 async def landing_items(session: AsyncSession, manager: AuthManager, viewer: Viewer) -> list[dict[str, Any]]:
-    """HTML-страницы со ``slug``, доступные зрителю (для меню посадочных).
+    """Посадочные страницы и каталоги со ``slug``, доступные зрителю (меню гостя).
 
-    Возвращает ``[{key, title, path, url, slug, icon}]`` — ``path`` это
-    публичный адрес страницы (``/blog/<slug>``).
+    * blog-страницы со slug → ``path = /blog/<slug>``;
+    * каталоги (``module=catalog``) со slug → ``path = /core/catalog/<id>``.
+
+    Возвращает ``[{key, title, path, url, slug, nav_id, icon, landing}]``.
     """
     svc = manager.nav_service(session)
     rows = (
         await session.execute(
             select(NavNode)
             .where(
-                NavNode.module == MODULE_NAME,
+                NavNode.module.in_((MODULE_NAME, "catalog")),
                 NavNode.slug.is_not(None),
                 NavNode.is_delete.is_(False),
             )
@@ -427,10 +429,11 @@ async def landing_items(session: AsyncSession, manager: AuthManager, viewer: Vie
             continue
         if not access.can_read:
             continue
+        path = f"/core/catalog/{node.id}" if node.module == "catalog" else _page_url(slug)
         items.append({
             "key": f"landing:{slug}",
             "title": node.name or slug,
-            "path": _page_url(slug),
+            "path": path,
             "slug": slug,
             "nav_id": node.id,
             "icon": node.icon or "file",

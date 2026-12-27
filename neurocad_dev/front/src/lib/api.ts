@@ -585,9 +585,14 @@ export const api = {
   /** в какой каталог входит страница блога (null — ни в какой) */
   catalogLookup: (pageNavId: number) =>
     get<{ catalogNavId: number | null }>("/catalog/lookup", { page_nav_id: pageNavId }),
-  catalogSidebarMenu: () => get<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu"),
-  catalogSaveSidebarMenu: (items: CatalogSidebarMenuItem[]) =>
-    put<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu", { items }),
+  catalogSidebarMenu: (navId: number) =>
+    get<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu", { nav_id: navId }),
+  catalogInstanceSettings: (navId: number) =>
+    get<{ navId: number; randomStart: boolean; paged: boolean }>("/catalog/instance-settings", { nav_id: navId }),
+  catalogSaveInstanceSettings: (navId: number, values: { randomStart?: boolean; paged?: boolean }) =>
+    put<{ navId: number; randomStart: boolean; paged: boolean }>("/catalog/instance-settings", values, { nav_id: navId }),
+  catalogSaveSidebarMenu: (navId: number, items: CatalogSidebarMenuItem[]) =>
+    put<{ items: CatalogSidebarMenuItem[] }>("/catalog/sidebar-menu", { items }, { nav_id: navId }),
   catalogTree: (navId: number) =>
     get<{
       navId: number;

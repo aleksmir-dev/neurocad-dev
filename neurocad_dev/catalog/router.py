@@ -123,52 +123,62 @@ def normalise_sidebar_menu(raw: Any) -> dict[str, Any]:
     return {"items": [pages, *out]}
 
 
-async def get_sidebar_menu(session: AsyncSession) -> dict[str, Any]:
-    """Меню leftsidebar каталога из nc_settings (или по умолчанию)."""
-    from neurocad_dev.back.auth.models import SettingOverride
-
-    row = await session.get(SettingOverride, {"nav_id": 0, "key": SIDEBAR_SETTING_KEY})
-    if row is None or not row.value:
-        return default_sidebar_menu()
+def _node_config(node: NavNode) -> dict[str, Any]:
+    """config карточки-экземпляра (JSON) как dict."""
     try:
-        data = json.loads(row.value)
+        cfg = json.loads(node.config) if node.config else {}
     except (TypeError, ValueError):
+        cfg = {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+async def _put_node_config(session: AsyncSession, node: NavNode, patch: dict[str, Any]) -> None:
+    """Слить patch в config карточки-экземпляра и сохранить."""
+    cfg = _node_config(node)
+    cfg.update(patch)
+    node.config = json.dumps(cfg, ensure_ascii=False)
+    await session.commit()
+
+
+async def get_sidebar_menu(session: AsyncSession, nav_id: int) -> dict[str, Any]:
+    """Меню leftsidebar экземпляра каталога (config карточки; или по умолчанию)."""
+    node = await session.get(NavNode, nav_id)
+    if node is None:
+        return default_sidebar_menu()
+    data = _node_config(node).get("sidebar_menu")
+    if not isinstance(data, dict):
         return default_sidebar_menu()
     return normalise_sidebar_menu(data)
 
 
-#: Настройки модуля «Каталог страниц» (единый блок «Настройки» внизу сайдбара,
-#: хранятся в nc_settings как module.catalog.<key>).
-SETTINGS = [
-    {
-        "key": "random_start",
-        "group": "general",
-        "label": "Случайная страница при каждом открытии каталога",
-        "type": "bool",
-        "default": False,
-        "hint": (
-            "вкл — при открытии каталога (и списка посадочных) каждый раз открывается "
-            "случайная страница из каталога; выкл — страница по умолчанию или первая в дереве"
-        ),
-    },
-]
+async def set_sidebar_menu(session: AsyncSession, nav_id: int, data: dict[str, Any]) -> dict[str, Any]:
+    """Сохранить меню leftsidebar экземпляра каталога в его config."""
+    node = await _node(session, nav_id)
+    norm = normalise_sidebar_menu(data)
+    await _put_node_config(session, node, {"sidebar_menu": norm})
+    return norm
+
+
+#: Настройки модуля «Каталог страниц» — НЕТ общих (только у экземпляра,
+#: в его config: random_start, sidebar_menu). SETTINGS модуля не объявляем.
 
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-async def random_start_enabled(session: AsyncSession, manager: AuthManager) -> bool:
-    """Включена ли настройка каталога «случайная страница при каждом открытии»."""
-    try:
-        from neurocad_dev.back.module_settings import module_setting_value
+async def random_start_enabled(session: AsyncSession, manager: AuthManager, nav_id: int | None = None) -> bool:
+    """Включена ли у экземпляра каталога «случайная страница при каждом открытии».
 
-        value = await module_setting_value(
-            session, MODULE_NAME, "random_start", False, manager.settings.secret_key
-        )
-        return bool(value)
-    except Exception:  # noqa: BLE001
+    Настройка — на экземпляр: ``config.random_start`` карточки каталога.
+    Без ``nav_id`` (например, для списка посадочных) — False.
+    """
+    if not nav_id:
         return False
+    node = await session.get(NavNode, nav_id)
+    if node is None:
+        return False
+    return bool(_node_config(node).get("random_start"))
 
 
 def _empty_tree() -> dict[str, Any]:
@@ -315,6 +325,44 @@ async def _access(request: Request, session: AsyncSession, nav_id: int) -> tuple
     if not access.can_read:
         raise HTTPException(status_code=403, detail="Нет доступа к карточке")
     return node, access
+
+
+#: Модули-«страницы»: карточки этих модулей в папке каталога = страницы каталога.
+PAGE_MODULES = ("blog", "htmltemplate")
+
+
+async def page_tree_for_instance(session: AsyncSession, catalog_node: NavNode) -> dict[str, Any]:
+    """Дерево каталога = страницы (blog/htmltemplate) из папки, где лежит каталог.
+
+    Каталог-экземпляр и папки не входят; порядок — sort_order, id карточек.
+    Страницы берутся из его папки (``parent_id`` каталога), вложенность не
+    разворачивается. Возвращает ``{"items": [{"title","nav_id"}], "default_nav_id": ...}``.
+    """
+    from sqlalchemy import select as _select
+
+    parent_id = catalog_node.parent_id
+    if parent_id is None:
+        return {"items": []}
+    rows = (
+        await session.execute(
+            _select(NavNode)
+            .where(
+                NavNode.parent_id == parent_id,
+                NavNode.is_delete.is_(False),
+                NavNode.module.in_(PAGE_MODULES),
+            )
+            .order_by(NavNode.sort_order, NavNode.id)
+        )
+    ).scalars().all()
+    items = [
+        {"title": r.name or r.slug or "", "nav_id": r.id}
+        for r in rows
+        if r.id != catalog_node.id and r.module in PAGE_MODULES
+    ]
+    tree: dict[str, Any] = {"items": items}
+    if items:
+        tree["default_nav_id"] = items[0]["nav_id"]
+    return tree
 
 
 async def _get_row(session: AsyncSession, nav_id: int) -> dict[str, Any]:
@@ -565,22 +613,24 @@ def build_router(manager: AuthManager) -> APIRouter:
         except (TypeError, ValueError):
             cfg = {}
         paged = bool(cfg.get("paged")) if isinstance(cfg, dict) else False
-        items = row["tree"].get("items") or []
+        # страницы каталога = карточки из той же папки навигатора, что и каталог
+        live_tree = await page_tree_for_instance(session, node)
+        items = live_tree.get("items") or []
         entries = await entries_for_tree(session, items) if paged else []
-        tree_out = row["tree"]
+        tree_out = live_tree
         if entries:
             # у веток-страниц — slug карточки: ссылки в меню/сайдбаре → ЧПУ /blog/p/<slug>
             slug_by_id = {e["nav_id"]: e["slug"] for e in entries if e.get("slug")}
-            tree_out = {**row["tree"], "items": _with_slugs(items, slug_by_id)}
+            tree_out = {**live_tree, "items": _with_slugs(items, slug_by_id)}
         return {
             "nav_id": nav_id,
             "title": title,
             "description": node.description or "",
             "can_write": bool(access.can_write),
             "tree": tree_out,
-            "default_nav_id": row["tree"].get("default_nav_id"),
-            "random_start": await random_start_enabled(session, manager),
-            "sidebar": await get_sidebar_menu(session),
+            "default_nav_id": live_tree.get("default_nav_id"),
+            "random_start": await random_start_enabled(session, manager, nav_id),
+            "sidebar": await get_sidebar_menu(session, nav_id),
             "paged": paged,
             "entries": entries,
         }
@@ -617,31 +667,62 @@ def build_router(manager: AuthManager) -> APIRouter:
                 return {"catalog_nav_id": int(row["nav_id"])}
         return {"catalog_nav_id": None}
 
-    @router.get("/sidebar-menu")
-    async def sidebar_menu_get(
+    @router.get("/instance-settings")
+    async def instance_settings_get(
+        nav_id: int = Query(..., description="id экземпляра каталога"),
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
         _admin: Any = Depends(manager.current_admin()),  # noqa: B008
     ) -> dict[str, Any]:
-        """Меню leftsidebar экрана каталога (настройка модуля, только админ)."""
-        return await get_sidebar_menu(session)
+        """Настройки экземпляра каталога (config карточки): random_start, paged."""
+        node = await _node(session, nav_id)
+        cfg = _node_config(node)
+        return {
+            "nav_id": nav_id,
+            "random_start": bool(cfg.get("random_start")),
+            "paged": bool(cfg.get("paged")),
+        }
+
+    @router.put("/instance-settings")
+    async def instance_settings_put(
+        payload: dict[str, Any],
+        nav_id: int = Query(..., description="id экземпляра каталога"),
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+        _admin: Any = Depends(manager.current_admin()),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Сохранить настройки экземпляра каталога в config карточки."""
+        node = await _node(session, nav_id)
+        patch: dict[str, Any] = {}
+        if "random_start" in payload:
+            patch["random_start"] = bool(payload.get("random_start"))
+        if "paged" in payload:
+            patch["paged"] = bool(payload.get("paged"))
+        if patch:
+            await _put_node_config(session, node, patch)
+        cfg = _node_config(node)
+        return {
+            "nav_id": nav_id,
+            "random_start": bool(cfg.get("random_start")),
+            "paged": bool(cfg.get("paged")),
+        }
+
+    @router.get("/sidebar-menu")
+    async def sidebar_menu_get(
+        nav_id: int = Query(..., description="id экземпляра каталога"),
+        session: AsyncSession = Depends(_session_dep),  # noqa: B008
+        _admin: Any = Depends(manager.current_admin()),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Меню leftsidebar экземпляра каталога (config карточки, только админ)."""
+        return await get_sidebar_menu(session, nav_id)
 
     @router.put("/sidebar-menu")
     async def sidebar_menu_put(
         payload: SidebarMenuIn,
+        nav_id: int = Query(..., description="id экземпляра каталога"),
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
         _admin: Any = Depends(manager.current_admin()),  # noqa: B008
     ) -> dict[str, Any]:
-        """Сохранить меню leftsidebar экрана каталога."""
-        from neurocad_dev.back.auth.models import SettingOverride
-
-        data = normalise_sidebar_menu(payload.model_dump())
-        row = await session.get(SettingOverride, {"nav_id": 0, "key": SIDEBAR_SETTING_KEY})
-        if row is None:
-            row = SettingOverride(nav_id=0, key=SIDEBAR_SETTING_KEY, is_secret=False)
-            session.add(row)
-        row.value = json.dumps(data, ensure_ascii=False)
-        await session.commit()
-        return data
+        """Сохранить меню leftsidebar экземпляра каталога (config карточки)."""
+        return await set_sidebar_menu(session, nav_id, payload.model_dump())
 
     @router.get("/tree")
     async def get_tree(
@@ -651,12 +732,13 @@ def build_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         node, _ = await _access(request, session, nav_id)
         row = await _get_row(session, nav_id)
+        live_tree = await page_tree_for_instance(session, node)
         return {
             "nav_id": nav_id,
             "title": node.name or row["title"],
-            "tree": row["tree"],
-            "default_nav_id": row["tree"].get("default_nav_id"),
-            "random_start": await random_start_enabled(session, manager),
+            "tree": live_tree,
+            "default_nav_id": live_tree.get("default_nav_id"),
+            "random_start": await random_start_enabled(session, manager, nav_id),
         }
 
     @router.put("/tree")

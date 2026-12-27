@@ -37,8 +37,18 @@ export function ModuleSettingsPage() {
   const location = useLocation();
   const toast = useToast();
   const module = moduleFromPath(location.pathname);
-  const hasSidebar = module !== null && SIDEBAR_MENU_MODULES.has(module);
+  // экземпляр модуля: ?nav_id=<id> (ссылка «Настройки» из экрана /core/<module>/<id>)
+  const navIdRaw = Number(new URLSearchParams(location.search).get("nav_id"));
+  const navId = Number.isFinite(navIdRaw) && navIdRaw > 0 ? navIdRaw : null;
+  const hasSidebar = module !== null && SIDEBAR_MENU_MODULES.has(module) && navId !== null;
+  // каталог с nav_id: настройки — экземпляра (random_start в config карточки)
+  const isCatalogInstance = module === "catalog" && navId !== null;
   const [tab, setTab] = useState<Tab>("settings");
+  const [instRandom, setInstRandom] = useState(false);
+  const [instRandomSaved, setInstRandomSaved] = useState(false);
+  const [instPaged, setInstPaged] = useState(false);
+  const [instPagedSaved, setInstPagedSaved] = useState(false);
+  const [instError, setInstError] = useState<string | null>(null);
 
   // --- вкладка 1: настройки модуля (SETTINGS) ---
   const [data, setData] = useState<SettingsPayload | null>(null);
@@ -61,6 +71,20 @@ export function ModuleSettingsPage() {
     setData(null);
     setError(null);
     setTab("settings");
+    if (module === "catalog" && navId !== null) {
+      // настройки экземпляра каталога (config карточки)
+      setInstError(null);
+      api
+        .catalogInstanceSettings(navId)
+        .then((res) => {
+          setInstRandom(Boolean(res.randomStart));
+          setInstRandomSaved(Boolean(res.randomStart));
+          setInstPaged(Boolean(res.paged));
+          setInstPagedSaved(Boolean(res.paged));
+        })
+        .catch((err) => setInstError(errorText(err)));
+      return;
+    }
     api
       .moduleSettings(module)
       .then((payload) => {
@@ -69,20 +93,20 @@ export function ModuleSettingsPage() {
         setDirty(new Set());
       })
       .catch((err) => setError(errorText(err)));
-  }, [module]);
+  }, [module, navId]);
 
   const loadSidebarMenu = useCallback(() => {
-    if (!module || !SIDEBAR_MENU_MODULES.has(module)) return;
+    if (!module || !SIDEBAR_MENU_MODULES.has(module) || navId === null) return;
     setMenuError(null);
     api
-      .catalogSidebarMenu()
+      .catalogSidebarMenu(navId)
       .then((res) => {
         const items = res.items ?? [];
         setMenuItems(items);
         setMenuSaved(items);
       })
       .catch((err) => setMenuError(errorText(err)));
-  }, [module]);
+  }, [module, navId]);
 
   useEffect(() => {
     loadSidebarMenu();
@@ -103,13 +127,16 @@ export function ModuleSettingsPage() {
       </div>
     );
   }
-  if (!data && !error) return <Loading label="Загрузка настроек…" />;
-  if (!data) {
-    return (
-      <div className="page">
-        <Alert kind="error">{error}</Alert>
-      </div>
-    );
+  // каталый экземпляр не грузит SETTINGS модуля (data === null — норма)
+  if (!isCatalogInstance) {
+    if (!data && !error) return <Loading label="Загрузка настроек…" />;
+    if (!data) {
+      return (
+        <div className="page">
+          <Alert kind="error">{error}</Alert>
+        </div>
+      );
+    }
   }
 
   function set(key: string, value: string | number | boolean | null) {
@@ -134,15 +161,28 @@ export function ModuleSettingsPage() {
   }
 
   const settingsDirty = dirty.size > 0;
-  const anyDirty = settingsDirty || menuDirty;
+  const instDirty =
+    isCatalogInstance && (instRandom !== instRandomSaved || instPaged !== instPagedSaved);
+  const anyDirty = settingsDirty || menuDirty || instDirty;
 
   async function save() {
     if (!module) return;
     setBusy(true);
     setError(null);
     setMenuError(null);
+    setInstError(null);
     try {
-      if (settingsDirty) {
+      if (isCatalogInstance && navId !== null) {
+        const patch: { randomStart?: boolean; paged?: boolean } = {};
+        if (instRandom !== instRandomSaved) patch.randomStart = instRandom;
+        if (instPaged !== instPagedSaved) patch.paged = instPaged;
+        if (Object.keys(patch).length > 0) {
+          await api.catalogSaveInstanceSettings(navId, patch);
+          setInstRandomSaved(instRandom);
+          setInstPagedSaved(instPaged);
+        }
+      }
+      if (!isCatalogInstance && settingsDirty) {
         const payload: Record<string, unknown> = {};
         for (const key of dirty) {
           const def = data!.settingDefinitions.find((d) => d.key === key);
@@ -154,8 +194,8 @@ export function ModuleSettingsPage() {
         setDraft(initialDraft(next));
         setDirty(new Set());
       }
-      if (hasSidebar && menuDirty && menuItems) {
-        const next = await api.catalogSaveSidebarMenu(menuItems);
+      if (hasSidebar && navId !== null && menuDirty && menuItems) {
+        const next = await api.catalogSaveSidebarMenu(navId, menuItems);
         const items = next.items ?? [];
         setMenuItems(items);
         setMenuSaved(items);
@@ -171,11 +211,14 @@ export function ModuleSettingsPage() {
 
   function cancel() {
     // откат несохранённых изменений текущей вкладки (и второй, если правили)
-    setDraft(initialDraft(data!));
+    if (data) setDraft(initialDraft(data));
     setDirty(new Set());
     setMenuItems(menuSaved);
+    setInstRandom(instRandomSaved);
+    setInstPaged(instPagedSaved);
     setError(null);
     setMenuError(null);
+    setInstError(null);
   }
 
   async function reset(key: string) {
@@ -229,7 +272,41 @@ export function ModuleSettingsPage() {
         ) : null}
       </div>
 
-      {tab === "settings" ? (
+      {tab === "settings" && isCatalogInstance ? (
+        <Card className="settings-card">
+          <CardHeader title="Настройки экземпляра каталога" />
+          <CardBody className="stack-sm">
+            {instError ? <Alert kind="error">{instError}</Alert> : null}
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={instRandom}
+                onChange={(e) => setInstRandom(e.target.checked)}
+                disabled={busy}
+              />
+              <span>Случайная страница при каждом открытии каталога</span>
+            </label>
+            <div className="muted">
+              вкл — при открытии каталога каждый раз открывается случайная страница из его папки;
+              выкл — первая страница.
+            </div>
+            <label className="check-row" style={{ marginTop: 10 }}>
+              <input
+                type="checkbox"
+                checked={instPaged}
+                onChange={(e) => setInstPaged(e.target.checked)}
+                disabled={busy}
+              />
+              <span>Страничный режим</span>
+            </label>
+            <div className="muted">
+              каталог как блог: карточки статей с обложками, поиск и пагинация
+            </div>
+          </CardBody>
+        </Card>
+      ) : null}
+
+      {tab === "settings" && !isCatalogInstance && data ? (
         <>
           {error ? (
             <div style={{ marginBottom: 14 }}>

@@ -346,8 +346,12 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           },
         });
       }
-      // меню экрана модуля (напр. /core/catalog/5) не перебиваем: там MENU модуля
-      if (instModule && instModule !== "webapp" && instNavId !== null && !catalog) {
+      // экран каталога (и экран модуля) — у них своё меню: у каталога —
+      // страницы из его папки + пункты из настроек экземпляра. Пусть решает
+      // ветка ниже (общая, не-админская), даже у суперадмина.
+      if (catalogNavId !== null || catalog) {
+        // меню каталога строим ниже
+      } else if (instModule && instModule !== "webapp" && instNavId !== null) {
         // пусть решает ветка ниже (меню модуля)
       } else {
         return appItems;
@@ -402,7 +406,8 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
             ? `/core/catalog/${catalog.navId}/page/${b.navId}`
             : `/core/catalog/${catalog.navId}`,
         label: b.title,
-        icon: <span className="sidebar-tree-mark" aria-hidden />,
+        // иконка как у пункта «Документация» — иконка файла
+        icon: <IconFile size={16} />,
         absolute: true,
         depth: b.depth,
       } as MenuItem & { depth?: number }));
@@ -686,7 +691,11 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                     этого модуля; вне модулей (Навигатор) — настройки приложения. */}
                 {moduleSettings ? (
                   <NavLink
-                    to={`/module/${encodeURIComponent(moduleSettings.module)}/settings`}
+                    // настройки экземпляра: внутри /core/<module>/<id> — с ?nav_id=<id>
+                    to={
+                      `/module/${encodeURIComponent(moduleSettings.module)}/settings` +
+                      (instNavId !== null && instModule === moduleSettings.module ? `?nav_id=${instNavId}` : "")
+                    }
                     className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
                     title={`Настройки модуля «${moduleSettings.title}»`}
                     onClick={() => setDrawer(false)}

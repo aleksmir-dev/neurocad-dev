@@ -342,7 +342,10 @@ class NavService:
                 item["icon"] = meta["icon"]
             if meta.get("in_menu"):
                 item["in_menu"] = True
-            if module_settings_definitions(row.name):
+            # настройки модуля (SETTINGS) ИЛИ настройки экземпляра
+            # (у «Каталога страниц» их нет на модуль — они в config карточки:
+            # sidebar_menu, random_start)
+            if module_settings_definitions(row.name) or row.name in ("catalog",):
                 item["has_settings"] = True
             menu = meta.get("menu")
             if isinstance(menu, list) and menu:
