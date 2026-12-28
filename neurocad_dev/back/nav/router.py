@@ -26,6 +26,7 @@ decides what a visitor may do inside.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -489,6 +490,85 @@ def build_router(manager: AuthManager) -> APIRouter:
                 )
             )
         return out
+
+    @router.get("/api/core/extensions")
+    async def extensions(
+        slot: str | None = None,
+        nav_id: int | None = None,
+        who: Viewer = Depends(manager.viewer()),  # noqa: B008
+        session: AsyncSession = Depends(manager.get_session),  # noqa: B008
+    ) -> dict[str, Any]:
+        """Точки расширения (slots): что модули вписывают в экраны других модулей.
+
+        * ``nav_id`` — экземпляр-хост (карточка модуля-хоста): отдаём пункты,
+          привязанные к ЭТОМУ экземпляру (карточки-гости с ``config.slot`` и
+          ``config.host_nav_id == nav_id``).
+        * без ``nav_id`` — как было: пункты по модулю (EXTENDS).
+
+        Пункты ``admin=true`` — только администратору; ``auth=true`` — вошедшим.
+        """
+        from neurocad_dev.core import slots as _slots
+
+        is_admin = bool(getattr(who, "is_superadmin", False)) or bool(getattr(who, "is_admin", False))
+        is_auth = bool(getattr(who, "is_authenticated", False))
+
+        def _allowed(i: dict[str, Any]) -> bool:
+            return (not i.get("admin") or is_admin) and (not i.get("auth", True) or is_auth)
+
+        if nav_id is not None:
+            # экземплярная привязка: читаем карточки навигатора с config.slot
+            from sqlalchemy import select as _sel
+
+            from neurocad_dev.back.nav.models import NavNode
+
+            rows = (
+                await session.execute(
+                    _sel(NavNode).where(NavNode.is_delete.is_(False))
+                )
+            ).scalars().all()
+            items_out: list[dict[str, Any]] = []
+            for row in rows:
+                try:
+                    cfg = json.loads(row.config) if row.config else {}
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(cfg, dict):
+                    continue
+                s_name = str(cfg.get("slot") or "")
+                host = cfg.get("host_nav_id")
+                if not s_name or int(host or 0) != int(nav_id):
+                    continue
+                if slot and s_name != slot:
+                    continue
+                ext = _slots.extensions_for(s_name, int(nav_id))
+                # пункты из реестра (title/screen/icon/order) + сам экземпляр-гость
+                base = ext[0].as_dict() if ext else {}
+                item = {
+                    **base,
+                    "key": f"{row.module or 'm'}:{row.id}",
+                    "title": row.name or base.get("title") or "",
+                    "module": row.module or base.get("module") or "",
+                    "nav_id": int(row.id),
+                    "screen": base.get("screen") or (row.module or ""),
+                    "order": int(cfg.get("order") or base.get("order") or 100),
+                    "admin": bool(base.get("admin")),
+                    "auth": bool(base.get("auth", True)),
+                }
+                if _allowed(item):
+                    items_out.append(item)
+            items_out.sort(key=lambda i: (i.get("order", 100), i.get("title", "")))
+            return {"slots": [{"key": slot or "", "items": items_out}]}
+
+        data = _slots.describe()
+        out_slots = []
+        for s in data["slots"]:
+            if slot and s["key"] != slot:
+                continue
+            items = [i for i in s["items"] if _allowed(i)]
+            if not items and not s.get("owner"):
+                continue
+            out_slots.append({**s, "items": items})
+        return {"slots": out_slots}
 
     @router.post("/api/core/roles", response_model=RoleOut, status_code=201)
     async def create_role(

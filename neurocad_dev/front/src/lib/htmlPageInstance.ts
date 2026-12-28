@@ -14,6 +14,8 @@ export type HtmlPageInstance = {
   navId: number;
   /** экземпляр каталога, в который входит страница (null — не входит) */
   catalogNavId: number | null;
+  /** название статьи (заголовок в топбаре вместо «Блог») */
+  name?: string;
 };
 
 let current: HtmlPageInstance | null = null;

@@ -31,12 +31,14 @@ __all__ = [
     "search",
     "all_chunks",
     "context_block",
+    "context_block_ex",
     "stats",
     "schedule_sync",
     "MAX_CONTEXT_CHARS",
 ]
 
 logger = logging.getLogger("neurocad_dev.knowledge")
+
 
 #: сколько знаков базы знаний подаём в контекст чата (DeepSeek выдерживает
 #: большой контекст; «лучше больше чанков» — но с потолком, чтобы не упереться)
@@ -51,12 +53,19 @@ async def _stored_versions(session: AsyncSession, nav_id: int) -> dict[str, str]
     return {r["source"]: r["version"] for r in rows}
 
 
-async def ensure_fresh(session: AsyncSession, manager: Any, nav_id: int = 0) -> dict[str, Any]:
+async def ensure_fresh(
+    session: AsyncSession, manager: Any, nav_id: int = 0, *, force: bool = False
+) -> dict[str, Any]:
     """Синхронизировать БЗ с источниками: пересобрать только изменившиеся.
 
     Дешёвая проверка: собрать версии источников (метаданные модулей, статьи,
     настройки приложения) и сравнить с сохранёнными в nc_knowledge_sources.
-    Если версия не изменилась — источник не трогаем.
+    Если версия не изменилась — источник не трогаем (collect_all дешёвый:
+    хеши текстов/версии).
+
+    ``force=True`` — оставлено для совместимости (проверяем всегда).
+    Новую статью в БЗ сразу подтягивает вызывающий код (writer/terms после
+    создания статьи) + ChatDock перед ответом — троттлинга нет.
     """
     provider = get_provider()
     await provider.ensure(session)
@@ -83,7 +92,7 @@ async def ensure_fresh(session: AsyncSession, manager: Any, nav_id: int = 0) -> 
                 rebuilt.append(f"-{source}")
             except Exception as exc:  # noqa: BLE001
                 logger.warning("knowledge delete %s failed: %s", source, exc)
-    return {"rebuilt": rebuilt, "chunks": total_chunks}
+    return {"rebuilt": rebuilt, "chunks": total_chunks, "checked": True}
 
 
 async def rebuild(session: AsyncSession, manager: Any, nav_id: int = 0) -> dict[str, Any]:
@@ -117,24 +126,24 @@ async def all_chunks(session: AsyncSession, nav_id: int) -> list[ChunkOut]:
     return await get_provider().all_chunks(session, nav_id)
 
 
-async def context_block(
+async def context_block_ex(
     session: AsyncSession, manager: Any, nav_id: int = 0, *, max_chars: int = MAX_CONTEXT_CHARS
-) -> str:
-    """Текстовый блок «база знаний» для system-промпта чата.
+) -> tuple[str, bool]:
+    """``context_block`` + признак «была пересборка» (rebuilt).
 
-    Сначала — дешёвая проверка версий (ensure_fresh), затем все чанки
-    экземпляра (а не только текущего модуля). Блок стабильный (меняется
-    только при смене версии источников) — поэтому в начале запроса
-    (system) он кэшируется моделью (DeepSeek prefix cache), это дешевле.
+    Возвращает ``(text, rebuilt)``: rebuilt=True — источники изменились и база
+    пересобиралась (можно показать пользователю «Индексирую базу знаний…»).
     """
+    rebuilt = False
     try:
-        await ensure_fresh(session, manager, nav_id)
+        res = await ensure_fresh(session, manager, nav_id)
+        rebuilt = bool(res.get("rebuilt"))
         chunks = await all_chunks(session, nav_id)
     except Exception as exc:  # noqa: BLE001 — БЗ не должна ломать чат
         logger.warning("knowledge context failed: %s", exc)
-        return ""
+        return "", False
     if not chunks:
-        return ""
+        return "", rebuilt
     # группируем по источнику: app → blog → module:* (стабильный порядок)
     order = {"app": 0, "blog": 1}
 
@@ -155,7 +164,15 @@ async def context_block(
         used += len(piece)
         parts.append(piece)
     parts.append("=== КОНЕЦ БАЗЫ ЗНАНИЙ ===")
-    return "\n".join(parts)
+    return "\n".join(parts), rebuilt
+
+
+async def context_block(
+    session: AsyncSession, manager: Any, nav_id: int = 0, *, max_chars: int = MAX_CONTEXT_CHARS
+) -> str:
+    """Текстовый блок «база знаний» для system-промпта чата (см. context_block_ex)."""
+    text, _ = await context_block_ex(session, manager, nav_id, max_chars=max_chars)
+    return text
 
 
 def append_knowledge_to_system(payload: dict[str, Any], block: str) -> bool:

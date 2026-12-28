@@ -146,6 +146,13 @@ def load_module(package: str, name: str) -> Module:
     if router is None:
         raise AttributeError(f"module '{package}.{name}' does not export 'router'")
     # the imported document is kept: it may carry TITLE/VERSION for the catalogue
+    # точки расширения: SLOTS (объявить) и EXTENDS (вписаться) — реестр core.slots
+    try:
+        from neurocad_dev.core import slots as _slots
+
+        _slots.collect_from_document(imported, name)
+    except Exception:  # noqa: BLE001 — слоты не должны ломать загрузку модуля
+        pass
     return Module(name=name, router=router, document=imported)
 
 

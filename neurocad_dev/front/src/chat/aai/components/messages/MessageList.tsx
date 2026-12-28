@@ -46,6 +46,20 @@ export const MessageList = ({
   footer: React.ReactNode
 }) => {
   const isMobile = useIsMobile()
+  // индексация базы знаний перед ответом: показать статус, чтобы не казалось, что зависло
+  const [indexing, setIndexing] = useState(false)
+  useEffect(() => {
+    const onIdx = (e: Event) => {
+      const on = Boolean((e as CustomEvent).detail)
+      if (on) setIndexing(true)
+    }
+    window.addEventListener('nc-knowledge-indexing', onIdx)
+    return () => window.removeEventListener('nc-knowledge-indexing', onIdx)
+  }, [])
+  // пришёл ответ (streaming завершился) — статус больше не нужен
+  useEffect(() => {
+    if (!streaming) setIndexing(false)
+  }, [streaming])
   const scrollRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const stickyRef = useRef(true)
@@ -175,6 +189,11 @@ export const MessageList = ({
       <div ref={isMobile ? undefined : scrollRef} className={styles.container}>
         <div ref={isMobile ? scrollRef : undefined} className={styles.scroll}>
           <div ref={contentRef} className={styles.column}>
+            {indexing && streaming ? (
+              <div className={styles.indexingNote} role="status" aria-live="polite" style={{ padding: '10px 4px', fontSize: 13, opacity: 0.8 }}>
+                ⏳ Индексирую базу знаний… Это может занять несколько секунд.
+              </div>
+            ) : null}
             {messages.map((message, index) =>
               message.role === 'user' ? (
                 <UserMessage

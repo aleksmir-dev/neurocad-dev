@@ -56,6 +56,12 @@ export interface ModuleUi {
   /** ``"/core/subscribe/:navId": Page`` — the route the module owns */
   pages: Record<string, ComponentType<ModuleEntryProps>>;
   /**
+   * Экраны-«вкладки» для точек расширения (slots): ``{ screenKey: Component }``.
+   * Их рендерит ``<ExtTabs slot="..." />`` в экране модуля-хоста (например
+   * «Профиль пользователя» → вкладка «Баланс и тариф» из billing).
+   */
+  screens?: Record<string, ComponentType<ModuleEntryProps>>;
+  /**
    * Заменить экран ядра: пути страниц (как в ``pages``), например
    * ``"/core/webapp/:navId/users"`` — экран «Пользователи»; ``"/login"`` —
    * вход; ``"/modules"`` — каталог модулей. Экран берётся из ``pages`` по
@@ -87,6 +93,8 @@ export interface ModuleRegistry {
   pageOverrides(): Record<string, string>;
   /** правки/добавления меню приложения от модулей */
   menu(): { items: Record<string, ModuleMenuPatch>; add: ModuleMenuItem[] };
+  /** экран-«вкладка» модуля для слота (key из EXTENDS) или null */
+  screen(module: string, key: string): ComponentType<ModuleEntryProps> | null;
 }
 
 /** What a module screen's entry file returns: name + the routes it owns. */
@@ -118,9 +126,13 @@ function createRegistry(): ModuleRegistry {
   // Меню приложения от модулей: правки существующих пунктов и добавленные
   const menuItems: Record<string, ModuleMenuPatch> = {};
   const menuAdd: ModuleMenuItem[] = [];
+  const screens = new Map<string, ComponentType<ModuleEntryProps>>();
   const api: ModuleRegistry = {
     install(module) {
       if (module.title) titles.set(module.name, module.title);
+      for (const [key, comp] of Object.entries(module.screens ?? {})) {
+        screens.set(`${module.name}:${key}`, comp);
+      }
       for (const [path, page] of Object.entries(module.pages)) {
         if (!path.startsWith("/")) {
           throw new Error(`module ${module.name}: page route must start with "/" (got "${path}")`);
@@ -158,6 +170,7 @@ function createRegistry(): ModuleRegistry {
     pageOverride: (pattern: string) => overrides.get(pattern) ?? null,
     pageOverrides: () => Object.fromEntries([...overrides].map(([k, v]) => [k, v.module])),
     menu: () => ({ items: { ...menuItems }, add: [...menuAdd] }),
+    screen: (module: string, key: string) => screens.get(`${module}:${key}`) ?? null,
     routeTitle(pathname) {
       for (const [pattern, page] of pages) {
         if (matchPath(pattern, pathname)) {

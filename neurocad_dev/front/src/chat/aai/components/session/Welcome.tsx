@@ -61,7 +61,12 @@ export const Welcome = () => {
   const isMobile = useIsMobile()
   const source = readSource()
   const agent = useAgent()
-  const custom = agent?.greeting || GREETINGS[source]?.ru
+  // гость (чат техподдержки, без входа) — своё приветствие вместо «личного ассистента»
+  const isGuest = (globalThis as { __neurocadChatGuest__?: boolean }).__neurocadChatGuest__ === true
+  const supportGreeting = isGuest && !agent
+    ? 'Здравствуйте! Я — ИИ-ассистент техподдержки Нейрокад. Спросите что угодно о сервисе, тарифах или настройке — отвечу по документации.'
+    : undefined
+  const custom = agent?.greeting || GREETINGS[source]?.ru || supportGreeting
   const hint = agent?.hint || GREETINGS[source]?.hint
 
   return (

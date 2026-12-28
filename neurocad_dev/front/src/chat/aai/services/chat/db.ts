@@ -62,8 +62,10 @@ export const reportStorageError = (action: string) => (error: unknown) => {
 
 // --- SESSIONS (Talking to backend) ---
 
-/** Гость публичной страницы: билет есть, учётки нет — историю не сохраняем. */
+/** Гость: не вошёл в аккаунт (флаг из ChatDockWidget) или билет публичной
+ *  страницы (учётки нет) — историю чата храним в localStorage. */
 const isGuest = (): boolean => {
+  if ((globalThis as { __neurocadChatGuest__?: boolean }).__neurocadChatGuest__ === true) return true
   try {
     const saved = sessionStorage.getItem('neurocad:site-ticket')
     return Boolean(saved && Number(saved.split('.')[0]) * 1000 > Date.now())
@@ -80,8 +82,48 @@ const withTicket = (init: RequestInit = {}): RequestInit => {
   return { ...init, headers }
 }
 
+// --- история гостя: localStorage (сервер её не сохраняет) ---
+
+const GUEST_KEY = 'neurocad:guest-chats'
+
+type GuestStore = {
+  summaries: SessionSummary[]
+  sessions: Record<string, Session>
+}
+
+const readGuest = (): GuestStore => {
+  try {
+    const raw = localStorage.getItem(GUEST_KEY)
+    if (!raw) return { summaries: [], sessions: {} }
+    const parsed = JSON.parse(raw) as Partial<GuestStore>
+    return {
+      summaries: Array.isArray(parsed.summaries) ? parsed.summaries : [],
+      sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
+    }
+  } catch {
+    return { summaries: [], sessions: {} }
+  }
+}
+
+const writeGuest = (data: GuestStore): void => {
+  try {
+    localStorage.setItem(GUEST_KEY, JSON.stringify(data))
+  } catch {
+    /* переполнение/приватный режим — молча */
+  }
+}
+
+const guestSummary = (s: Session): SessionSummary => ({
+  id: s.id,
+  title: s.title,
+  createdAt: s.createdAt,
+  updatedAt: s.updatedAt,
+})
+
 export const loadSessionSummaries = async (): Promise<SessionSummary[]> => {
-  if (isGuest()) return []  // у гостя нет истории
+  if (isGuest()) {
+    return [...readGuest().summaries].sort((a, b) => b.updatedAt - a.updatedAt)
+  }
   const res = await fetch(`${CHAT_API}/chats`, withTicket())
   if (!res.ok) throw new Error('Failed to load chats')
   return await res.json()
@@ -103,7 +145,7 @@ export const restoreSession = async (sessionId: string): Promise<void> => {
 }
 
 export const loadSession = async (id: string): Promise<Session | undefined> => {
-  if (isGuest()) return undefined
+  if (isGuest()) return readGuest().sessions[id]
   const res = await fetch(`${CHAT_API}/chats/${id}`, withTicket())
   if (!res.ok) return undefined
   return await res.json()
@@ -116,8 +158,14 @@ export const saveSession = async (session: Session, files: StoredFile[] = []): P
     await Promise.all([...files.map((file) => tx.store.put(file)), tx.done])
   }
 
-  // Гостю сохранять некуда: диалог живёт только в его вкладке.
-  if (isGuest()) return
+  // Гость: история живёт в localStorage (на сервере его чатов нет).
+  if (isGuest()) {
+    const data = readGuest()
+    data.sessions[session.id] = session
+    data.summaries = [...data.summaries.filter((x) => x.id !== session.id), guestSummary(session)]
+    writeGuest(data)
+    return
+  }
 
   // Save session to backend
   const res = await fetch(`${CHAT_API}/chats`, withTicket({
@@ -137,7 +185,13 @@ export const renameSession = async (id: string, title: string): Promise<void> =>
 }
 
 export const deleteSession = async (sessionId: string): Promise<void> => {
-  if (isGuest()) return
+  if (isGuest()) {
+    const data = readGuest()
+    data.summaries = data.summaries.filter((x) => x.id !== sessionId)
+    delete data.sessions[sessionId]
+    writeGuest(data)
+    return
+  }
   const res = await fetch(`${CHAT_API}/chats/${sessionId}`, withTicket({ method: 'DELETE' }))
   if (!res.ok) throw new Error('Failed to delete chat')
 }

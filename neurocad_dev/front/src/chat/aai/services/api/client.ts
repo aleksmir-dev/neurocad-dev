@@ -184,6 +184,14 @@ export async function* streamMessage(
   if (!response.body || !contentType.includes('text/event-stream')) {
     throw await readErrorResponse(response, 'protocol', '')
   }
+  // база знаний пересобиралась перед ответом — показать «Индексирую…»
+  if (response.headers.get('X-Knowledge-Indexing') === '1') {
+    try {
+      window.dispatchEvent(new CustomEvent('nc-knowledge-indexing', { detail: true }))
+    } catch {
+      /* нет window */
+    }
+  }
   for await (const { event: eventName, data } of readServerSentEvents(response.body, signal)) {
     let payload: unknown
     try {

@@ -630,6 +630,16 @@ export const api = {
 
   // ---- module catalogue and roles (superadmin) -------------------------
   coreModules: () => get<ModuleInfo[]>("/core/modules"),
+  /** точки расширения (slots): что модули вписывают в экраны других модулей */
+  coreExtensions: (slot?: string, navId?: number) => {
+    const qs: string[] = [];
+    if (slot) qs.push(`slot=${encodeURIComponent(slot)}`);
+    if (navId) qs.push(`nav_id=${navId}`);
+    const q = qs.length ? `?${qs.join("&")}` : "";
+    return get<{ slots: Array<{ key: string; title: string; owner: string; items: Array<Record<string, unknown>> }> }>(
+      `/core/extensions${q}`,
+    );
+  },
   coreRoles: () => get<RoleInfo[]>("/core/roles"),
   coreCreateRole: (body: { code: string; title: string; description?: string | null }) =>
     post<RoleInfo>("/core/roles", body),

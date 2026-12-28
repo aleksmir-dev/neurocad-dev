@@ -10,6 +10,33 @@
 
 Пока пусто.
 
+## [0.10.8] — 2026-12-28
+
+### Добавлено
+
+- **Точки расширения (slots) `neurocad_dev/core/slots.py`** — модуль-хост объявляет
+  слот (`SLOTS`), модуль-гость вписывает пункт (`EXTENDS`); связь по ключу, без
+  импорта. Экземплярные привязки `bind(slot, host_nav_id, item)` /
+  `extensions_for(slot, host_nav_id)` — гость в своей карточке указывает
+  `config {"slot": "...", "host_nav_id": N}`.
+  `discovery` собирает `SLOTS`/`EXTENDS`; API **`GET /api/core/extensions`**
+  (`?slot=...&nav_id=...`); фронт: **`<ExtTabs slot=... navId=... />`**
+  (`components/ExtTabs.tsx`, экспорт из `@neurocad/module-entry`),
+  `defineModule.screens`, `registry().screen(module, key)`.
+- **База знаний: `context_block_ex`** (возвращает, пересобиралась ли БЗ) и
+  признак `X-Knowledge-Indexing`; `ensure_fresh` больше не троттлит раз в сутки.
+- **Гостевой чат**: история диалога гостя — в `localStorage` (`neurocad:guest-chats`).
+- **Каталог**: у экземпляра `random_start`/`paged`; имя статьи/каталога в шапке.
+
+### Исправлено
+
+- `LegalPage` ходил на `/auth/config` без `/api` -> `/api/auth/config` (тексты
+  политики/правил теперь видны).
+- Шапка статьи (`HtmlPageScreen`) убрана; в топбаре — название статьи/страницы.
+- Верхний/нижний отступ поиска в каталоге выровнены.
+- `catalog/lookup` ищет каталог по папке (а не по устаревшему `nc_catalog_trees`).
+- Чат: убрана вставка «Индексирую базу знаний…» в текст ответа.
+
 ## [0.10.7] — 2026-12-27
 
 ### Исправлено

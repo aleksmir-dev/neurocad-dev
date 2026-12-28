@@ -12,7 +12,6 @@ export type LegalDoc = {
 const DOCS: LegalDoc[] = [
   { doc: "privacy", label: "Политика" },
   { doc: "rules", label: "Правила" },
-  { doc: "terms", label: "Соглашение" },
   { doc: "contacts", label: "Контакты" },
 ];
 

@@ -11,6 +11,18 @@
 
 ---
 
+## 0.10.8 — 2026-12-28 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.8/)
+
+**Точки расширения (slots) и доработки чата/каталога/документов.**
+
+- **slots**: `core/slots.py` (SLOTS/EXTENDS, привязки экземпляров),
+  `GET /api/core/extensions`, `<ExtTabs>` и `screens` у модулей.
+- **БЗ**: `context_block_ex`, `X-Knowledge-Indexing`, без суточного троттлинга.
+- **Гостевой чат**: история в localStorage, приветствие/заголовок техподдержки.
+- **Каталог**: `random_start`/`paged` у экземпляра, заголовок статьи в топбаре.
+- **Фиксы**: `LegalPage` -> `/api/auth/config`; `catalog/lookup` по папке;
+  шапка статьи убрана; отступы поиска каталога.
+
 ## 0.10.7 — 2026-12-27 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.7/)
 
 **Чат-ассистент и модули проекта — под /api (фикс 404 после миграции API).**

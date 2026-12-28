@@ -27,7 +27,7 @@ export function LegalPage() {
       return;
     }
     let alive = true;
-    fetch(`/auth/config`, { credentials: "same-origin" })
+    fetch(`/api/auth/config`, { credentials: "same-origin" })
       .then((response) => (response.ok ? response.json() : null))
       .then((config: { legal?: Record<string, string> } | null) => {
         if (!alive) return;

@@ -66,10 +66,10 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
           navigate(`/core/catalog/${catalogNavId}/page/${navId}`, { replace: true });
           return;
         }
-        setHtmlPageInstance({ navId, catalogNavId: null });
+        setHtmlPageInstance({ navId, catalogNavId: null, name: node?.name });
       })
       .catch(() => {
-        if (alive) setHtmlPageInstance({ navId, catalogNavId: null });
+        if (alive) setHtmlPageInstance({ navId, catalogNavId: null, name: node?.name });
       });
     return () => {
       alive = false;
@@ -121,15 +121,8 @@ function HtmlPageView({ navId }: ModuleEntryProps) {
 
   return (
     <div className="page htmlpage-screen">
-      <div className="page-head page-head--slim">
-        <h1 className="page-title">{node?.name ?? "HTML-страница"}</h1>
-        <div className="page-head-actions">
-          <Button variant="ghost" size="sm" className="btn-icon" onClick={refresh} title="Обновить" aria-label="Обновить">
-            <IconRefresh size={15} />
-          </Button>
-        </div>
-      </div>
-
+      {/* шапка (название страницы + «Обновить») скрыта: заголовок статьи уже
+          есть в её HTML, а страница обновляется сама (фокус/чат) */}
       {denied ? (
         <Card>
           <CardBody>

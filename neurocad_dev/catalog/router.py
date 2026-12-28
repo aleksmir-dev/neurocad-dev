@@ -648,23 +648,35 @@ def build_router(manager: AuthManager) -> APIRouter:
         меню); если нет — страница без меню и «Настройки» → свойства карточки.
         Учитываются только каталоги, доступные зрителю на чтение.
         """
-        await ensure_table(session)
-        res = await session.execute(text(f"SELECT nav_id, tree FROM {TREE_TABLE} ORDER BY nav_id"))
-        rows = res.mappings().all()
-        for row in rows:
-            try:
-                tree = json.loads(row["tree"] or "{}")
-            except (TypeError, ValueError):
-                continue
-            items = (tree or {}).get("items") if isinstance(tree, dict) else None
-            if not isinstance(items, list) or page_nav_id not in _all_nav_ids(items):
-                continue
-            try:
-                _, access = await _access(request, session, int(row["nav_id"]))
-            except HTTPException:
-                continue
-            if access.can_read:
-                return {"catalog_nav_id": int(row["nav_id"])}
+        # страницы каталога = карточки его папки (page_tree_for_instance):
+        # ищем карточку-каталог в той же папке, что и страница, у которой
+        # страница входит в дерево (сосед по папке).
+        page = await session.get(NavNode, page_nav_id)
+        if page is not None and not page.is_delete and page.parent_id is not None:
+            from sqlalchemy import select as _sel
+
+            cats = (
+                await session.execute(
+                    _sel(NavNode).where(
+                        NavNode.parent_id == page.parent_id,
+                        NavNode.module == MODULE_NAME,
+                        NavNode.is_delete.is_(False),
+                    )
+                )
+            ).scalars().all()
+            for cat in cats:
+                try:
+                    tree = await page_tree_for_instance(session, cat)
+                except Exception:  # noqa: BLE001
+                    continue
+                if page_nav_id not in (tree.get("items") and [i.get("nav_id") for i in tree["items"]] or []):
+                    continue
+                try:
+                    _, access = await _access(request, session, int(cat.id))
+                except HTTPException:
+                    continue
+                if access.can_read:
+                    return {"catalog_nav_id": int(cat.id)}
         return {"catalog_nav_id": None}
 
     @router.get("/instance-settings")

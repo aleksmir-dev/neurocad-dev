@@ -25,6 +25,7 @@ import { useSidebarLayout } from "@/lib/layoutPrefs";
 import {
   catalogMenuPath,
   catalogNavIdFromPath,
+  catalogPageFromPath,
   catalogSidebar,
   flattenCatalog,
   subscribeCatalogSidebar,
@@ -455,10 +456,31 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
 
   // заголовок страницы в топбаре: на экране каталога — название экземпляра
   // (из свойств карточки, напр. «Что я умею»), иначе — по разделу
+  // статья «Блога» (/core/blog/<id>): в топбаре — её название (а не «Блог»)
+  const blogArticleTitle =
+    instModule === "blog" && instNavId !== null && hpInst?.navId === instNavId && hpInst.name
+      ? hpInst.name
+      : "";
+  // открытая страница каталога (/core/catalog/<id>/page/<pageNavId>): название
+  // страницы (из дерева каталога), а не название каталога
+  const catalogPageId = catalogPageFromPath(location.pathname);
+  const catalogPageTitle = (() => {
+    if (catalogPageId === null) return "";
+    const stack = [...(catalog?.tree ?? [])];
+    while (stack.length > 0) {
+      const b = stack.shift();
+      if (!b) continue;
+      if (b.navId === catalogPageId) return b.title || "";
+      if (b.children) stack.push(...b.children);
+    }
+    return "";
+  })();
   const title =
-    catalog?.title && (catalogNavId !== null || location.pathname.startsWith("/blog/"))
+    blogArticleTitle ||
+    catalogPageTitle ||
+    (catalog?.title && (catalogNavId !== null || location.pathname.startsWith("/blog/"))
       ? catalog.title
-      : sectionTitle(location.pathname);
+      : sectionTitle(location.pathname));
 
   // Текущий модуль: экран модуля (/mail, /crm…), карточка (/core/<module>/<id>)
   // или экран модуля-пункта меню. Если у него объявлен блок настроек — внизу

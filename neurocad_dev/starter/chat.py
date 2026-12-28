@@ -502,15 +502,16 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         # База знаний: чат-поддержка получает ВСЮ базу знаний экземпляра (а не
         # только текущий модуль) — блок дописывается в system (стабильный
         # префикс запроса → кэшируется моделью, это дешевле).
+        knowledge_rebuilt = False
         if is_message and isinstance(parsed_body, dict):
             try:
                 from neurocad_dev.back.knowledge import (
                     append_knowledge_to_system,
-                    context_block,
+                    context_block_ex,
                 )
 
                 nav_id = await manager.request_nav_id(session, request)
-                block = await context_block(session, manager, nav_id)
+                block, knowledge_rebuilt = await context_block_ex(session, manager, nav_id)
                 if append_knowledge_to_system(parsed_body, block):
                     body = json.dumps(parsed_body, ensure_ascii=False).encode("utf-8")
             except Exception as exc:  # noqa: BLE001 — БЗ не должна ломать чат
@@ -539,7 +540,6 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         async def passthrough():
             buf = bytearray()  # копим для разбора usage (не больше лимита)
             extra_sent = False  # блок хуков уже отдан (перед message_stop)
-
             async def run_extra_hooks() -> bytes:
                 """after_stream: хуки возвращают текст для дописывания в ответ."""
                 if not is_message:
@@ -585,11 +585,14 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
                             except Exception as exc:  # noqa: BLE001
                                 logger.warning("chat after_usage hook failed: %s", exc)
 
+        resp_headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+        if knowledge_rebuilt:
+            resp_headers["X-Knowledge-Indexing"] = "1"
         return StreamingResponse(
             passthrough(),
             status_code=upstream.status_code,
             media_type=upstream.headers.get("content-type", "text/event-stream"),
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            headers=resp_headers,
         )
 
     return router

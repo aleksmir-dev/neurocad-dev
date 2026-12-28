@@ -129,7 +129,11 @@ export function ChatDock() {
         aria-hidden="true"
         onClick={() => setChatDockOpen(false)}
       />
-      <aside className="chat-dock" aria-label="Ассистент" style={{ width: chatWidth }}>
+      <aside
+        className="chat-dock"
+        aria-label={guestChat && !agent ? "ИИ чат техподдержки" : "Ассистент"}
+        style={{ width: chatWidth }}
+      >
       <div
         className="chat-dock-resizer"
         role="separator"
@@ -143,7 +147,9 @@ export function ChatDock() {
           <ChatPicker agentTitle={agentTitle} />
         ) : (
           <div className="chat-dock-heading">
-            <span className="chat-dock-title">{agentTitle || "Ассистент"}</span>
+            <span className="chat-dock-title">
+              {agentTitle || (guestChat ? "ИИ чат техподдержки" : "Ассистент")}
+            </span>
           </div>
         )}
         <button type="button" className="chat-dock-close" onClick={() => setChatDockOpen(false)} title="Свернуть">
