@@ -305,6 +305,31 @@ class NavService:
             access = await self.access(kid, viewer)
             if not access.can_read:
                 continue
+            # дети папки — одним уровнем вглубь (чтобы «Внутри: N» показывалось
+            # у папок, который пришли не корнем дерева)
+            kids: list[dict[str, Any]] | None = None
+            if kid.card_type == CARD_TYPE_FOLDER:
+                kids = await self._child_cards(kid, modules, viewer)
+            out.append(serialise(kid, access=access, children=kids))
+        return out
+
+    async def _child_cards(
+        self, row: NavNode, modules: set[str], viewer: Viewer
+    ) -> list[dict[str, Any]]:
+        """Прямые читаемые дети папки (без углубления) — для счётчика «Внутри:N»."""
+        stmt = (
+            select(NavNode)
+            .where(NavNode.parent_id == row.id, NavNode.is_delete.is_(False))
+            .order_by(NavNode.sort_order, NavNode.name)
+        )
+        rows = (await self.session.execute(stmt)).scalars().all()
+        out: list[dict[str, Any]] = []
+        for kid in rows:
+            if not self._module_readable(kid, modules, viewer):
+                continue
+            access = await self.access(kid, viewer)
+            if not access.can_read:
+                continue
             out.append(serialise(kid, access=access))
         return out
 
