@@ -612,9 +612,13 @@ function NavCard({
             <Badge kind={node.domainStatus === "verified" ? "ok" : "warn"}>{node.domain}</Badge>
           ) : null}
         </span>
-        <span className="nav-card-sub muted">
-          {folder ? (kids ? `Внутри: ${kids}` : "Пусто") : `Карточка · ${node.module ?? "—"}`}
-        </span>
+        {folder ? (
+          <span className="nav-card-sub muted">
+            {kids ? `Внутри: ${kids}` : "Пусто"}
+          </span>
+        ) : node.module ? (
+          <span className="nav-card-sub muted">{node.module}</span>
+        ) : null}
         {node.description ? <span className="nav-card-desc faint">{node.description}</span> : null}
       </span>
       {onUp || onDown ? (
