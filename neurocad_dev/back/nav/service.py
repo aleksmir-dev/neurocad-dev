@@ -490,7 +490,19 @@ class NavService:
                 .order_by(NavNode.sort_order, NavNode.name)
             )
         ).scalars().all()
-        children = [serialise(kid, access=await self.access(kid, viewer)) for kid in kids]
+        modules = await self.visible_modules(viewer)
+        children: list[dict[str, Any]] = []
+        for kid in kids:
+            if not self._module_readable(kid, modules, viewer):
+                continue
+            kaccess = await self.access(kid, viewer)
+            if not kaccess.can_read:
+                continue
+            # дети папки-ребёнка (один уровень) — для «Внутри: N» на экране папки
+            grand: list[dict[str, Any]] | None = None
+            if kid.card_type == CARD_TYPE_FOLDER:
+                grand = await self._child_cards(kid, modules, viewer)
+            children.append(serialise(kid, access=kaccess, children=grand))
         data = serialise(row, access=access, children=children)
         data["path"] = await self.path(row)
         return data
