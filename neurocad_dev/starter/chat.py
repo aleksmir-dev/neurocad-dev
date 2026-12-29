@@ -211,9 +211,20 @@ def _parse_usage(buf: bytes) -> dict[str, Any] | None:
                 found = merged
     if not found:
         return None
+    # Токены «думанья» (thinking/reasoning) — разбивка внутри output_tokens:
+    # DeepSeek — output_tokens_details.thinking_tokens, OpenAI — ...reasoning_tokens.
+    details = found.get("output_tokens_details") if isinstance(found.get("output_tokens_details"), dict) else {}
+    thinking_tokens = int(
+        details.get("thinking_tokens")
+        or details.get("reasoning_tokens")
+        or found.get("thinking_tokens")
+        or found.get("reasoning_tokens")
+        or 0
+    )
     return {
         "input_tokens": int(found.get("input_tokens") or 0),
         "output_tokens": int(found.get("output_tokens") or 0),
+        "thinking_tokens": thinking_tokens,
         "cache_read_tokens": int(found.get("cache_read_input_tokens") or 0),
         "cache_write_tokens": int(found.get("cache_creation_input_tokens") or 0),
         "model": str(found.get("model") or ""),
@@ -521,18 +532,13 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             if isinstance(parsed_body, dict):
                 parsed_body["model"] = llm.model
                 parsed_body = normalize_reminder(parsed_body)
-                # Чат техподдержки (Ассистент): поиск в интернете и «размышления» запрещены.
-                parsed_body["thinking"] = {"type": "disabled"}
-                _tools = parsed_body.get("tools")
-                if isinstance(_tools, list):
-                    _tools = [
-                        t for t in _tools
-                        if not (isinstance(t, dict) and t.get("name") in ("deepseek_web_search", "deepseek_read_url"))
-                    ]
-                    if _tools:
-                        parsed_body["tools"] = _tools
-                    else:
-                        parsed_body.pop("tools", None)
+                # «Думать» (thinking) — как прислал фронт (кнопка «Думать»);
+                # если поле не передано — не навязываем.
+                _th = parsed_body.get("thinking")
+                if not isinstance(_th, dict) or _th.get("type") not in ("enabled", "disabled"):
+                    parsed_body.pop("thinking", None)
+                # Поиск (deepseek_web_search / deepseek_read_url) — оставляем как
+                # прислал фронт (кнопка «Поиск»): DeepSeek поддерживает эти tools.
                 body = json.dumps(parsed_body, ensure_ascii=False).encode("utf-8")
 
         # Хуки чата (проект): проверка лимитов/тарифа перед вызовом модели.

@@ -10,6 +10,13 @@
 
 Пока пусто.
 
+## [0.10.41] — 2026-12-29
+
+### Изменено
+
+- Прокси чата уважает кнопки «Думать» (`thinking`) и «Поиск» (`deepseek_web_search`/`deepseek_read_url`) — раньше thinking принудительно отключался, а поиск вырезался.
+- `_parse_usage` извлекает `thinking_tokens` (DeepSeek `output_tokens_details.thinking_tokens` / OpenAI `reasoning_tokens`) — для учёта «Думать».
+
 ## [0.10.40] — 2026-12-29
 
 ### Исправлено
