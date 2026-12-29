@@ -554,9 +554,9 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           <div className="topbar-user">
             {/* «Чат» — просто текст, в одном блоке с пользователем/Войти.
                 На экране полноэкранного чата (/assistent) кнопка не нужна. */}
-            {/* «Чат» (ассистент платформы) — только администратору: у обычных
-                пользователей это тратило бы системный ключ модели. */}
-            {chatSuppressed || (!isAdmin && !guestChat) ? null : (
+            {/* «Чат» — чат поддержки: доступен всем (гостю, пользователю, админу).
+                Ключ LLM — по пользователю (свой ключ в модуле «LLM», иначе системный). */}
+            {chatSuppressed ? null : (
               <button
                 type="button"
                 className={`topbar-chat${chatOpen ? " is-open" : ""}`}
@@ -655,7 +655,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 «Войти» / профиль и «Выйти», — чтобы всё было в одном месте.
                 На широком экране блок скрыт (они и так в топбаре). */}
             <nav className="sidebar-nav sidebar-nav-mobile" aria-label="Мобильное меню">
-              {!chatSuppressed && (isAdmin || guestChat) ? (
+              {!chatSuppressed ? (
                 <button
                   type="button"
                   className="sidebar-link"
