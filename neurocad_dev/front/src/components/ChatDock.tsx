@@ -112,12 +112,9 @@ export function ChatDock() {
         if (general) selectSession(general.id);
         else newChat();
       }
-    } else if (cur && cur.agent !== agent.module) {
-      // открыт экран модуля-агента — показываем его чат (если есть), иначе новый
-      const own = st.sessions.find((s) => s.agent === agent.module);
-      if (own) selectSession(own.id);
-      else newChat();
     }
+    // При открытом экране модуля-агента выбор чата — за модулем (например,
+    // «Генератор кода» сам делает selectSession из навигатора чатов) — не перебиваем.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent?.module]);
 
