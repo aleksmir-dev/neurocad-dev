@@ -69,6 +69,9 @@ export function NavCatalogPage() {
     return saved ? [{ id: saved, name: "" }] : [];
   });
   const [items, setItems] = useState<NavNode[]>([]);
+  // пагинация карточек: иначе папка с сотнями/тысячами карточек рендерится вся разом
+  const PER_PAGE = 24;
+  const [page, setPage] = useState(0);
   const [isGuest, setIsGuest] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +99,11 @@ export function NavCatalogPage() {
   const [propsFor, setPropsFor] = useState<NavNode | null>(null);
 
   const current = trail.length ? trail[trail.length - 1] : null;
+  // страницы карточек
+  const pagesCount = Math.max(1, Math.ceil(items.length / PER_PAGE));
+  const safePage = Math.min(page, pagesCount - 1);
+  const pageStart = safePage * PER_PAGE;
+  const pageItems = items.slice(pageStart, pageStart + PER_PAGE);
   const parent = trail.length > 1 ? trail[trail.length - 2] : null;
   const folderId = current?.id ?? null;
 
@@ -166,6 +174,11 @@ export function NavCatalogPage() {
     void load(folderId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only on folder
   }, [folderId, load]);
+
+  // при смене папки — на первую страницу
+  useEffect(() => {
+    setPage(0);
+  }, [folderId]);
 
   // Запоминаем в браузере, в какой папке мы были (чтобы вернуться туда же).
   useEffect(() => {
@@ -427,20 +440,46 @@ export function NavCatalogPage() {
                 </span>
               </button>
             ) : null}
-            {items.map((node, idx) => (
-              <NavCard
-                key={node.id}
-                node={node}
-                selected={menu?.node.id === node.id}
-                onOpen={() => (isFolder(node.cardType) ? enter(node) : openCard(node))}
-                onContext={(x, y) => setMenu({ node, x, y })}
-                onUp={node.canEdit && idx > 0 ? () => void reorder(node, "up") : undefined}
-                onDown={node.canEdit && idx < items.length - 1 ? () => void reorder(node, "down") : undefined}
-              />
-            ))}
+            {pageItems.map((node, i) => {
+              const idx = pageStart + i;
+              return (
+                <NavCard
+                  key={node.id}
+                  node={node}
+                  selected={menu?.node.id === node.id}
+                  onOpen={() => (isFolder(node.cardType) ? enter(node) : openCard(node))}
+                  onContext={(x, y) => setMenu({ node, x, y })}
+                  onUp={node.canEdit && idx > 0 ? () => void reorder(node, "up") : undefined}
+                  onDown={node.canEdit && idx < items.length - 1 ? () => void reorder(node, "down") : undefined}
+                />
+              );
+            })}
             {trail.length > 0 && items.length === 0 ? (
               <div className="nav-grid-empty muted">
                 Папка пуста — нажмите «Добавить», новый элемент попадёт именно в эту папку.
+              </div>
+            ) : null}
+            {pagesCount > 1 ? (
+              <div className="nav-pager">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={safePage <= 0}
+                  onClick={() => setPage((v) => Math.max(0, Math.min(v, pagesCount - 1) - 1))}
+                >
+                  ← Назад
+                </Button>
+                <span className="muted">
+                  стр. {safePage + 1} из {pagesCount} · всего {items.length}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={safePage >= pagesCount - 1}
+                  onClick={() => setPage((v) => Math.min(pagesCount - 1, Math.min(v, pagesCount - 1) + 1))}
+                >
+                  Вперёд →
+                </Button>
               </div>
             ) : null}
           </div>
