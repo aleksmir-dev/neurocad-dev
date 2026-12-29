@@ -378,6 +378,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     if (isGuestUser && guestMenu.length > 0 && catalogNavId === null && !catalog) {
       return [
         { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
+        { to: "/tariffs", label: "Тарифы", icon: iconFor("card") },
         ...guestMenu.map((g) => ({
           to: g.path,
           label: g.title,
@@ -592,9 +593,14 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 </button>
               </div>
             ) : (
-              <NavLink to="/login" className="btn btn-primary btn-sm" title="Войти">
-                Войти
-              </NavLink>
+              <div className="row" style={{ gap: 6, alignItems: "center" }}>
+                <NavLink to="/tariffs" className="btn btn-ghost btn-sm" title="Тарифы и цены">
+                  Тарифы
+                </NavLink>
+                <NavLink to="/login" className="btn btn-primary btn-sm" title="Войти">
+                  Войти
+                </NavLink>
+              </div>
             )}
           </div>
         </header>

@@ -47,6 +47,8 @@ export {
   type ModuleAgentProgress,
 } from "../moduleAgent";
 export { useAuth } from "../auth";
+// навигация экрана модуля (redirect на /login с state.from и т.п.)
+export { Link, useLocation, useNavigate } from "react-router-dom";
 export { ExtTabs } from "../../components/ExtTabs";
 export { ExtWidgets } from "../../components/ExtWidgets";
 export { FullChatScreen } from "../../chat/FullChatScreen";

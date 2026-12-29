@@ -11,6 +11,10 @@
 
 ---
 
+## 0.10.17 — 2026-12-29 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.17/)
+
+**Гость: «Тарифы» в шапке и меню (`/tariffs`); `module-entry` — Link/useNavigate/useLocation.**
+
 ## 0.10.16 — 2026-12-29 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.16/)
 
 **Админка «Пользователи»: колонка «Баланс» — ручная корректировка остатка суперадмином.**
