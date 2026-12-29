@@ -247,7 +247,14 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         """Что показать панели: модель, есть ли ключ, системная подсказка."""
         user = await manager.resolve_user(session, request)
-        llm = await manager.resolve_llm(session, user_id=int(getattr(user, "id", 0) or 0) if user is not None else 0)
+        # снимок полей пользователя до вызовов, которые могут сделать commit
+        # (expire ORM-объекта → ленивая загрузка вне greenlet → MissingGreenlet)
+        _u = (
+            {"id": int(user.id), "username": user.username, "role": user.role}
+            if user is not None
+            else {"id": 0, "username": "guest", "role": "guest"}
+        )
+        llm = await manager.resolve_llm(session, user_id=_u["id"])
         store = SettingsStore(session, manager.settings)
         prompt = str(await store.get("llm.system_prompt") or "").strip()
         return {
@@ -257,9 +264,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             "llm": llm.describe(),
             "models": list(MODELS),
             "system_prompt": prompt,
-            "user": {"id": user.id, "username": user.username, "role": user.role}
-            if user is not None
-            else {"id": 0, "username": "guest", "role": "guest"},
+            "user": _u,
         }
 
     @router.get("/models")

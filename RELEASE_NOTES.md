@@ -11,6 +11,10 @@
 
 ---
 
+## 0.10.22 — 2026-12-29 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.22/)
+
+**Фикс MissingGreenlet в `/api/chat/config` (снимок user до resolve_llm).**
+
 ## 0.10.21 — 2026-12-29 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.21/)
 
 **Чат: ключ LLM по пользователю (свой ключ, а не системный). Каталог: sidebar-menu для гостя.**
