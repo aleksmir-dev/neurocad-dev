@@ -141,10 +141,10 @@ class AuthManager:
         def _captcha(manager: Any) -> CaptchaService:
             return CaptchaService(manager.settings)
 
-        def _llm(manager: Any, session: AsyncSession) -> Any:
+        def _llm(manager: Any, session: AsyncSession, user_id: int = 0) -> Any:
             from neurocad_dev.utils.llm import resolve_llm as _resolve
 
-            return _resolve(manager.settings, session)
+            return _resolve(manager.settings, session, user_id=user_id)
 
         defaults = {
             "auth_service": (_auth_service, "AuthService: вход, сессии, регистрация, подтверждение e-mail, пароль"),
@@ -181,9 +181,13 @@ class AuthManager:
     def role_service(self, session: AsyncSession, nav_id: int = 0) -> RoleService:
         return contracts.resolve("role_service", self, session, nav_id)
 
-    async def resolve_llm(self, session: AsyncSession) -> Any:
-        """Действующая конфигурация LLM (контракт ``llm``, заменим модулем)."""
-        return await contracts.resolve("llm", self, session)
+    async def resolve_llm(self, session: AsyncSession, user_id: int = 0) -> Any:
+        """Действующая конфигурация LLM (контракт ``llm``, заменим модулем).
+
+        ``user_id`` (0 — системный): модуль «LLM» может подставить ключ/модель
+        этого пользователя; гостевой чат техподдержки вызывает без user_id.
+        """
+        return await contracts.resolve("llm", self, session, user_id=user_id)
 
     # ---- token <-> user ---------------------------------------------
 

@@ -112,8 +112,13 @@ def upstream_headers(llm: ResolvedLlm, *, beta: str | None = None, accept: str =
     return headers
 
 
-async def resolve_llm(settings: "AuthSettings", session: AsyncSession) -> ResolvedLlm:
-    """Effective configuration: DB overrides win over ``.env`` (see ``SettingsStore``)."""
+async def resolve_llm(settings: "AuthSettings", session: AsyncSession, user_id: int = 0) -> ResolvedLlm:
+    """Effective configuration: DB overrides win over ``.env`` (see ``SettingsStore``).
+
+    ``user_id`` — для контракта ``llm``: модуль (напр. «LLM») может вернуть
+    **свои** ключ/модель пользователя, когда ``user_id > 0``; 0 — системные
+    (ключ админа/настройки «ИИ»). Реализация по умолчанию ``user_id`` игнорирует.
+    """
     store = SettingsStore(session, settings)
     return ResolvedLlm(
         api_key=str(await store.get("llm.api_key") or "").strip(),
@@ -123,11 +128,15 @@ async def resolve_llm(settings: "AuthSettings", session: AsyncSession) -> Resolv
     )
 
 
-async def resolve_llm_for(manager: Any, session: AsyncSession) -> ResolvedLlm:
+async def resolve_llm_for(manager: Any, session: AsyncSession, user_id: int = 0) -> ResolvedLlm:
     """Контрактная реализация LLM для модулей: ``manager`` может быть
-    заменён модулем (contracts.register("llm", ...))."""
+    заменён модулем (contracts.register("llm", ...)).
+
+    ``user_id`` (0 — системный ключ) передаётся реализации контракта, чтобы
+    модуль мог подставить ключ/модель конкретного пользователя.
+    """
     from neurocad_dev.core import contracts
 
     if contracts.has("llm"):
-        return await contracts.resolve("llm", manager, session)
-    return await resolve_llm(manager.settings, session)
+        return await contracts.resolve("llm", manager, session, user_id=user_id)
+    return await resolve_llm(manager.settings, session, user_id=user_id)
