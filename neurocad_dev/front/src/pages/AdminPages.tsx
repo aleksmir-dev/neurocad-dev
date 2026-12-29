@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { api } from "@/lib/api";
+import { api, call } from "@/lib/api";
 import type { AdminStats, Role, User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
@@ -194,6 +194,7 @@ export function AdminUsersPage() {
                   <th>Пользователь</th>
                   <th>Роль</th>
                   <th>Статус</th>
+                  <th>Баланс</th>
                   <th className="hide-sm">Регистрация</th>
                   <th className="hide-sm">Вход</th>
                   <th />
@@ -235,6 +236,9 @@ export function AdminUsersPage() {
                           {u.isActive ? <Badge kind="ok">активен</Badge> : <Badge kind="danger">заблокирован</Badge>}
                           {u.isVerified ? null : <Badge kind="warn">не подтверждён</Badge>}
                         </div>
+                      </td>
+                      <td data-label="Баланс">
+                        <AdminBalanceCell userId={u.id} />
                       </td>
                       <td className="muted hide-sm nowrap" data-date="Регистрация:">{formatDate(u.createdAt)}</td>
                       <td className="muted hide-sm nowrap" data-date="Вход:">{u.lastLoginAt ? formatDate(u.lastLoginAt) : "—"}</td>
@@ -381,6 +385,86 @@ export function AdminOverviewPage() {
   return (
     <div className="stack">
       <ExtWidgets slot="overview.widgets" />
+    </div>
+  );
+}
+
+
+/**
+ * Ячейка «Баланс» в списке пользователей (админка): текущий остаток и ручное
+ * изменение суперадмином — не приход и не расход, а корректировка остатка.
+ * API модуля billing_reg: GET/POST /api/billing/admin/balance.
+ * Если модуля нет (404/403) — просто «—».
+ */
+function AdminBalanceCell({ userId }: { userId: number }) {
+  const toast = useToast();
+  const [balance, setBalance] = useState<number | null>(null);
+  const [available, setAvailable] = useState(true);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    call<{ balance_rub?: number }>("GET", "/api/billing/admin/balance", { query: { user_id: userId } })
+      .then((r) => {
+        if (!alive) return;
+        const b = typeof r?.balance_rub === "number" ? r.balance_rub : 0;
+        setBalance(b);
+        setText(b.toFixed(2));
+      })
+      .catch(() => {
+        if (alive) setAvailable(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  if (!available) return <span className="muted">—</span>;
+  if (balance === null) return <span className="muted">…</span>;
+
+  const save = async () => {
+    const n = Number(text.replace(",", "."));
+    if (!Number.isFinite(n) || n < 0) {
+      toast("Введите остаток в рублях (число ≥ 0)", "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await call<{ balance_rub?: number }>("POST", "/api/billing/admin/balance", {
+        body: { user_id: userId, balance_rub: n },
+      });
+      const b = typeof r?.balance_rub === "number" ? r.balance_rub : n;
+      setBalance(b);
+      setText(b.toFixed(2));
+      toast("Остаток баланса обновлён", "success");
+    } catch (err) {
+      toast(errorText(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="row" style={{ gap: 6, flexWrap: "nowrap", alignItems: "center" }}>
+      <input
+        className="input"
+        style={{ width: 96, padding: "4px 8px", fontSize: 13 }}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") void save();
+        }}
+        inputMode="decimal"
+        aria-label="Остаток баланса, ₽"
+        title="Остаток баланса, ₽ (корректировка, не приход/расход)"
+      />
+      <span className="muted" style={{ fontSize: 12 }}>
+        ₽
+      </span>
+      <Button size="sm" loading={busy} onClick={() => void save()} title="Сохранить остаток баланса">
+        ✓
+      </Button>
     </div>
   );
 }
