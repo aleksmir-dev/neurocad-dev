@@ -157,7 +157,21 @@ def build_router(manager: AuthManager) -> APIRouter:
                         _mark(it["children"], sp)
                 return items
 
-            items = _mark(shared_items, SPACE_SHARED) + _mark(personal_items, SPACE_PERSONAL)
+            _mark(shared_items, SPACE_SHARED)
+            # дедуп: если карточка есть и в общем, и в личном (напр. у суперадмина
+            # его корни — это и есть общее дерево) — показываем её ТОЛЬКО в общем
+            _shared_ids: set[int] = set()
+
+            def _collect_ids(items: list[dict[str, Any]]) -> None:
+                for it in items:
+                    _shared_ids.add(int(it.get("id") or 0))
+                    if it.get("children"):
+                        _collect_ids(it["children"])
+
+            _collect_ids(shared_items)
+            _personal_only = [it for it in personal_items if int(it.get("id") or 0) not in _shared_ids]
+            _mark(_personal_only, SPACE_PERSONAL)
+            items = shared_items + _personal_only
             space = "all"
         else:
             if space not in spaces:
