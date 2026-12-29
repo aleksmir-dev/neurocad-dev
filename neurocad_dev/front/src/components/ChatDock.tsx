@@ -100,6 +100,27 @@ export function ChatDock() {
   const agentTitle = agent?.title ?? "";
   const multiChat = Boolean(agent?.multiChat);
 
+  // Разделение чатов: у модуля-агента (coder/writer) свои сессии, у общего чата — свои.
+  // Закрыли экран модуля (agent=null) — если в доке осталась сессия агента,
+  // переключаемся на общий чат (или начинаем новую общую сессию).
+  useEffect(() => {
+    const st = useChatStore.getState();
+    const cur = st.activeId ? st.sessions.find((s) => s.id === st.activeId) : null;
+    if (agent === null) {
+      if (cur?.agent) {
+        const general = st.sessions.find((s) => !s.agent);
+        if (general) selectSession(general.id);
+        else newChat();
+      }
+    } else if (cur && cur.agent !== agent.module) {
+      // открыт экран модуля-агента — показываем его чат (если есть), иначе новый
+      const own = st.sessions.find((s) => s.agent === agent.module);
+      if (own) selectSession(own.id);
+      else newChat();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agent?.module]);
+
   useEffect(() => {
     const narrow = window.matchMedia("(max-width: 960px)").matches;
     localStorage.setItem(narrow ? "neurocad:chat-open-mobile" : "neurocad:chat-open", open ? "1" : "0");
@@ -187,7 +208,11 @@ function ChatPicker({ agentTitle }: { agentTitle: string }) {
     if (open) void loadDeletedSessions();
   }, [open]);
 
-  const ordered = [...sessions].sort((a, b) => b.updatedAt - a.updatedAt);
+  // Сессии прямых агентов модулей (coder/writer) не показываем в общем чате:
+  // у Кодера — свой навигатор чатов, у общего чата — свои диалоги.
+  const ordered = [...sessions]
+    .filter((s) => !s.agent)
+    .sort((a, b) => b.updatedAt - a.updatedAt);
   const active = ordered.find((x) => x.id === activeId) ?? null;
 
   useEffect(() => {

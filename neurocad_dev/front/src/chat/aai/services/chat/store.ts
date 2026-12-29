@@ -1100,6 +1100,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
     const directAgent = activeModuleAgent()
     if (directAgent?.direct && directAgent.run) {
       try {
+        // сессия принадлежит этому агенту модуля (не общему чату)
+        updateSession(sessionId, (current) => ({ ...current, agent: directAgent.module }))
         // живой прогресс: текст «Думаю…» или таймлайн шагов агента (как в
         // Deep Code) заменяет тело ответа, пока прогон идёт; сам ответ — из run()
         const pushProgress = (progress: import('../../../../lib/moduleAgent.js').ModuleAgentProgress) => {

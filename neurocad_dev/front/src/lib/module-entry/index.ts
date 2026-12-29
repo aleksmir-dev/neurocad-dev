@@ -48,6 +48,7 @@ export {
 } from "../moduleAgent";
 export { useAuth } from "../auth";
 export { ExtTabs } from "../../components/ExtTabs";
+export { ExtWidgets } from "../../components/ExtWidgets";
 export { FullChatScreen } from "../../chat/FullChatScreen";
 export type { NavNode, RoleInfo, User } from "../api";
 // чат: экран модуля может открыть нужный диалог в правом доке (навигатор чатов)

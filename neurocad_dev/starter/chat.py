@@ -330,15 +330,22 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             .scalars()
             .all()
         )
-        return [
-            {
+        out = []
+        for row in rows:
+            item: dict[str, Any] = {
                 "id": row.id,
                 "title": row.title,
                 "createdAt": row.created_at_ms,
                 "updatedAt": row.updated_at_ms,
             }
-            for row in rows
-        ]
+            try:
+                data = json.loads(row.data or "{}")
+                if isinstance(data, dict) and data.get("agent"):
+                    item["agent"] = str(data.get("agent"))
+            except (TypeError, ValueError):
+                pass
+            out.append(item)
+        return out
 
     @router.post("/chats")
     async def save_chat(

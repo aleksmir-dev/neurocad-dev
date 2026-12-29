@@ -2324,3 +2324,10 @@ html body { font-family: var(--font); font-size: 16px; line-height: 1.5; color: 
 .ext-tab:hover { background: var(--bg-soft); color: var(--text); }
 .ext-tab.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .ext-tabs-body { min-height: 60px; }
+
+/* ---- виджеты «Обзора» (слот overview.widgets): карточка + экран модуля ---- */
+.ext-widgets { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+.ext-widget { background: var(--card, #fff); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.ext-widget-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ext-widget-title { margin: 0; font-size: 15px; font-weight: 600; }
+.ext-widget-body { min-width: 0; }

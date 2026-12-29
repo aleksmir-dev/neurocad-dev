@@ -20,6 +20,7 @@ import {
 } from "@/components/ui";
 import { IconLink, IconPlus, IconRefresh, IconSearch, IconTrash, IconUsers } from "@/components/icons";
 import { SkeletonCards, SkeletonRows } from "@/components/Skeleton";
+import { ExtWidgets } from "@/components/ExtWidgets";
 import { errorText } from "@/lib/hooks";
 import { formatDate } from "./ProfilePage";
 
@@ -374,50 +375,12 @@ function CreateUserCard({ onCreated, onCancel }: { onCreated: (u: User) => void;
 }
 
 export function AdminOverviewPage() {
-  const [stats, setStats] = useState<AdminStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    api
-      .adminStats()
-      .then(setStats)
-      .catch((err) => setError(errorText(err)));
-  }, []);
-
-  const cards = useMemo(
-    () =>
-      stats
-        ? [
-            { label: "Пользователей", value: stats.users, icon: <IconUsers size={15} /> },
-            { label: "Активных", value: stats.active, icon: <Badge kind="ok">●</Badge> },
-            { label: "Подтверждённых", value: stats.verified, icon: <Badge kind="accent">●</Badge> },
-            { label: "Администраторов", value: stats.admins, icon: <Badge>●</Badge> },
-            { label: "Новых за 7 дней", value: stats.new7d, icon: <Badge kind="warn">●</Badge> },
-            { label: "Соцвходов", value: stats.social, icon: <IconLink size={15} /> },
-          ]
-        : [],
-    [stats],
-  );
-
+  // Виджеты «Обзора» — только те, что зарегистрировали модули (слот
+  // overview.widgets: EXTENDS в module.py + экран в screens). Встроенных
+  // карточек-«пользователей/активных» больше нет.
   return (
     <div className="stack">
-      {error ? <Alert kind="error">{error}</Alert> : null}
-      {!stats && !error ? <SkeletonCards count={6} /> : null}
-      {stats ? (
-        <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
-          {cards.map((c) => (
-            <Card key={c.label}>
-              <CardBody>
-                <div className="row muted" style={{ gap: 7, fontSize: 13 }}>
-                  {c.icon}
-                  {c.label}
-                </div>
-                <div style={{ fontSize: 26, fontWeight: 600, marginTop: 6, letterSpacing: "-0.02em" }}>{c.value}</div>
-              </CardBody>
-            </Card>
-          ))}
-        </div>
-      ) : null}
+      <ExtWidgets slot="overview.widgets" />
     </div>
   );
 }

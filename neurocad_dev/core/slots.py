@@ -107,6 +107,21 @@ _EXT_KEYS: dict[str, dict[str, Extension]] = {}
 #: указал в своей карточке config {"slot": "...", "host_nav_id": N}).
 _BIND: dict[tuple[str, int], list[Extension]] = {}
 
+#: Точки расширения, которые объявляет ядро (экран «Обзор» — не модуль, но
+#: принимает виджеты, которые регистрируют модули через EXTENDS).
+CORE_SLOTS: tuple[tuple[str, str], ...] = (
+    ("overview.widgets", "Виджеты обзора"),
+)
+
+
+def _declare_core_slots() -> None:
+    for key, title in CORE_SLOTS:
+        if key not in _SLOTS:
+            _SLOTS[key] = Slot(key=key, title=title, owner="")
+
+
+_declare_core_slots()
+
 
 def declare(key: str, *, title: str = "", owner: str = "") -> Slot:
     """Объявить точку расширения (модуль-хост)."""
