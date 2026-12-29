@@ -572,11 +572,18 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             raw = await upstream.aread()
             await upstream.aclose()
             await client.aclose()
-            return Response(
-                content=raw,
-                status_code=upstream.status_code,
-                media_type=upstream.headers.get("content-type", "application/json"),
-            )
+            # Понятная ошибка провайдера: не подменяем ключ на системный!
+            # Если у пользователя выбран свой ключ (напр. OpenAI) — сообщаем
+            # РЕАЛЬНУЮ ошибку его провайдера (статус + краткий текст).
+            try:
+                _txt = raw.decode("utf-8", "replace")[:400]
+            except Exception:  # noqa: BLE001
+                _txt = ""
+            _msg = f"Провайдер модели ответил {upstream.status_code}"
+            if _txt:
+                _msg += f": {_txt}"
+            _msg += f" (модель {llm.model}, {llm.base_url})"
+            return _error(upstream.status_code, _msg, "provider_error")
 
         async def passthrough():
             buf = bytearray()  # копим для разбора usage (не больше лимита)
