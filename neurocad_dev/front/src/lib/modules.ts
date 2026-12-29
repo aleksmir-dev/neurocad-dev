@@ -95,6 +95,8 @@ export interface ModuleRegistry {
   menu(): { items: Record<string, ModuleMenuPatch>; add: ModuleMenuItem[] };
   /** экран-«вкладка» модуля для слота (key из EXTENDS) или null */
   screen(module: string, key: string): ComponentType<ModuleEntryProps> | null;
+  /** основной экран модуля для карточки /core/<module>/<navId> (его page или первый screen) */
+  entryPage(module: string): ComponentType<ModuleEntryProps> | null;
 }
 
 /** What a module screen's entry file returns: name + the routes it owns. */
@@ -171,6 +173,19 @@ function createRegistry(): ModuleRegistry {
     pageOverrides: () => Object.fromEntries([...overrides].map(([k, v]) => [k, v.module])),
     menu: () => ({ items: { ...menuItems }, add: [...menuAdd] }),
     screen: (module: string, key: string) => screens.get(`${module}:${key}`) ?? null,
+    entryPage(module: string) {
+      // страница модуля ровно /<module>, иначе — первая его страница
+      const direct = pages.get(`/${module}`);
+      if (direct) return direct;
+      for (const [path, page] of pages) {
+        if (pageModule.get(path) === module) return page;
+      }
+      // либо первый экран из screens (module:key)
+      for (const [key, comp] of screens) {
+        if (key.startsWith(`${module}:`)) return comp;
+      }
+      return null;
+    },
     routeTitle(pathname) {
       for (const [pattern, page] of pages) {
         if (matchPath(pattern, pathname)) {
@@ -222,7 +237,7 @@ export function matchModulePage(pathname: string): ModuleMatch | null {
   // пути /<модуль>. Показываем тот же экран, передав navId карточки.
   const alias = /^\/core\/([^/]+)\/(\d+)(?:\/|$)/.exec(pathname);
   if (alias) {
-    const page = registry().pages()[`/${alias[1]}`];
+    const page = registry().entryPage(alias[1]);
     if (page) return { page, params: { navId: alias[2] } };
   }
   return null;
