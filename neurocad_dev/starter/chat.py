@@ -247,7 +247,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
     ) -> dict[str, Any]:
         """Что показать панели: модель, есть ли ключ, системная подсказка."""
         user = await manager.resolve_user(session, request)
-        llm = await manager.resolve_llm(session)
+        llm = await manager.resolve_llm(session, user_id=int(getattr(user, "id", 0) or 0) if user is not None else 0)
         store = SettingsStore(session, manager.settings)
         prompt = str(await store.get("llm.system_prompt") or "").strip()
         return {
@@ -440,7 +440,10 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         if request.method == "OPTIONS":
             return JSONResponse({"status": "ok"})
 
-        llm = await manager.resolve_llm(session)
+        # ключ модели — по текущему пользователю (если он выбрал свой ключ в
+        # модуле «LLM» — используется ЕГО ключ/провайдер; иначе — системный)
+        _cur_user = await manager.resolve_user(session, request)
+        llm = await manager.resolve_llm(session, user_id=int(getattr(_cur_user, "id", 0) or 0) if _cur_user else 0)
         if not llm.configured:
             return _error(
                 402,

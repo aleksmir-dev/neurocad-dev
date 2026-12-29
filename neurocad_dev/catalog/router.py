@@ -719,11 +719,13 @@ def build_router(manager: AuthManager) -> APIRouter:
 
     @router.get("/sidebar-menu")
     async def sidebar_menu_get(
+        request: Request,
         nav_id: int = Query(..., description="id экземпляра каталога"),
         session: AsyncSession = Depends(_session_dep),  # noqa: B008
-        _admin: Any = Depends(manager.current_admin()),  # noqa: B008
     ) -> dict[str, Any]:
-        """Меню leftsidebar экземпляра каталога (config карточки, только админ)."""
+        """Меню leftsidebar экземпляра каталога (config карточки) — читать можно
+        всем, у кого есть доступ к карточке (в т.ч. гостю): меню — часть экрана."""
+        await _access(request, session, nav_id)
         return await get_sidebar_menu(session, nav_id)
 
     @router.put("/sidebar-menu")
