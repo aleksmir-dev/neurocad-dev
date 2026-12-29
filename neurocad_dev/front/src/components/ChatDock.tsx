@@ -103,6 +103,11 @@ export function ChatDock() {
   // Разделение чатов: у модуля-агента (coder/writer) свои сессии, у общего чата — свои.
   // Закрыли экран модуля (agent=null) — если в доке осталась сессия агента,
   // переключаемся на общий чат (или начинаем новую общую сессию).
+  // deps: activeId/ready — список сессий загружается асинхронно (initChat):
+  // без них эффект срабатывал один раз (до загрузки) и проектный чат
+  // оставался видимым как «Чат поддержки».
+  const chatReady = useChatStore((s) => s.ready);
+  const chatActiveId = useChatStore((s) => s.activeId);
   useEffect(() => {
     const st = useChatStore.getState();
     const cur = st.activeId ? st.sessions.find((s) => s.id === st.activeId) : null;
@@ -116,7 +121,7 @@ export function ChatDock() {
     // При открытом экране модуля-агента выбор чата — за модулем (например,
     // «Генератор кода» сам делает selectSession из навигатора чатов) — не перебиваем.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent?.module]);
+  }, [agent?.module, chatReady, chatActiveId]);
 
   useEffect(() => {
     const narrow = window.matchMedia("(max-width: 960px)").matches;

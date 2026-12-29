@@ -1,3 +1,3 @@
 # neurocad_dev/version.py
 
-__version__ = "0.10.34"
+__version__ = "0.10.35"
