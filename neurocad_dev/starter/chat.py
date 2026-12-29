@@ -448,7 +448,13 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         # ключ модели — по текущему пользователю (если он выбрал свой ключ в
         # модуле «LLM» — используется ЕГО ключ/провайдер; иначе — системный)
         _cur_user = await manager.resolve_user(session, request)
-        llm = await manager.resolve_llm(session, user_id=int(getattr(_cur_user, "id", 0) or 0) if _cur_user else 0)
+        _cur_uid = 0
+        if _cur_user is not None:
+            try:
+                _cur_uid = int(getattr(_cur_user, "id", 0) or 0)
+            except Exception:  # noqa: BLE001
+                _cur_uid = 0
+        llm = await manager.resolve_llm(session, user_id=_cur_uid)
         if not llm.configured:
             return _error(
                 402,
@@ -472,6 +478,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
                     path=path,
                     manager=manager,
                     chat_user=_cur_user,
+                    user_id=_cur_uid,
                 )
                 if _provider_res is not None:
                     return _provider_res
