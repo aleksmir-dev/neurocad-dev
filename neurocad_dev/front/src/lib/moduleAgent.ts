@@ -132,10 +132,10 @@ export function useModuleAgent(agent: ModuleAgent | null): void {
     return () => {
       if (holder().current === agent) setModuleAgent(null);
     };
-    // агент-объект может быть создан заново на рендере; пересоздаём только при
-    // смене модуля/экземпляра — сама функция runTool читает свежие данные сама
+    // агент-объект может быть создан заново на рендере; пересоздаём при смене
+    // модуля/экземпляра/заголовка (заголовок = название проекта → ChatDock его обновит)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent?.module, agent?.instance]);
+  }, [agent?.module, agent?.instance, agent?.title]);
 }
 
 /** Подписаться на смену агента (обновить заголовок чата). */
