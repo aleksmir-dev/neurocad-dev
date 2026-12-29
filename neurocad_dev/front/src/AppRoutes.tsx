@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { api } from "./lib/api";
 
 import { useAuth } from "./lib/auth";
+import { readLastCard } from "./lib/lastCard";
 import { Card, Loading } from "./components/ui";
 import { AdminOverviewPage, AdminUsersPage } from "./pages/AdminPages";
 import { AdminSettingsPage, UserSettingsPage } from "./pages/SettingsPage";
@@ -56,10 +57,17 @@ function HomeRoute() {
       .menu()
       .then((res) => {
         if (!alive) return;
-        // вошедшему с главной — домашняя страница проекта (напр. /assistent);
+        // вошедшему с главной: если задана дом. страница — туда; иначе —
+        // последняя открытая карточка модуля (запомнена в браузере); совсем
+        // новый пользователь (памяти нет) → «Кодер Клиент» (создать проект)
+        let userHome = res.home ?? "";
+        if (!userHome) {
+          const last = readLastCard();
+          userHome = last ? last.path : "/coder-client";
+        }
         // гостю — главная посадочная (guestHome), иначе первая из списка
         const target = user
-          ? (res.home ?? "")
+          ? userHome
           : (res.guestHome || (res.guest ?? [])[0]?.path || "");
         if (target && window.location.pathname !== target) {
           setRedirecting(true);
