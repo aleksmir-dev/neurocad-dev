@@ -11,6 +11,10 @@
 
 ---
 
+## 0.10.23 — 2026-12-29 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.23/)
+
+**Навигатор: общие + личные одним списком (без переключателя), личные помечены.**
+
 ## 0.10.22 — 2026-12-29 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.22/)
 
 **Фикс MissingGreenlet в `/api/chat/config` (снимок user до resolve_llm).**

@@ -101,7 +101,7 @@ export interface SettingsPayload {
   groups: Record<string, string>;
 }
 
-export type NavSpace = "personal" | "shared";
+export type NavSpace = "personal" | "shared" | "all";
 /** ``card`` opens a module page; ``folder`` is stepped into and holds cards. */
 export type NavCardType = "card" | "folder";
 /**
@@ -126,6 +126,8 @@ export interface NavNode {
   icon: string | null;
   sortOrder: number;
   isShared: boolean;
+  /** пространство (при space=all): "shared" — общее, "personal" — личное */
+  space?: "shared" | "personal";
   /** домен ветки (п.13): домен 2/3 уровня открывает ветку как сайт */
   domain: string | null;
   domainStatus: string | null;

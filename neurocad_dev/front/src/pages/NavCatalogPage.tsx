@@ -74,7 +74,8 @@ export function NavCatalogPage() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   /** пространство навигатора: «общее» (по умолчанию) или «личное» — помним в localStorage */
-  const [space, setSpace] = useState<NavSpace>(() => readNavSaved().space);
+  // единый список: общие карточки, затем личные (space=all); гость видит только общие
+  const space: NavSpace = "all";
   // «Создать карточку» со страницы «Модули»: { createModule: "htmlpage" }
   const [defaultModule, setDefaultModule] = useState<string | null>(null);
   useEffect(() => {
@@ -171,11 +172,6 @@ export function NavCatalogPage() {
     if (!loading) writeNavSaved({ folderId: current?.id ?? null });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- только по смене папки
   }, [loading, folderId]);
-
-  // Выбранное пространство («Общее» / «Личное») переживает перезагрузку.
-  useEffect(() => {
-    writeNavSaved({ space });
-  }, [space]);
 
   // Прокрутка: прокручивается только область карточек (.nav-scroll) — шапка
   // с кнопками закреплена. Слушаем её и сохраняем позицию для текущей папки;
@@ -302,7 +298,6 @@ export function NavCatalogPage() {
   // В «Общем» кнопка «Добавить» видна, но недоступна. Гостю — нельзя.
   const canCreate =
     !isGuest &&
-    space === "personal" &&
     (isAdmin === true || (current ? current.canEdit : items.some((it) => it.canEdit)));
   const showCreate = !isGuest;
 
@@ -311,38 +306,6 @@ export function NavCatalogPage() {
       <header className="page-head page-head--slim">
         {current ? <h1 className="page-title">{current.name}</h1> : null}
         <div className="page-head-actions">
-          {!isGuest ? (
-            <div className="nav-spaces" role="group" aria-label="Пространство навигатора">
-              <button
-                type="button"
-                className={`btn btn-sm ${space === "shared" ? "btn-primary" : "btn-ghost"}`}
-                onClick={() => {
-                  if (space === "shared") return;
-                  setSpace("shared");
-                  setTrail([]);
-                  writeNavSaved({ folderId: null });
-                  syncFolderUrl(null);
-                }}
-                title="Общее пространство"
-              >
-                Общее
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${space === "personal" ? "btn-primary" : "btn-ghost"}`}
-                onClick={() => {
-                  if (space === "personal") return;
-                  setSpace("personal");
-                  setTrail([]);
-                  writeNavSaved({ folderId: null });
-                  syncFolderUrl(null);
-                }}
-                title="Личное пространство"
-              >
-                Личное
-              </button>
-            </div>
-          ) : null}
           {showCreate ? (
             <Button
               variant="primary"
@@ -587,7 +550,7 @@ function NavCard({
     <div
       role="button"
       tabIndex={0}
-      className={`nav-card${folder ? " nav-card--folder" : " nav-card--item"}${selected ? " is-selected" : ""}`}
+      className={`nav-card${folder ? " nav-card--folder" : " nav-card--item"}${node.space === "personal" ? " nav-card--personal" : ""}${selected ? " is-selected" : ""}`}
       onClick={onOpen}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -608,6 +571,7 @@ function NavCard({
       <span className="nav-card-title">
         <span className="nav-card-name">
           {node.name}
+          {node.space === "personal" ? <Badge kind="accent">личное</Badge> : null}
           {node.domain ? (
             <Badge kind={node.domainStatus === "verified" ? "ok" : "warn"}>{node.domain}</Badge>
           ) : null}

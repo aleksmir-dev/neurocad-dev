@@ -1731,6 +1731,10 @@ input.switch:focus-visible {
 .nav-card-icon--card {
   color: var(--accent);
 }
+/* личные карточки в навигаторе — выделяются цветом (общие идут первыми) */
+.nav-card--personal .nav-card-icon {
+  color: var(--ok, #16a34a);
+}
 
 .btn-trash {
   gap: 6px;

@@ -218,6 +218,8 @@ class NavNodeOut(BaseModel):
     icon: str | None = None
     sort_order: int
     is_shared: bool
+    #: пространство навигатора: "shared" | "personal" (при space=all — какое из них)
+    space: str | None = None
     #: адрес карточки-статьи: /page/<slug> (напр. 20261207/024053)
     slug: str | None = None
     #: домен ветки (п.13): домен 2/3 уровня открывает ветку как сайт

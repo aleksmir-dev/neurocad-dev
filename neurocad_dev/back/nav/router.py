@@ -143,10 +143,26 @@ def build_router(manager: AuthManager) -> APIRouter:
             }
         # Два пространства: «личное» (своя папка) и «общее» (карточки роли,
         # дерево суперадмина без папки «Пользователи»). Гость видит только общее.
+        # space="all" — оба разом: сначала общие карточки, потом личные
+        # (каждому элементу проставляется space: shared|personal).
         spaces = list(who.spaces)
-        if space not in spaces:
-            space = spaces[0] if spaces else SPACE_SHARED
-        items = await svc.tree(who, space)
+        if space == "all" and who.is_authenticated:
+            shared_items = await svc.tree(who, SPACE_SHARED)
+            personal_items = await svc.tree(who, SPACE_PERSONAL)
+
+            def _mark(items: list[dict[str, Any]], sp: str) -> list[dict[str, Any]]:
+                for it in items:
+                    it["space"] = sp
+                    if it.get("children"):
+                        _mark(it["children"], sp)
+                return items
+
+            items = _mark(shared_items, SPACE_SHARED) + _mark(personal_items, SPACE_PERSONAL)
+            space = "all"
+        else:
+            if space not in spaces:
+                space = spaces[0] if spaces else SPACE_SHARED
+            items = await svc.tree(who, space)
         # корневой webapp (домен сайта): стартовая карточка из его настроек
         from neurocad_dev.webapp.module import landing_nav_id as _webapp_landing
 
