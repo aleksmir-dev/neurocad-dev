@@ -39,7 +39,7 @@ from neurocad_dev.back.manager import AuthManager
 from neurocad_dev.back.nav.models import NavModule, NavNode
 from neurocad_dev.back.nav import domains as domain_svc
 from neurocad_dev.back.nav.roles import RoleService
-from neurocad_dev.back.nav.service import SPACE_SHARED, NavService, Viewer, _module_meta
+from neurocad_dev.back.nav.service import SPACE_PERSONAL, SPACE_SHARED, NavService, Viewer, _module_meta
 from neurocad_dev.back.schemas import (
     ModuleOut,
     NavCreateIn,

@@ -239,7 +239,7 @@ class NavNodeOut(BaseModel):
 
 
 class NavTreeOut(BaseModel):
-    space: Literal["personal", "shared"]
+    space: Literal["personal", "shared", "all"]
     #: switches the UI may show — empty for a guest
     spaces: list[str]
     is_guest: bool
