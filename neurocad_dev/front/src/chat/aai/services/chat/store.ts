@@ -1163,6 +1163,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           latestReminder
         )
         const messagesForRound = [...messages, ...extraMessages]
+        // нет активного агента модуля → это чат техподдержки (Ассистент)
+        const supportChat = !activeModuleAgent()
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
@@ -1174,15 +1176,21 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               htmlTemplatePrompt() +
               (activeModuleAgent()?.prompt ?? ''),
             messages: messagesForRound,
-            thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+            // Чат техподдержки (без агента модуля): поиск в интернете и «размышления»
+            // запрещены; инструменты (html/catalog/template и т.п.) — только с агентом.
+            thinking: {
+              type: supportChat ? 'disabled' : initial.thinking ? 'enabled' : 'disabled',
+            },
             safety_check: SAFETY_CHECK,
-            tools: [
-              ...serverTools(initial.search ?? false),
-              ...htmlPageTools(),
-              ...catalogTools(),
-              ...htmlTemplateTools(),
-              ...(activeModuleAgent()?.tools ?? []),
-            ],
+            tools: supportChat
+              ? []
+              : [
+                  ...serverTools(initial.search ?? false),
+                  ...htmlPageTools(),
+                  ...catalogTools(),
+                  ...htmlTemplateTools(),
+                  ...(activeModuleAgent()?.tools ?? []),
+                ],
             ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
           },
           controller.signal

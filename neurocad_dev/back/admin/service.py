@@ -268,7 +268,7 @@ class AdminService:
                 raise ValidationFailed("Длина пароля должна быть от 6 до 128", code="invalid_value")
             values["auth.password_min_length"] = number
         model = values.get("llm.model")
-        if model is not None and model not in ("deepseek-chat", "deepseek-reasoner"):
+        if model is not None and model not in ("deepseek-flash", "deepseek-reasoner"):
             raise ValidationFailed("Неизвестная модель", code="invalid_value")
         key = values.get("llm.api_key")
         if isinstance(key, str):

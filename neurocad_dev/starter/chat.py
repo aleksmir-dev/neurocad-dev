@@ -484,6 +484,18 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
             if isinstance(parsed_body, dict):
                 parsed_body["model"] = llm.model
                 parsed_body = normalize_reminder(parsed_body)
+                # Чат техподдержки (Ассистент): поиск в интернете и «размышления» запрещены.
+                parsed_body["thinking"] = {"type": "disabled"}
+                _tools = parsed_body.get("tools")
+                if isinstance(_tools, list):
+                    _tools = [
+                        t for t in _tools
+                        if not (isinstance(t, dict) and t.get("name") in ("deepseek_web_search", "deepseek_read_url"))
+                    ]
+                    if _tools:
+                        parsed_body["tools"] = _tools
+                    else:
+                        parsed_body.pop("tools", None)
                 body = json.dumps(parsed_body, ensure_ascii=False).encode("utf-8")
 
         # Хуки чата (проект): проверка лимитов/тарифа перед вызовом модели.

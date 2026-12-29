@@ -108,9 +108,9 @@ BASE_DEFS: tuple[SettingDef, ...] = (
         "llm",
         "Модель",
         CHOICE,
-        "deepseek-chat",
-        choices=("deepseek-chat", "deepseek-reasoner"),
-        hint="deepseek-chat — быстрая; deepseek-reasoner — рассуждающая",
+        "deepseek-flash",
+        choices=("deepseek-flash", "deepseek-reasoner"),
+        hint="deepseek-flash — быстрая; deepseek-reasoner — рассуждающая",
         env="deepseek_model",
     ),
     SettingDef(

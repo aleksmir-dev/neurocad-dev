@@ -48,11 +48,11 @@ __all__ = [
 ]
 
 DEFAULT_BASE_URL = "https://api.deepseek.com"
-DEFAULT_MODEL = "deepseek-chat"
+DEFAULT_MODEL = "deepseek-flash"
 
 #: What the UI may offer in a model picker (ids DeepSeek accepts).
 MODELS: tuple[dict[str, str], ...] = (
-    {"id": "deepseek-chat", "title": "DeepSeek Chat"},
+    {"id": "deepseek-flash", "title": "DeepSeek Chat"},
     {"id": "deepseek-reasoner", "title": "DeepSeek Reasoner"},
 )
 

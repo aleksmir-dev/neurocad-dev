@@ -54,7 +54,7 @@ class LlmSettings:
     """Upstream LLM the platform and its modules proxy to (``llm.*`` settings)."""
 
     api_key: str = ""
-    model: str = "deepseek-chat"
+    model: str = "deepseek-flash"
     base_url: str = "https://api.deepseek.com"
 
     @property
@@ -149,7 +149,7 @@ class AuthSettings(BaseSettings):
 
     # --- llm (chat and anything else proxied to the model) -------------
     deepseek_api_key: str = Field(default="", validation_alias="DEEPSEEK_API_KEY")
-    deepseek_model: str = Field(default="deepseek-chat", validation_alias="DEEPSEEK_MODEL")
+    deepseek_model: str = Field(default="deepseek-flash", validation_alias="DEEPSEEK_MODEL")
     deepseek_base_url: str = Field(default="https://api.deepseek.com", validation_alias="DEEPSEEK_BASE_URL")
 
     @field_validator("captcha")

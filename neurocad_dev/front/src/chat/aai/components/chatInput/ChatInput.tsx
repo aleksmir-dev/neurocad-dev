@@ -11,6 +11,7 @@ import {
   IconThinkOutline14,
 } from '../base/icons.js'
 import { setSearch, setThinking, useSettings } from '../../services/settings.js'
+import { activeModuleAgent } from '../../../../lib/moduleAgent.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store.js'
 import {
@@ -209,8 +210,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       </div>
       <div className={styles.functionRow}>
         {/* Deep thinking / smart search toggles, tooltip above button.
-            Гостю не показываем: эти режимы требуют права на выбор модели. */}
-        {!isChatGuest ? (
+            Гостю и чату техподдержки (без агента модуля) не показываем:
+            поиск и «размышления» в поддержке запрещены. */}
+        {!isChatGuest && activeModuleAgent() ? (
         <div ref={togglesRef} className={styles.toggles}>
           <Tooltip content={t('deactivatedThinkTooltip')}>
             <button
