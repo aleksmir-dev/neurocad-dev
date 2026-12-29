@@ -1735,6 +1735,9 @@ input.switch:focus-visible {
 .nav-card--personal .nav-card-icon {
   color: var(--ok, #16a34a);
 }
+.nav-card--personal .nav-card-name {
+  color: #15803d;
+}
 
 .btn-trash {
   gap: 6px;

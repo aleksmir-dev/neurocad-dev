@@ -571,7 +571,6 @@ function NavCard({
       <span className="nav-card-title">
         <span className="nav-card-name">
           {node.name}
-          {node.space === "personal" ? <Badge kind="accent">личное</Badge> : null}
           {node.domain ? (
             <Badge kind={node.domainStatus === "verified" ? "ok" : "warn"}>{node.domain}</Badge>
           ) : null}
