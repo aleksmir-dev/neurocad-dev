@@ -91,7 +91,7 @@ export type ModuleAgent = {
   run?: (
     message: string,
     onProgress?: (progress: ModuleAgentProgress) => void,
-    context?: { sessionId?: string }
+    context?: { sessionId?: string; files?: Array<{ serverId?: string | null; name?: string; isImage?: boolean; mimeType?: string }> }
   ) => Promise<string>;
 };
 

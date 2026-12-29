@@ -1126,7 +1126,17 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         }
         pushProgress('⏳ Передаю задачу агенту…')
         persist(sessionId)
-        const answer = await directAgent.run(String(request.question.content ?? ''), pushProgress, { sessionId })
+        const answer = await directAgent.run(String(request.question.content ?? ''), pushProgress, {
+          sessionId,
+          // вложения сообщения (картинки/файлы): agent-режим получает только текст,
+          // поэтому передаём их, чтобы агент мог их использовать
+          files: (request.question.files ?? []).map((f) => ({
+            serverId: f.serverId,
+            name: f.name,
+            isImage: f.isImage,
+            mimeType: f.mimeType,
+          })),
+        })
         reply = settleReply(
           { ...reply, blocks: [{ type: 'text', text: answer || 'Готово.' }] },
           'done',
