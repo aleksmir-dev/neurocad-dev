@@ -459,33 +459,33 @@ export function NavCatalogPage() {
                 Папка пуста — нажмите «Добавить», новый элемент попадёт именно в эту папку.
               </div>
             ) : null}
-            {pagesCount > 1 ? (
-              <div className="nav-pager">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={safePage <= 0}
-                  onClick={() => setPage((v) => Math.max(0, Math.min(v, pagesCount - 1) - 1))}
-                >
-                  ← Назад
-                </Button>
-                <span className="muted">
-                  стр. {safePage + 1} из {pagesCount} · всего {items.length}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={safePage >= pagesCount - 1}
-                  onClick={() => setPage((v) => Math.min(pagesCount - 1, Math.min(v, pagesCount - 1) + 1))}
-                >
-                  Вперёд →
-                </Button>
-              </div>
-            ) : null}
           </div>
           )}
         </div>
       </div>
+      {pagesCount > 1 ? (
+        <div className="nav-pager">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={safePage <= 0}
+            onClick={() => setPage((v) => Math.max(0, Math.min(v, pagesCount - 1) - 1))}
+          >
+            ← Назад
+          </Button>
+          <span className="muted">
+            стр. {safePage + 1} из {pagesCount} · всего {items.length}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={safePage >= pagesCount - 1}
+            onClick={() => setPage((v) => Math.min(pagesCount - 1, Math.min(v, pagesCount - 1) + 1))}
+          >
+            Вперёд →
+          </Button>
+        </div>
+      ) : null}
       {menu ? (
         <NavToolbox
           node={menu.node}
