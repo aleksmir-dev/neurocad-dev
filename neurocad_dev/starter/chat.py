@@ -456,6 +456,28 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
                 "llm_key_missing",
             )
 
+        # Точка расширения: провайдер LLM из внешнего модуля (контракт «llm_provider»).
+        # Модуль LLM может сам обслужить запрос (напр. OpenAI: Anthropic→Chat
+        # Completions + обратный стрим) и вернуть Response; None — дефолтный путь
+        # (DeepSeek-совместимый /anthropic/...).
+        try:
+            from neurocad_dev.core import contracts as _contracts
+
+            if _contracts.has("llm_provider"):
+                _provider_res = await _contracts.resolve(
+                    "llm_provider",
+                    request=request,
+                    session=session,
+                    llm=llm,
+                    path=path,
+                    manager=manager,
+                    chat_user=_cur_user,
+                )
+                if _provider_res is not None:
+                    return _provider_res
+        except Exception as _exc:  # noqa: BLE001 — модуль-провайдер не должен ломать чат
+            logger.warning("chat llm_provider contract failed: %s", _exc)
+
         beta = _FILES_BETA if "/files" in path else request.headers.get("anthropic-beta")
         client = httpx.AsyncClient(timeout=_UPSTREAM_TIMEOUT)
 
