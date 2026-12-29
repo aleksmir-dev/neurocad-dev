@@ -149,7 +149,7 @@ export function ChatDock() {
       />
       <aside
         className="chat-dock"
-        aria-label={guestChat && !agent ? "ИИ чат техподдержки" : "Ассистент"}
+        aria-label={agentTitle ? agentTitle : "Чат поддержки"}
         style={{ width: chatWidth }}
       >
       <div
@@ -166,7 +166,7 @@ export function ChatDock() {
         ) : (
           <div className="chat-dock-heading">
             <span className="chat-dock-title">
-              {agentTitle || (guestChat ? "ИИ чат техподдержки" : "Ассистент")}
+              {agentTitle || "Чат поддержки"}
             </span>
           </div>
         )}

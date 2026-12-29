@@ -259,7 +259,7 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
         prompt = str(await store.get("llm.system_prompt") or "").strip()
         return {
             "module": "chat",
-            "title": "Ассистент",
+            "title": "Чат поддержки",
             "version": "0.1.0",
             "llm": llm.describe(),
             "models": list(MODELS),

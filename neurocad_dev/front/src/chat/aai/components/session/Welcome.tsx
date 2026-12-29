@@ -61,9 +61,9 @@ export const Welcome = () => {
   const isMobile = useIsMobile()
   const source = readSource()
   const agent = useAgent()
-  // гость (чат техподдержки, без входа) — своё приветствие вместо «личного ассистента»
-  const isGuest = (globalThis as { __neurocadChatGuest__?: boolean }).__neurocadChatGuest__ === true
-  const supportGreeting = isGuest && !agent
+  // общий чат (без агента модуля) — это чат поддержки: своё приветствие,
+  // а не «личный ассистент» (и для гостя, и для вошедшего пользователя)
+  const supportGreeting = !agent
     ? 'Здравствуйте! Я — ИИ-ассистент техподдержки Нейрокад. Спросите что угодно о сервисе, тарифах или настройке — отвечу по документации.'
     : undefined
   const custom = agent?.greeting || GREETINGS[source]?.ru || supportGreeting
