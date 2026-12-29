@@ -11,6 +11,10 @@
 
 ---
 
+## 0.10.18 — 2026-12-29 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.18/)
+
+**База знаний: релевантные запросу чанки — первыми в контексте чата (БЗ больше 150k).**
+
 ## 0.10.17 — 2026-12-29 · [PyPI](https://pypi.org/project/neurocad-dev/0.10.17/)
 
 **Гость: «Тарифы» в шапке и меню (`/tariffs`); `module-entry` — Link/useNavigate/useLocation.**

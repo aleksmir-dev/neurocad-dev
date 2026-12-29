@@ -126,8 +126,18 @@ async def all_chunks(session: AsyncSession, nav_id: int) -> list[ChunkOut]:
     return await get_provider().all_chunks(session, nav_id)
 
 
+def _chunk_sort_key(c: ChunkOut, order: dict[str, int], rank: dict[tuple[str, str], int]) -> tuple[int, int, str, int]:
+    """Релевантные (rank) — первыми; затем по источнику (app → blog → module:*), потом по id."""
+    return (rank.get((c.source, str(c.key or "")), 1), order.get(c.source, 2), c.source, c.id)
+
+
 async def context_block_ex(
-    session: AsyncSession, manager: Any, nav_id: int = 0, *, max_chars: int = MAX_CONTEXT_CHARS
+    session: AsyncSession,
+    manager: Any,
+    nav_id: int = 0,
+    *,
+    max_chars: int = MAX_CONTEXT_CHARS,
+    query: str = "",
 ) -> tuple[str, bool]:
     """``context_block`` + признак «была пересборка» (rebuilt).
 
@@ -146,9 +156,19 @@ async def context_block_ex(
         return "", rebuilt
     # группируем по источнику: app → blog → module:* (стабильный порядок)
     order = {"app": 0, "blog": 1}
+    # Релевантные запросу чанки (FTS) — первыми, чтобы при обрезке по max_chars
+    # чат получал именно то, о чём спрашивают (а не только ранние статьи по id).
+    rank: dict[tuple[str, str], int] = {}
+    if query:
+        try:
+            hits = await search(session, nav_id, query, limit=24)
+            for i, h in enumerate(hits or []):
+                rank[(h.source, str(h.key or ""))] = 0 if i < 24 else 1
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("knowledge query search failed: %s", exc)
 
-    def sort_key(c: ChunkOut) -> tuple[int, str, int]:
-        return (order.get(c.source, 2), c.source, c.id)
+    def sort_key(c: ChunkOut) -> tuple[int, int, str, int]:
+        return _chunk_sort_key(c, order, rank)
 
     parts: list[str] = [f"=== {_MARKER} (актуально на момент сборки) ==="]
     used = 0
@@ -168,10 +188,10 @@ async def context_block_ex(
 
 
 async def context_block(
-    session: AsyncSession, manager: Any, nav_id: int = 0, *, max_chars: int = MAX_CONTEXT_CHARS
+    session: AsyncSession, manager: Any, nav_id: int = 0, *, max_chars: int = MAX_CONTEXT_CHARS, query: str = ""
 ) -> str:
     """Текстовый блок «база знаний» для system-промпта чата (см. context_block_ex)."""
-    text, _ = await context_block_ex(session, manager, nav_id, max_chars=max_chars)
+    text, _ = await context_block_ex(session, manager, nav_id, max_chars=max_chars, query=query)
     return text
 
 

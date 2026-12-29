@@ -518,7 +518,21 @@ def build_chat_router(manager: AuthManager) -> APIRouter:
                 )
 
                 nav_id = await manager.request_nav_id(session, request)
-                block, knowledge_rebuilt = await context_block_ex(session, manager, nav_id)
+                # текст последнего вопроса пользователя — для релевантной выборки
+                # чанков из БЗ (когда база не влезает в контекст целиком)
+                q = ""
+                try:
+                    msgs = parsed_body.get("messages") or []
+                    for m in reversed(msgs):
+                        if isinstance(m, dict) and m.get("role") == "user":
+                            c = m.get("content")
+                            q = c if isinstance(c, str) else " ".join(
+                                str(x.get("text") or "") for x in c if isinstance(x, dict)
+                            ) if isinstance(c, list) else str(c or "")
+                            break
+                except Exception:  # noqa: BLE001
+                    q = ""
+                block, knowledge_rebuilt = await context_block_ex(session, manager, nav_id, query=q[:500])
                 if append_knowledge_to_system(parsed_body, block):
                     body = json.dumps(parsed_body, ensure_ascii=False).encode("utf-8")
             except Exception as exc:  # noqa: BLE001 — БЗ не должна ломать чат
