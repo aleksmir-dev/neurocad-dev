@@ -59,11 +59,14 @@ function HomeRoute() {
         if (!alive) return;
         // вошедшему с главной: если задана дом. страница — туда; иначе —
         // последняя открытая карточка модуля (запомнена в браузере); совсем
-        // новый пользователь (памяти нет) → «Кодер Клиент» (создать проект)
+        // новый пользователь (памяти нет) → «Кодер Клиент» (создать проект).
+        // Экран «Кодер Клиент» есть в сборке не в каждом проекте: если его
+        // нет, остаёмся в навигаторе (иначе «/» → /coder-client → «/» — цикл).
         let userHome = res.home ?? "";
         if (!userHome) {
           const last = readLastCard();
-          userHome = last ? last.path : "/coder-client";
+          if (last) userHome = last.path;
+          else if (matchModulePage("/coder-client")) userHome = "/coder-client";
         }
         // гостю — главная посадочная (guestHome), иначе первая из списка
         const target = user
