@@ -1,6 +1,6 @@
 // neurocad_dev/front/src/lib/auth.tsx
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { api, ApiError, setUnauthorizedHandler } from "./api";
@@ -27,9 +27,27 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUserState] = useState<User | null>(null);
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const userRef = useRef<User | null>(null);
+
+  // Единая точка смены пользователя (вход/выход/регистрация/профиль).
+  // При смене id сбрасываем стор чата и поднимаем историю заново; заодно
+  // выставляем гостевой флаг, который читает db.ts. Раньше после входа с уже
+  // открытым гостевым доком флаг оставался true, и initChat грузил пустую
+  // гостевую историю из localStorage вместо сервера — диалоги не открывались.
+  const setUser = useCallback((next: User | null) => {
+    const prevId = userRef.current?.id ?? null;
+    const nextId = next?.id ?? null;
+    userRef.current = next;
+    (globalThis as { __neurocadChatGuest__?: boolean }).__neurocadChatGuest__ = !next;
+    setUserState(next);
+    if (prevId !== nextId) {
+      resetChat();
+      void initChat();
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -38,12 +56,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!(err instanceof ApiError) || err.status !== 401) throw err;
       setUser(null);
     }
-  }, []);
+  }, [setUser]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => setUser(null));
     return () => setUnauthorizedHandler(null);
-  }, []);
+  }, [setUser]);
 
   useEffect(() => {
     let alive = true;
@@ -76,19 +94,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       captcha?: { captchaId?: string; captchaAnswer?: string; captchaToken?: string },
     ) => {
       const me = await api.login(identifier, password, remember, captcha);
-    // история чата — у каждого пользователя своя: сбрасываем стор от прошлого
-    resetChat();
-    setUser(me);
-    void initChat();
-    // Модули в /auth/config зависят от роли: перечитываем после входа, иначе
-    // выпадающий список модулей в «Добавить» остаётся гостевым (пустым).
-    try {
-      setConfig(await api.config());
-    } catch {
-      /* not critical */
-    }
-    return me;
-  }, []);
+      // история чата — у каждого пользователя своя: setUser сбросит стор
+      // и поднимет серверную историю уже без гостевого флага
+      setUser(me);
+      // Модули в /auth/config зависят от роли: перечитываем после входа, иначе
+      // выпадающий список модулей в «Добавить» остаётся гостевым (пустым).
+      try {
+        setConfig(await api.config());
+      } catch {
+        /* not critical */
+      }
+      return me;
+    },
+    [setUser],
+  );
 
   const reloadConfig = useCallback(async () => {
     setConfig(await api.config());
@@ -98,15 +117,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.logout();
     } finally {
+      // setUser переключит чат в гостевой режим и заново поднимет историю
       setUser(null);
-      resetChat();
       try {
         setConfig(await api.config());
       } catch {
         /* not critical */
       }
     }
-  }, []);
+  }, [setUser]);
 
   const value = useMemo<AuthState>(
     () => ({
@@ -120,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       reloadConfig,
       setUser,
     }),
-    [user, config, loading, login, logout, refresh, reloadConfig],
+    [user, config, loading, login, logout, refresh, reloadConfig, setUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

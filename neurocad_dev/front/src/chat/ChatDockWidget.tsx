@@ -17,6 +17,7 @@ import { App as PortedChat } from "../chat/aai/app/App";
 // сквозь него («каша» внизу чата).
 import "../chat/aai/app/theme.css";
 import { activeModuleAgent, subscribeModuleAgent } from "../lib/moduleAgent";
+import { useAuth } from "../lib/auth";
 import { selectSession, useChatStore } from "../chat/aai/services/chat/store.js";
 import { useSettings } from "../chat/aai/services/settings.js";
 
@@ -27,6 +28,7 @@ type ChatConfig = {
 };
 
 export function ChatDockWidget() {
+  const { user } = useAuth();
   const [config, setConfig] = useState<ChatConfig | null>(null);
   const [error, setError] = useState("");
   const setSiderCollapsed = useSettings((s) => s.siderCollapsed);
@@ -93,7 +95,9 @@ export function ChatDockWidget() {
     return () => {
       alive = false;
     };
-  }, []);
+    // вход/выход меняет пользователя и гостевой флаг — перечитываем конфиг,
+    // иначе старый гостевой ответ перетрёт __neurocadChatGuest__ после логина
+  }, [user?.id]);
 
   if (error) {
     return (
