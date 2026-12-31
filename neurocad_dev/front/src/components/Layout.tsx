@@ -50,7 +50,6 @@ import {
   IconSliders,
   IconUsers,
   IconSettings,
-  IconCard,
   IconChat,
   IconUser,
 } from "./icons";
@@ -379,7 +378,6 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
     if (isGuestUser && guestMenu.length > 0 && catalogNavId === null && !catalog) {
       return [
         { to: "/?nav=1", label: "Навигатор", icon: <IconGrid size={16} />, end: true },
-        { to: "/tariffs", label: "Тарифы", icon: iconFor("card") },
         ...guestMenu.map((g) => ({
           to: g.path,
           label: g.title,
@@ -553,11 +551,6 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           ) : null}
 
           <div className="topbar-user">
-            {user ? (
-              <NavLink to="/tariffs" className="btn btn-ghost btn-sm" title="Тарифы и цены">
-                Тарифы
-              </NavLink>
-            ) : null}
             {/* «Чат» — просто текст, в одном блоке с пользователем/Войти.
                 На экране полноэкранного чата (/assistent) кнопка не нужна. */}
             {/* «Чат» — чат поддержки: доступен всем (гостю, пользователю, админу).
@@ -600,9 +593,6 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
               </div>
             ) : (
               <div className="row" style={{ gap: 6, alignItems: "center" }}>
-                <NavLink to="/tariffs" className="btn btn-ghost btn-sm" title="Тарифы и цены">
-                  Тарифы
-                </NavLink>
                 <NavLink to="/login" className="btn btn-primary btn-sm" title="Войти">
                   Войти
                 </NavLink>
@@ -661,12 +651,6 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                 «Войти» / профиль и «Выйти», — чтобы всё было в одном месте.
                 На широком экране блок скрыт (они и так в топбаре). */}
             <nav className="sidebar-nav sidebar-nav-mobile" aria-label="Мобильное меню">
-              {user ? (
-                <NavLink to="/tariffs" className="sidebar-link" onClick={() => setDrawer(false)}>
-                  <IconCard size={16} />
-                  <span>Тарифы</span>
-                </NavLink>
-              ) : null}
               {!chatSuppressed ? (
                 <button
                   type="button"
