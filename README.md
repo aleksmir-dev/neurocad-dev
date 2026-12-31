@@ -25,7 +25,8 @@ app = create_app()
 
 ```ini
 # .env
-SECRET_KEY=сгенерируйте: openssl rand -hex 32
+# SECRET_KEY: вставьте результат команды openssl rand -hex 32
+SECRET_KEY=вставьте-сюда-ключ
 DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/mysite
 # или: DATABASE_URL=sqlite+aiosqlite:///./app.db
 
@@ -38,7 +39,7 @@ SUPERADMIN_PASSWORD=сложный-пароль
 uvicorn main:app --reload
 ```
 
-Откройте <http://127.0.0.1:8000> — это админка. Войдите под суперадмином.
+Откройте <http://127.0.0.1:8000> — откроется интерфейс приложения; войдите под суперадмином.
 Таблицы создаются при первом старте, суперадмин берётся из `.env`, а капча,
 SMTP и лимиты настраиваются в разделе **Настройки** — без правки `.env` и
 перезапуска.
@@ -63,17 +64,17 @@ SMTP и лимиты настраиваются в разделе **Настро
 (SmartCaptcha), `cloudflare` (Turnstile) или `none`. Выбор и ключи — в админке
 (или `AUTH_CAPTCHA` и `YANDEX_CAPTCHA_*` / `TURNSTILE_*` в `.env`).
 
-**Админка** (`/admin`, роль `admin`)
+**Админка** (`/core/webapp/0/...`, роль `admin`)
 
 - список пользователей: поиск, фильтр по роли и статусу, пагинация;
 - создать пользователя, сменить роль, заблокировать/разблокировать, подтвердить
   вручную, удалить, выдать временный пароль;
 - нельзя сменить роль себе, заблокировать себя, удалить или разжаловать
   последнего администратора;
-- статистика: всего / активных / подтверждённых / админов / новых за 7 дней /
-  внешних способов входа;
+- статистика (`GET /api/admin/stats`): всего / активных / подтверждённых / админов /
+  новых за 7 дней / внешних способов входа (экран «Обзор» показывает виджеты модулей);
 - **настройки**: регистрация, подтверждение email, длина пароля, капча, сессии,
-  лимиты, SMTP, `BASE_URL`.
+  лимиты, SMTP, `APP_BASE_URL` (и другие ключи из `SETTING_DEFS`).
 
 **Профиль** — отображаемое имя, телефон, «о себе», email и username, смена
 пароля и способы входа (привязать/отвязать провайдера).
@@ -142,7 +143,7 @@ class IntranetLogin(AuthProvider):
         )
 ```
 
-`/auth/*` — маршруты библиотеки; свои эндпоинты модуля живут под собственным
+`/api/auth/*` — маршруты библиотеки; свои эндпоинты модуля живут под собственным
 префиксом (`/auth_sudpo/...`).
 
 ## Внешние базы данных (RAW SQL)
@@ -182,7 +183,7 @@ async def done(order_id: int, db: ExternalDb = Depends(external("crm"))):
 ## Свои способы входа
 
 Метод входа — это класс, который модуль регистрирует при импорте. Библиотека
-находит его так же, как описание соцсети, и рисует на странице входа сам:
+находит его в реестре провайдеров и рисует на странице входа сам:
 
 ```python
 # app/core/intranet/module.py
@@ -194,7 +195,7 @@ router = APIRouter(prefix="/intranet")
 
 
 class IntranetLogin(AuthProvider):
-    name = "intranet"                      # адрес: /auth/providers/intranet/login
+    name = "intranet"                      # адрес: /api/auth/providers/intranet/login
     title = "Корпоративный вход"
     description = "Логин и пароль домена"
     kind = "password"                      # форма; "oauth" — кнопка на внешнюю страницу
@@ -242,11 +243,11 @@ register_provider(IntranetLogin())
 - Открыта одна папка за раз; сверху крошки «Каталог / …», первой строкой
   списка — `..` для выхода. Новый элемент, созданный внутри папки, попадает
   именно в неё.
-- Карточку переносят между папками: `PUT /nav/{id}/move` с
+- Карточку переносят между папками: `PUT /api/nav/{id}/move` с
   `{"parent_id": 12}` или `{"parent_id": null}` (верхний уровень). Список
-  целей — `GET /nav/folders?exclude={id}` (своя ветка в него не попадает).
-- Удаление мягкое и вместе с поддеревом; корзина — `GET /nav/trash`,
-  возврат — `POST /nav/{id}/restore`. Если папку удалили раньше, сначала
+  целей — `GET /api/nav/folders?exclude={id}` (своя ветка в него не попадает).
+- Удаление мягкое и вместе с поддеревом; корзина — `GET /api/nav/trash`,
+  возврат — `POST /api/nav/{id}/restore`. Если папку удалили раньше, сначала
   возвращают её.
 
 
@@ -260,17 +261,16 @@ nc_roles / nc_role_modules   роли и их права read/write на мод�
 Правила:
 
 - **личное пространство** — дерево пользователя, менять может только он;
-- **общее пространство** — суперадмин отмечает корневую карточку общей
-  (`POST /nav/{id}/share`), и её видят все, кому роль разрешает модуль;
-  для всех, кроме владельца, она только для просмотра;
+- **общее пространство** — карточки, открытые ролям (`PUT /api/nav/{id}/roles`);
+  их видят все, кому роль разрешает модуль, но менять может только владелец;
 - **гость** (запрос без сессии) видит только общее пространство, без
   переключателя и без права что-либо менять; роль у него — `guest`;
 - карточку без модуля (ссылка) видно всегда, карточку модуля — только если
   в роли есть право на этот модуль (нет права — нет доступа);
-- удаление всегда мягкое: удалённые карточки лежат в корзине (`GET /nav/trash`),
-  `POST /nav/{id}/restore` возвращает карточку вместе с подветвью, удалённой
+- удаление всегда мягкое: удалённые карточки лежат в корзине (`GET /api/nav/trash`),
+  `POST /api/nav/{id}/restore` возвращает карточку вместе с подветвью, удалённой
   тем же действием;
-- права ролей настраиваются на экране **Роли** (`/admin/roles`): переключатели
+- права ролей настраиваются на экране **Роли** (`/core/webapp/0/roles`): переключатели
   чтения/записи по каждому модулю, создание и удаление ролей; любую роль можно
   выдать пользователю в разделе «Пользователи».
 
@@ -326,7 +326,7 @@ app = create_app(auto_discover="app.core", frontend="ui_dist")
 
 Если у модуля свой репозиторий и свой `vite build`, бандл вызывает
 `installModule({ name, pages })` и раздаётся библиотекой по `/ui/<name>.js`:
-SPA читает список из `/auth/config` и подгружает его при старте.
+SPA читает список из `/api/auth/config` и подгружает его при старте.
 
 ## Ваши модули рядом со встроенными
 
@@ -339,8 +339,8 @@ from neurocad_dev.back import create_app
 app = create_app(auto_discover="app.core")
 ```
 
-`auto_discover` подключает каждый модуль, у которого в `__init__.py` есть
-`router` (префикс = имя папки, алфавитный порядок, падение при ошибке).
+`auto_discover` подключает каждый модуль, у которого есть `router`
+(алфавитный порядок, падение при ошибке; префикс задаёт сам `router`).
 Вручную:
 
 ```python
@@ -393,11 +393,11 @@ async def whoami(user: User = Depends(app.state.auth.current_user())) -> dict[st
 | `AUTH_ACCESS_TOKEN_MINUTES` | `60` | срок сессии без «запомнить» |
 | `AUTH_REMEMBER_DAYS` | `30` | срок сессии с «запомнить» |
 | `AUTH_COOKIE_SECURE` | `false` | включите за HTTPS |
-| `AUTH_LOGIN_RATE_LIMIT` / `_WINDOW` | `10` / `300` | попыток входа в окне |
+| `AUTH_LOGIN_RATE_LIMIT` / `AUTH_LOGIN_RATE_WINDOW` | `10` / `300` | попыток входа в окне |
 | `SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` | — | почта |
 | `SMTP_FROM_EMAIL` / `_FROM_NAME` | | адрес отправителя |
 | `SMTP_TLS` | `true` | STARTTLS (для 465 SSL выбирается автоматически) |
-| `BASE_URL` | — | публичный адрес сайта, напр. `https://mysite.ru` |
+| `APP_BASE_URL` | — | публичный адрес сайта, напр. `https://mysite.ru` (настройка `app.base_url`) |
 
 Полный шаблон — [`.env.example`](.env.example).
 
@@ -416,7 +416,6 @@ SETTINGS = [
     {"key": "imap_port", "label": "Порт", "type": "int", "default": 993},
     {"key": "password", "label": "Пароль", "type": "str", "secret": True},
 ]
-OPTIONAL = ["satellites"]      # необязательные соседи (aai_core.optional)
 REQUIRES = ["coder"]          # обязательные: без них create_app упадёт с понятной ошибкой
 ```
 
@@ -432,7 +431,7 @@ REQUIRES = ["coder"]          # обязательные: без них create_a
 
 ```bash
 neurocad-dev module version mail            # показать версию
-neurocad-dev module version mail --set 0.2.0  # package.json + module.py + git tag v0.2.0
+neurocad-dev module version mail --set 0.2.0  # package.json + module.py (+ git-тег, если папка модуля — отдельный репозиторий)
 neurocad-dev module check orders            # имя свободно?
 neurocad-dev module list                    # модули из реестра (версия, source)
 neurocad-dev module info mail               # карточка из реестра
@@ -477,13 +476,14 @@ contracts.register("admin_service", lambda manager, session, nav_id=0: MyAdminSe
 
 ```python
 # app/core/my_users/module.py
-REPLACES = ["routes:admin"]      # вместо /admin/* (пользователи, настройки, статистика)
-router = APIRouter(prefix="/admin", tags=["admin"])   # свои /admin/*
+REPLACES = ["routes:admin"]      # вместо /api/admin/* (пользователи, настройки, статистика)
+router = APIRouter(prefix="/api/admin", tags=["admin"])   # свои /api/admin/*
 ```
 
-Имена: `auth` (`/auth/*`), `nav` (`/nav/*`), `profile` (`/profile/*`),
-`admin` (`/admin/*`), `blog` (`/blog/*`), `htmltemplate`, `webapp` (`/webapp/*`),
-`catalog`, `starter`, `chat` (`/chat/*`). Core-набор с заменённым именем не
+Имена: `auth` (`/api/auth/*`), `nav` (`/api/nav/*`), `profile` (`/api/profile/*`),
+`admin` (`/api/admin/*`), `blog` (`/api/blog/*`), `htmltemplate` (`/api/htmltemplate/*`),
+`webapp` (`/api/webapp/*`), `catalog` (`/api/catalog/*`), `starter` (`/api/menu` и адаптеры форм),
+`chat` (`/api/chat/*`, только при `starter=True`). Core-набор с заменённым именем не
 включается; двойная замена — ошибка старта; что заменено — `app.state.replaced_routes`.
 
 ### 3. UI: замены страниц и меню (`defineModule`)
@@ -556,8 +556,8 @@ Alembic и только предупреждает, если база отста
 ```
 neurocad_dev/
 ├── back/               create_app, AuthManager, сервисы и роутеры
-│   ├── auth/           User/Profile/Session/Identity, сервис, провайдеры входа, /auth/*
-│   ├── admin/          /admin/* — пользователи, статистика, настройки
+│   ├── auth/           User/Profile/Session/Identity, сервис, провайдеры входа, /api/auth/*
+│   ├── admin/          /api/admin/* — пользователи, статистика, настройки
 │   ├── nav/            каталог модулей, дерево карточек, роли и права
 │   ├── profile/        /profile, привязка и отвязка способов входа
 │   ├── captcha/        math / yandex / cloudflare
@@ -599,7 +599,7 @@ twine check dist/*
   только на внутренние пути;
 - лимиты на вход и письма; никакой склейки SQL — только SQLAlchemy.
 
-Для продакшена: HTTPS + `AUTH_COOKIE_SECURE=true` (и `https://` в `BASE_URL`),
+Для продакшена: HTTPS + `AUTH_COOKIE_SECURE=true` (и `https://` в `APP_BASE_URL`),
 обратный прокси с `X-Forwarded-For`, регулярный бэкап базы и `neurocad-dev
 migrate` в деплое.
 

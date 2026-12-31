@@ -13,7 +13,7 @@ app/core/subscribe/
 └── front/entry.tsx # экран модуля (по желанию)
 ```
 
-Модуль — обычная папка с `module.py` (или `<имя-папки>.py`); `__init__.py` **не нужен** (пустой `__init__.py` перехватывает пакет — библиотека скажет *remove orders/__init__.py*). Папки без кода модуля (`utils/` с хелперами) просто не регистрируются. Порядок регистрации — алфавитный; префикс API по умолчанию — имя папки.
+Модуль — обычная папка с `module.py` (или `<имя-папки>.py`); `__init__.py` **не нужен** (пустой `__init__.py` перехватывает пакет — библиотека скажет *remove orders/__init__.py*). Папки без кода модуля (`utils/` с хелперами) просто не регистрируются. Порядок регистрации — алфавитный; префикс API модуль задаёт сам в `APIRouter(prefix=...)`.
 
 Объявите `router` (FastAPI `APIRouter`), `TITLE`, `VERSION` и (по желанию) `DESCRIPTION`, `ICON`, `UI_PATH`, `MENU_SCREEN`, `MENU`, `SETTINGS`:
 
@@ -43,7 +43,7 @@ app.include_module(Module(name="subscribe", router=subscribe_router))
 
 ### Порядок маршрутов
 
-FastAPI проверяет маршруты в порядке объявления — статический путь после параметрического недостижим. Библиотека предупреждает об этом при старте (`WARNING ... is shadowed by /subscribe/{nav_id}`): объявляйте конкретные пути раньше общих.
+FastAPI проверяет маршруты в порядке объявления — статический путь после параметрического недостижим. Библиотека предупреждает об этом при старте — например, `module subscribe: route GET /subscribe/lists is shadowed by /subscribe/{nav_id} declared earlier — declare the static route first`: объявляйте конкретные пути раньше общих.
 
 ## Навигатор: папки и карточки
 
@@ -124,7 +124,7 @@ SETTINGS = [
 - в `/api/menu` отдаётся `has_settings`, а на экране модуля в сайдбаре появляется шестерёнка «Настройки» (`/module/<name>/settings`);
 - модуль читает значения: `get_module_settings(session, "<name>", SECRET_KEY)`.
 
-Ещё можно объявить `OPTIONAL = ["satellites"]` (необязательные соседи) и `REQUIRES = ["coder"]` (без них `create_app` упадёт с понятной ошибкой).
+Можно объявить `REQUIRES = ["coder"]` — без обязательных соседей `create_app` упадёт с понятной ошибкой.
 
 ## Данные экземпляра модуля
 
@@ -142,7 +142,7 @@ rows = await select_rows(session, nav_id, "lists")
 
 ```bash
 neurocad-dev module version mail              # показать версию
-neurocad-dev module version mail --set 0.2.0  # package.json + module.py + git tag v0.2.0
+neurocad-dev module version mail --set 0.2.0  # package.json + module.py (+ git-тег, если папка модуля — отдельный репозиторий)
 neurocad-dev module check orders              # имя свободно?
 neurocad-dev module list                      # модули из реестра (версия, source)
 neurocad-dev module info mail                 # карточка из реестра
@@ -153,7 +153,7 @@ neurocad-dev module info mail                 # карточка из реест
 ## Расширение и замена компонентов ядра
 
 - **контракты сервисов** (`neurocad_dev.core.contracts`): `register("auth_service", factory)` — подменить `auth_service`, `admin_service`, `role_service`, `nav_service`, `mailer`, `captcha`, `llm`; два модуля не могут заменить одно имя — ошибка старта;
-- **наборы роутов**: `REPLACES = ["routes:admin"]` в `module.py` — вместо `/admin/*` (имена: `auth`, `nav`, `profile`, `admin`, `blog`, `htmltemplate`, `webapp`, `catalog`, `starter`, `chat`);
+- **наборы роутов**: `REPLACES = ["routes:admin"]` в `module.py` — вместо `/api/admin/*`; имена: `auth` (`/api/auth/*`), `nav` (`/api/nav/*`), `profile` (`/api/profile/*`), `admin` (`/api/admin/*`), `blog` (`/api/blog/*`), `htmltemplate` (`/api/htmltemplate/*`), `webapp` (`/api/webapp/*`), `catalog` (`/api/catalog/*`), `starter` (`/api/menu` и адаптеры форм), `chat` (`/api/chat/*`, только при `starter=True`);
 - **UI**: `replaces` и `menu` в `defineModule` (см. выше).
 
 ## Внешние базы данных (RAW SQL)
