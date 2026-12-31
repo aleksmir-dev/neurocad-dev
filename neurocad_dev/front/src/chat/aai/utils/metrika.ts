@@ -6,9 +6,15 @@
  * функция просто ничего не делает.
  */
 
-// Счётчик берётся из env сборки (VITE_YM_COUNTER), иначе — счётчик neurocad.ru.
-const _env_counter = Number((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_YM_COUNTER || 0)
-const COUNTER_ID = Number.isFinite(_env_counter) && _env_counter > 0 ? _env_counter : 110208617
+// Счётчики neurocad.ru (цели шлём во все): основной 110208617 + 116519144.
+// Дополнительные можно задать через env VITE_YM_COUNTER (через запятую).
+const DEFAULT_COUNTERS = [110208617, 116519144]
+const _env_raw = String((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_YM_COUNTER || "")
+const _env_counters = _env_raw
+  .split(",")
+  .map((x) => Number(x.trim()))
+  .filter((n) => Number.isFinite(n) && n > 0)
+const COUNTER_IDS: number[] = _env_counters.length ? _env_counters : DEFAULT_COUNTERS
 
 type GoalName = 'register' | 'login' | 'chat_message' | 'payment' | 'topup'
 
@@ -22,9 +28,11 @@ declare global {
 export function reachGoal(goal: GoalName, params?: Record<string, unknown>) {
   try {
     if (typeof window === 'undefined' || typeof window.ym !== 'function') return
-    window.ym(COUNTER_ID, 'reachGoal', goal)
-    if (params) {
-      window.ym(COUNTER_ID, 'params', params as unknown as string)
+    for (const id of COUNTER_IDS) {
+      window.ym(id, 'reachGoal', goal)
+      if (params) {
+        window.ym(id, 'params', params as unknown as string)
+      }
     }
   } catch {
     // метрика не должна ломать приложение
