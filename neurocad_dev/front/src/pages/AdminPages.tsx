@@ -405,10 +405,11 @@ function AdminBalanceCell({ userId }: { userId: number }) {
 
   useEffect(() => {
     let alive = true;
-    call<{ balance_rub?: number }>("GET", "/api/billing/admin/balance", { query: { user_id: userId } })
+    call<{ balanceRub?: number; balance_rub?: number }>("GET", "/api/billing/admin/balance", { query: { user_id: userId } })
       .then((r) => {
         if (!alive) return;
-        const b = typeof r?.balance_rub === "number" ? r.balance_rub : 0;
+        const raw = r?.balanceRub ?? r?.balance_rub;
+        const b = typeof raw === "number" ? raw : 0;
         setBalance(b);
         setText(b.toFixed(2));
       })
@@ -431,10 +432,11 @@ function AdminBalanceCell({ userId }: { userId: number }) {
     }
     setBusy(true);
     try {
-      const r = await call<{ balance_rub?: number }>("POST", "/api/billing/admin/balance", {
+      const r = await call<{ balanceRub?: number; balance_rub?: number }>("POST", "/api/billing/admin/balance", {
         body: { user_id: userId, balance_rub: n },
       });
-      const b = typeof r?.balance_rub === "number" ? r.balance_rub : n;
+      const _raw = r?.balanceRub ?? r?.balance_rub;
+      const b = typeof _raw === "number" ? _raw : n;
       setBalance(b);
       setText(b.toFixed(2));
       toast("Остаток баланса обновлён", "success");
