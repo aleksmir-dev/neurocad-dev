@@ -110,16 +110,102 @@ export function ChatDockWidget() {
     return <div className="chat-dock-note">Готовим ассистента…</div>;
   }
   if (!config.llm.configured && !agent) {
-    return (
-      <div className="chat-dock-note">
-        Ключ модели не задан. Администратор вводит его в <b>Настройки → ИИ</b> — это
-        общий ключ, в браузер он не попадает.
-      </div>
-    );
+    // Своего ключа модели нет — вопросы уходят в базу знаний сайта
+    // (POST /api/help/ask): лимит 20/час по IP, ответы с источниками.
+    return <HelpAskFallback />;
   }
   return (
     <div className="chat-dock-chat">
       <PortedChat />
+    </div>
+  );
+}
+
+/**
+ * Чат на базе знаний сайта для установок без своего ключа модели.
+ * Вопросы идут в POST /api/help/ask (лимит 20/час по IP, заголовки
+ * X-RateLimit-*), ответы — с ссылками на статьи.
+ */
+function HelpAskFallback() {
+  const [items, setItems] = useState<{ q: string; a: string; sources: { title: string; url: string }[]; error?: boolean }[]>([]);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("Бесплатная база знаний: 20 вопросов в час.");
+
+  const submit = async () => {
+    const q = value.trim();
+    if (!q || busy) return;
+    setValue("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/help/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q }),
+      });
+      const remaining = res.headers.get("X-RateLimit-Remaining");
+      setNote(remaining != null ? `Осталось бесплатных вопросов: ${remaining}` : "");
+      if (res.ok) {
+        const data = (await res.json()) as { answer?: string; sources?: { title: string; url: string }[] };
+        setItems((prev) => [...prev, { q, a: data.answer || "", sources: data.sources || [] }]);
+      } else {
+        let msg = "База знаний недоступна.";
+        try {
+          const data = (await res.json()) as { detail?: string };
+          if (data.detail) msg = data.detail;
+        } catch {
+          /* не JSON — оставляем общий текст */
+        }
+        setItems((prev) => [...prev, { q, a: msg, sources: [], error: true }]);
+      }
+    } catch {
+      setItems((prev) => [...prev, { q, a: "Нет доступа к базе знаний — проверьте сеть.", sources: [], error: true }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="chat-dock-chat" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "12px", display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="chat-dock-note" style={{ padding: "0 4px" }}>
+          Ключ модели не задан — отвечает база знаний сайта.
+        </div>
+        {items.map((item, i) => (
+          <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ alignSelf: "flex-end", background: "var(--accent)", color: "#fff", borderRadius: "14px 14px 4px 14px", padding: "8px 12px", fontSize: 14, maxWidth: "85%" }}>
+              {item.q}
+            </div>
+            <div style={{ fontSize: 14, lineHeight: 1.55, color: item.error ? "var(--danger)" : "var(--text)" }}>{item.a}</div>
+            {item.sources.length > 0 ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                {item.sources.map((s, j) => (
+                  <a key={j} href={s.url} target="_blank" rel="noreferrer" style={{ fontSize: 12.5, color: "var(--accent)" }}>
+                    {s.title}
+                  </a>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <div style={{ flex: "none", padding: "0 12px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+        {note ? <div style={{ fontSize: 11.5, color: "var(--text-muted)", textAlign: "center" }}>{note}</div> : null}
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void submit();
+            }}
+            placeholder="Спросите про сервис…"
+            style={{ flex: 1, padding: "10px 12px", borderRadius: 10, border: "1px solid var(--line)", background: "var(--bg-elevated)", fontSize: 14 }}
+          />
+          <button type="button" onClick={() => void submit()} disabled={busy} className="btn btn-primary" style={{ padding: "0 14px" }}>
+            {busy ? "…" : "→"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
