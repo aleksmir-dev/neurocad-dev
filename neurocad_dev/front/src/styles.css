@@ -2156,9 +2156,11 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
   .menu-toggle { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; }
   .shell-body { grid-template-columns: minmax(0, 1fr); }
   .sidebar { display: none; }
+  /* бургер справа — и меню выезжает справа (а не слева) */
   .sidebar.sidebar-open {
-    display: flex; position: fixed; inset: var(--header-h) auto 0 0; width: 260px; z-index: 45;
-    height: auto; box-shadow: var(--shadow-lg);
+    display: flex; position: fixed; inset: var(--header-h) 0 0 auto; width: 260px; z-index: 45;
+    height: auto; border-right: 0; border-left: 1px solid var(--line);
+    box-shadow: -4px 0 18px rgba(23, 37, 58, 0.07);
   }
   .sidebar-backdrop { position: fixed; inset: var(--header-h) 0 0 0; background: rgba(15, 20, 30, .25); z-index: 44; }
   .menu-toggle { display: inline-flex; }
