@@ -1986,6 +1986,7 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 .chat-dock [class*="_hint_"] { font-size: 14px; }
 .chat-dock [class*="_caveat_"] { font-size: 11.5px; }
 /* контент чата в доке: те же 12px от краёв, что у шапки панели */
+.chat-dock [class*="_container_"] { scrollbar-gutter: stable; }
 .chat-dock [class*="_column_"] {
   width: auto; max-width: 100%;
   margin-left: 0; margin-right: 0;
@@ -1996,7 +1997,7 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 .chat-dock [class*="_inputDock_"] > * { width: 100%; max-width: 100%; margin-left: 0; margin-right: 0; }
 .chat-dock [class*="_inputContainer_"] {
   width: auto !important; max-width: none !important;
-  margin-left: 0 !important; margin-right: 0 !important;
+  margin-left: 12px !important; margin-right: 12px !important;
   align-self: stretch;
 }
 /* Подложка дока на узком экране (оверлей поверх контента); на широком не нужна. */
