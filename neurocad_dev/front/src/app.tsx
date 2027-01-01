@@ -16,6 +16,7 @@ import { BrowserRouter } from "react-router-dom";
 import { AppRoutes } from "./AppRoutes";
 import { registerChatWidget } from "./components/ChatDock";
 import { ChatDockWidget } from "./chat/ChatDockWidget";
+import { Splash } from "./components/Splash";
 import { ToastProvider } from "./components/ui";
 import { AuthProvider } from "./lib/auth";
 import { installModule } from "./lib/modules";
@@ -61,10 +62,16 @@ export function AppShell(): ReactNode {
 /** Mounts the SPA into #root; plugin bundles are loaded first. */
 export async function startApp(): Promise<void> {
   exposeRegistry();
-  await loadPluginBundles();
   const root = document.getElementById("root");
   if (!root) throw new Error("#root not found");
-  createRoot(root).render(<AppShell />);
+  const rootHandle = createRoot(root);
+  // Сначала показываем только заглушку-загрузку: плагины (экраны модулей) и
+  // данные ещё грузятся, но пользователь не видит ни пустого экрана, ни
+  // карточек, которые вот-вот сменятся посадочной. Рендерим скрыто, а
+  // результат (оболочку) показываем, когда все экраны установлены.
+  rootHandle.render(<Splash />);
+  await loadPluginBundles();
+  rootHandle.render(<AppShell />);
 }
 
 /** Bundles served at /ui/<name>.js that call installModule themselves. */

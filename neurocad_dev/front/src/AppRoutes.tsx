@@ -9,6 +9,7 @@ import { api } from "./lib/api";
 import { useAuth } from "./lib/auth";
 import { readLastCard } from "./lib/lastCard";
 import { Card, Loading } from "./components/ui";
+import { Splash } from "./components/Splash";
 import { AdminOverviewPage, AdminUsersPage } from "./pages/AdminPages";
 import { AdminSettingsPage, UserSettingsPage } from "./pages/SettingsPage";
 import { SectionSettingsPage } from "./pages/SettingsSectionsPage";
@@ -127,16 +128,6 @@ function ModuleOrHome() {
     );
   }
   return <Navigate to="/" replace />;
-}
-
-function Splash() {
-  return (
-    <div className="auth-wrap">
-      <Card>
-        <Loading label="Загрузка…" />
-      </Card>
-    </div>
-  );
 }
 
 /**
