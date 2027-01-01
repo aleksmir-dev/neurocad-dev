@@ -46,10 +46,15 @@ function HomeRoute() {
   // навигатора: не редиректим на домашнюю страницу проекта (напр. /assistent).
   const skipLanding = new URLSearchParams(location.search).get("nav") === "1";
   const [redirecting, setRedirecting] = useState(false);
+  // Пока /api/menu не ответил, решение «куда вести с главной» неизвестно.
+  // Держим Splash, чтобы навигатор не промелькивал перед редиректом на
+  // посадочную (после ответа либо уходим на target, либо рисуем навигатор).
+  const [homeChecked, setHomeChecked] = useState(false);
   useEffect(() => {
     if (loading) return;
     if (skipLanding) {
       setRedirecting(false);
+      setHomeChecked(true);
       return;
     }
     let alive = true;
@@ -74,16 +79,19 @@ function HomeRoute() {
         if (target && window.location.pathname !== target) {
           setRedirecting(true);
           navigate(target, { replace: true });
+          return;
         }
+        setHomeChecked(true);
       })
       .catch(() => {
         /* нет меню — покажем навигатор как раньше */
+        if (alive) setHomeChecked(true);
       });
     return () => {
       alive = false;
     };
   }, [loading, user, navigate, skipLanding]);
-  if (loading || redirecting) return <Splash />;
+  if (loading || redirecting || !homeChecked) return <Splash />;
   return (
     <Layout data-guest={!user || undefined}>
       <Overridable pattern="/">
