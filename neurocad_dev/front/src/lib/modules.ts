@@ -288,15 +288,24 @@ export function resetModules(): void {
 // ---------------------------------------------------------------------------
 // Screens stored inside a module folder: <root>/core/<module>/front/entry.tsx
 //
-// Vite resolves this glob at build time: copying a module folder into the
+// Vite resolves these globs at build time: copying a module folder into the
 // project and rebuilding is enough — there is no list to maintain. The entry
 // itself calls installModule(...) with the routes it owns (its default export
 // is offered as `Page`). The SPA publishes installModule on window before the
 // app renders (see main.tsx).
+//
+// Два корня модулей:
+//   • ``~/app/core`` — проект (проект сам решает, какие папки лежат рядом);
+//   • ``@assistent/app/core`` — бесплатная библиотека assistent; проекты на
+//     её основе определяют alias ``@assistent`` (остальные — на несуществующий
+//     путь, тогда этот glob ничего не добавляет).
 // ---------------------------------------------------------------------------
 // ~/ is the project root (the project's vite.config aliases it): modules
 // live there in app/core/<module>/front/entry.tsx, outside this package.
-const bundled = import.meta.glob('~/app/core/*/front/entry.{tsx,ts,jsx,js}', { eager: true });
+const bundled = Object.assign(
+  import.meta.glob('~/app/core/*/front/entry.{tsx,ts,jsx,js}', { eager: true }),
+  import.meta.glob('@assistent/app/core/*/front/entry.{tsx,ts,jsx,js}', { eager: true }),
+);
 
 /** Screen files found at build time — handy for diagnostics and tests. */
 export const bundledEntries: string[] = Object.keys(bundled);
