@@ -2182,6 +2182,19 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
      (аккордеон) — в топбаре не дублируем */
   .topbar-user { display: none; }
 }
+/* Планшет (961–1024px): чат — тоже оверлей поверх контента, как на телефоне
+   (на широком экране он встроен в сетку и не загораживает лендинг). */
+@media (min-width: 961px) and (max-width: 1024px) {
+  .chat-dock {
+    position: absolute; top: 0; right: 0; bottom: 0; width: min(420px, 100vw) !important;
+    max-width: none; height: auto; z-index: 50; box-shadow: var(--shadow-lg);
+  }
+  .chat-dock-backdrop {
+    display: block; position: absolute; inset: 0; z-index: 49;
+    background: rgba(15, 20, 30, .25);
+  }
+  .chat-dock-resizer { display: none; }
+}
 @media (max-width: 760px) {
   .topbar { height: var(--header-h); flex-wrap: nowrap; padding: 0 10px; gap: 6px; }
   /* заголовок раздела на узком экране — крупнее и в потоке (между брендом и

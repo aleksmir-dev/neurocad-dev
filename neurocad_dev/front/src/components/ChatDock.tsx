@@ -123,11 +123,6 @@ export function ChatDock() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agent?.module, chatReady, chatActiveId]);
 
-  useEffect(() => {
-    const narrow = window.matchMedia("(max-width: 960px)").matches;
-    localStorage.setItem(narrow ? "neurocad:chat-open-mobile" : "neurocad:chat-open", open ? "1" : "0");
-  }, [open]);
-
   const current = widget.current;
   if (!current) return null;
 
