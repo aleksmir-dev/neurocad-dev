@@ -2007,7 +2007,8 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 
 .chat-dock-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 12px; border-bottom: 1px solid var(--line); flex: none;
+  /* высота — как у панели инструментов редактора (htmledit): 42px + рамка */
+  height: 43px; padding: 0 12px; border-bottom: 1px solid var(--line); flex: none;
 }
 .chat-dock-heading { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; }
 .chat-dock-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 15.5px; }
