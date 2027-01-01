@@ -2153,6 +2153,8 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
   .topbar-title {
     grid-column: 2; grid-row: 1; position: static; transform: none;
     max-width: 46vw; min-width: 0; justify-content: center; text-align: center;
+    /* длинное название не должно наезжать на «Ассистент»/бургер */
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .menu-toggle { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; }
   .shell-body { grid-template-columns: minmax(0, 1fr); }
@@ -2207,7 +2209,6 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
   .topbar-account .hide-sm { display: none; }
   .app-statusbar { min-height: 22px; padding: 2px 10px; font-size: 11.5px; }
   .app-footer { padding: 5px 10px; gap: 4px 8px; font-size: 11.5px; }
-  .footer-copy { flex-basis: 100%; }
   .footer-links { gap: 6px; }
   /* на узком экране ссылки — иконки-«шарики», текст скрыт */
   .footer-link {
@@ -2226,7 +2227,7 @@ button.sidebar-link { width: 100%; background: none; border: 0; cursor: pointer;
 /* Очень узкий экран (телефон): длинный заголовок раздела не помещается между
    «Ассистент» и бургером — в шапке остаются только логотип и кнопка меню.
    Название раздела по-прежнему видно в статусбаре снизу и в заголовке страницы. */
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .topbar-title { display: none; }
 }
 
