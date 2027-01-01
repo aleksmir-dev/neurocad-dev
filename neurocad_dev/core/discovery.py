@@ -81,25 +81,50 @@ def _code_file(entry: Path, name: str) -> Path | None:
     return None
 
 
-def iter_module_names(package: str) -> Iterator[tuple[str, str]]:
-    """Yield ``(name, dotted path)`` for every module folder, sorted by name."""
+def _root_dirs(package: str) -> list[Path]:
+    """All physical roots of the package (namespace packages can have many).
+
+    ``app.core`` может быть namespace-пакетом сразу из нескольких мест:
+    проект кладёт свои модули в ``app/core`` рядом с собой, а установленная
+    библиотека (например ``assistent``) добавляет свои. Первый корень
+    главнее: при одинаковых именах модулей выигрывает проект.
+    """
     try:
-        root = import_module(package)
+        imported = import_module(package)
     except ImportError as exc:
         raise ModuleNotFoundError(
             f"module root '{package}' is not importable — pass the dotted path "
             f"of the package that contains your modules"
         ) from exc
+    roots: list[Path] = []
+    for entry in imported.__path__:
+        path = Path(entry)
+        if path.is_dir() and path not in roots:
+            roots.append(path)
+    return roots
 
-    root_dir = Path(root.__path__[0])
-    for entry in sorted(root_dir.iterdir(), key=lambda p: p.name):
-        if not entry.is_dir() or entry.name.startswith(_SKIP_PREFIXES):
-            continue
-        if not entry.name.isidentifier():
-            continue  # "my-module" cannot be imported by name: not a module
-        if not has_code(entry, entry.name):
-            continue  # a folder of helpers, not a module — nothing to register
-        yield entry.name, f"{package}.{entry.name}"
+
+def _iter_root_entries(package: str) -> Iterator[tuple[str, str, Path]]:
+    """Yield ``(name, dotted, dir)`` across every root; first root wins a name."""
+    seen: set[str] = set()
+    for root in _root_dirs(package):
+        for entry in sorted(root.iterdir(), key=lambda p: p.name):
+            if not entry.is_dir() or entry.name.startswith(_SKIP_PREFIXES):
+                continue
+            if not entry.name.isidentifier():
+                continue  # "my-module" cannot be imported by name: not a module
+            if entry.name in seen:
+                continue  # проект переопределяет модуль библиотеки
+            if not has_code(entry, entry.name):
+                continue  # a folder of helpers, not a module — nothing to register
+            seen.add(entry.name)
+            yield entry.name, f"{package}.{entry.name}", entry
+
+
+def iter_module_names(package: str) -> Iterator[tuple[str, str]]:
+    """Yield ``(name, dotted path)`` for every module folder, sorted by name."""
+    for name, dotted, _entry in _iter_root_entries(package):
+        yield name, dotted
 
 
 def front_entries(package: str) -> dict[str, Path]:
@@ -110,20 +135,26 @@ def front_entries(package: str) -> dict[str, Path]:
     to be edited anywhere. The entry file is bundled by Vite through a glob
     (see ``neurocad_dev/front/src/lib/modules.ts``).
     """
-    root = import_module(package)
     entries: dict[str, Path] = {}
-    for entry in sorted(Path(root.__path__[0]).iterdir(), key=lambda p: p.name):
-        if not entry.is_dir() or entry.name.startswith(_SKIP_PREFIXES):
-            continue
+    for name, _dotted, entry in _iter_root_entries(package):
         candidate = entry / FRONT_DIR / FRONT_ENTRY
         if candidate.is_file():
-            entries[entry.name] = candidate
+            entries[name] = candidate
     return entries
+
+
+def _module_dir(package: str, name: str) -> Path:
+    """Folder of the module ``name`` across the roots of ``package``."""
+    for root in _root_dirs(package):
+        entry = root / name
+        if entry.is_dir() and has_code(entry, name):
+            return entry
+    raise ImportError(f"module folder '{package}/{name}' has no code to import")
 
 
 def load_module(package: str, name: str) -> Module:
     """Import one module folder and wrap its ``router`` into a :class:`Module`."""
-    entry = Path(import_module(package).__path__[0]) / name
+    entry = _module_dir(package, name)
     has_inits = entry.joinpath("__init__.py").is_file()
     if has_inits:
         imported: Any = import_module(f"{package}.{name}")

@@ -278,7 +278,10 @@ def create_app(
             if settings_router is not None:
                 app.include_router(settings_router)
         package = import_module(auto_discover)
-        manager.module_roots[Path(package.__path__[0])] = auto_discover
+        # namespace-пакет может иметь несколько корней (проект + библиотека):
+        # регистрируем все, чтобы база знаний и менеджер видели модули в каждом.
+        for root_path in package.__path__:
+            manager.module_roots[Path(root_path)] = auto_discover
         # Межмодульные зависимости: REQUIRED (REQUIRES) и необязательные (OPTIONAL)
         # в module.py. Без обязательного соседа модуль не сможет работать —
         # падаем с понятным списком; опциональные просто отмечаем в логе.
