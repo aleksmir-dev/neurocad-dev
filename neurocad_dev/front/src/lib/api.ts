@@ -31,7 +31,7 @@ export interface Profile {
   bio: string | null;
   locale: string;
   timezone: string;
-  /** персональная стартовая страница (напр. /core/coder_client/64), пусто — по умолчанию */
+  /** персональная стартовая страница (напр. /core/<модуль>/<id>), пусто — по умолчанию */
   homePath?: string | null;
 }
 

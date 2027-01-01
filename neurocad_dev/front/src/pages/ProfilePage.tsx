@@ -163,13 +163,13 @@ export function ProfilePage() {
                 inputMode="tel"
               />
             </Field>
-            <Field label="Стартовая страница" htmlFor="homePath" hint="Куда вести с главной «/» после входа; пусто — навигатор (напр. /core/coder_client/64)">
+            <Field label="Стартовая страница" htmlFor="homePath" hint="Куда вести с главной «/» после входа; пусто — навигатор (напр. /core/<модуль>/<id>)">
               <input
                 id="homePath"
                 className="input"
                 value={homePath}
                 onChange={(e) => setHomePath(e.target.value)}
-                placeholder="/core/coder_client/64"
+                placeholder="/core/<модуль>/<id>"
               />
             </Field>
             <Field label="О себе" htmlFor="bio" hint="До 500 символов">

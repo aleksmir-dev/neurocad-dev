@@ -32,7 +32,7 @@ export function ChatDockWidget() {
   const [config, setConfig] = useState<ChatConfig | null>(null);
   const [error, setError] = useState("");
   const setSiderCollapsed = useSettings((s) => s.siderCollapsed);
-  // Агент открытого модуля (coder, coder_client …): его чат идёт через свой API
+  // Агент открытого модуля (если модуль его зарегистрировал): его чат идёт через свой API
   // модуля (direct), системный ключ модели для него не нужен.
   const [agent, setAgent] = useState<ReturnType<typeof activeModuleAgent>>(() => activeModuleAgent());
   useEffect(() => {
