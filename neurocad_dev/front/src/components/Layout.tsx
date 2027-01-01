@@ -81,6 +81,9 @@ type MenuItem = {
   external?: boolean;
   /** действие по клику (пункт-кнопка, не ссылка): напр. «Выйти из приложения» */
   onClick?: () => void;
+  /** не подсвечивать пункт как активный (напр. пункты с ?tab= — react-router
+   *  сравнивает только путь, и все пункты одного экрана стали бы «активными») */
+  noActive?: boolean;
 };
 
 /** Заголовок раздела в шапке — по адресу (VS Code: заголовок активной вкладки). */
@@ -448,6 +451,9 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
           label: String(it.title || it.key || ""),
           icon: iconFor(it.icon),
           end: Boolean(it.end),
+          // пункты с ?tab= — активность не подсвечиваем: react-router
+          // сравнивает только путь, и подсветились бы все сразу
+          noActive: true,
         }));
       return [nav, ...extra];
     }
@@ -636,7 +642,7 @@ export function Layout({ children, "data-guest": dataGuest }: PropsWithChildren 
                   key={item.to + item.label}
                   to={item.to}
                   end={item.absolute ? false : item.end}
-                  className={({ isActive }) => `sidebar-link${isActive || (item.absolute && location.pathname === item.to) ? " active" : ""}${item.absolute ? " sidebar-tree-link" : ""}`}
+                  className={({ isActive }) => `sidebar-link${!item.noActive && (isActive || (item.absolute && location.pathname === item.to)) ? " active" : ""}${item.absolute ? " sidebar-tree-link" : ""}`}
                   style={item.depth ? { paddingLeft: 10 + item.depth * 14 } : undefined}
                   onClick={() => setDrawer(false)}
                 >
