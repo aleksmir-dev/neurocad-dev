@@ -1095,7 +1095,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   let toolRounds = 0
   const extraMessages: Parameters<typeof toRequestMessages> extends never ? never : import('../api/types.js').MessageParam[] = []
   try {
-    // Прямой агент модуля (coder → Deep Code, writer → генератор статей):
+    // Прямой агент модуля (если модуль его зарегистрировал):
     // сообщение пользователя уходит агенту как есть, минуя LLM чата.
     const directAgent = activeModuleAgent()
     if (directAgent?.direct && directAgent.run) {

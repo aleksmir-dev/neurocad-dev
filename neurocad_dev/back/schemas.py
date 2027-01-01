@@ -129,7 +129,7 @@ class ProfileUpdateIn(BaseModel):
     bio: str | None = Field(default=None, max_length=500)
     locale: str | None = Field(default=None, max_length=10)
     timezone: str | None = Field(default=None, max_length=64)
-    #: персональная стартовая страница (путь в приложении, напр. /core/coder_client/64)
+    #: персональная стартовая страница (путь в приложении, напр. /core/<модуль>/<navId>)
     home_path: str | None = Field(default=None, max_length=255)
 
 

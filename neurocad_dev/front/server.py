@@ -34,10 +34,6 @@ def active_dist() -> Path:
     return _ACTIVE_DIST or frontend_dir()
 #: API prefixes that must never fall through to the SPA.
 API_PREFIXES = ("/auth", "/profile", "/admin", "/api", "/docs", "/redoc", "/openapi.json")
-#: POST-префиксы API: браузерная навигация сюда не летит, а экраны с тем же
-#: адресом (например модуль «coder» живёт и в API, и в UI) должны отдавать SPA
-API_WRITE_PREFIXES = ("/chat", "/coder")
-
 _PLACEHOLDER = """<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><title>neurocad-dev</title></head>
 <body style="font-family:system-ui;padding:40px;line-height:1.6">
@@ -116,11 +112,9 @@ def mount_frontend(app: FastAPI, *, directory: str | Path | None = None) -> bool
         # Явный запрос JSON (fetch/XHR) на API-адрес никогда не получает HTML —
         # это обещает разработчику JSON-ошибку вместо страницы. Браузерное
         # открытие (Accept: text/html) попадает сюда, только если GET не
-        # ответил сам: без Catch-all иначе экран модуля по адресу API (/coder,
+        # ответил сам: без Catch-all иначе экран модуля по адресу API (/<модуль>,
         # /chat) вернул бы 405 «method not allowed».
         if first in API_PREFIXES and "text/html" not in accepts:
-            raise HTTPException(status_code=404, detail="Not Found")
-        if first in API_WRITE_PREFIXES and full_path.count("/") > 0 and "text/html" not in accepts:
             raise HTTPException(status_code=404, detail="Not Found")
         candidate = (dist / full_path).resolve()
         if full_path and candidate.is_file() and dist in candidate.parents:

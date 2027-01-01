@@ -133,7 +133,7 @@ export type Session = {
   messages: Message[]
   /** undefined 表示线性消息列表；null 表示空会话。 */
   rootMessageId?: string | null
-  /** Модуль-агент, которому принадлежит диалог (coder, writer…); пусто — общий чат. */
+  /** Модуль-агент, которому принадлежит диалог; пусто — общий чат. */
   agent?: string
 }
 

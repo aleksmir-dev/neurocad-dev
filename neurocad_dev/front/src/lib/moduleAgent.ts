@@ -11,8 +11,8 @@
 // Модуль регистрирует агента сам (никакого хардкода имён модулей в библиотеке):
 //
 //   useModuleAgent({
-//     module: "coder",
-//     title: "Генератор кода",
+//     module: "<имя модуля>",
+//     title: "…",
 //     prompt: "…когда открыт «Генератор кода», ты — его агент…",
 //     tools: [{ name: "coder_task", description: "…", input_schema: {…} }],
 //     runTool: async (name, input) => ({ content: JSON.stringify({ ok: true }) }),
@@ -44,7 +44,7 @@ export type ModuleAgentProgress = string | { steps: ModuleAgentStep[] };
 
 /** Агент модуля, который забирает правый чат, пока экран модуля открыт. */
 export type ModuleAgent = {
-  /** имя модуля (как в nc_modules: coder, writer, …) */
+  /** имя модуля (как в nc_modules) */
   module: string;
   /**
    * ключ экземпляра модуля (например ``blog:4`` — карточка-посадочная).

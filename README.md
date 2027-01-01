@@ -416,7 +416,7 @@ SETTINGS = [
     {"key": "imap_port", "label": "Порт", "type": "int", "default": 993},
     {"key": "password", "label": "Пароль", "type": "str", "secret": True},
 ]
-REQUIRES = ["coder"]          # обязательные: без них create_app упадёт с понятной ошибкой
+REQUIRES = ["<модуль>"]       # обязательные: без них create_app упадёт с понятной ошибкой
 ```
 
 Что даёт `SETTINGS`:

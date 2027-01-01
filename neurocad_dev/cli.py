@@ -162,14 +162,7 @@ def _module_audit(path: str = ".") -> int:
             bad = sorted({t for t in types if t not in ("bool", "str", "text", "int", "choice")})
             if bad:
                 problems.append(f"{name}: SETTINGS неизвестный тип: {', '.join(bad)}")
-        # 3) REQUIRES
-        rm = re.search(r'^REQUIRES\s*=\s*\[(.*?)\]', src, re.M | re.S)
-        if rm:
-            for dep in re.findall(r'"([^"]+)"', rm.group(1)):
-                if dep not in names and dep not in ("coder", "writer"):
-                    # coder/writer могут идти позже по алфавиту — проверим после цикла
-                    pass
-    # REQUIRES после сбора всех имён
+    # 3) REQUIRES — после сбора всех имён (зависимость может идти позже по алфавиту)
     for name in names:
         src = (root / name / "module.py").read_text(encoding="utf-8")
         rm = re.search(r'^REQUIRES\s*=\s*\[(.*?)\]', src, re.M | re.S)

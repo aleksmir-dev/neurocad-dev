@@ -147,12 +147,17 @@ async def main() -> None:
         check((await root.get(f"/demo/instances/{demo_id}")).json()["nav_id"] == demo_id,
               "the module receives its own nav_id")
 
+        # Имя карточки не уникально (миграция 0012): на одном уровне можно
+        # создать вторую карточку с тем же названием — различаются по id.
         duplicate = await root.post("/api/nav", json={"name": "Бэкапы", "module": "demo", "parent_id": root_id})
-        check(duplicate.status_code == 409, "same name in the same folder is refused")
+        check(duplicate.status_code == 201, "same name in the same folder is allowed")
+        check(duplicate.json()["id"] != demo_id, "the duplicate is a distinct card")
+        await root.delete(f"/api/nav/{duplicate.json()['id']}")
         cycle = await root.patch(f"/api/nav/{root_id}", json={"parent_id": demo_id})
         check(cycle.status_code == 422, "moving a node into its own descendant is refused")
         same_root = await root.post("/api/nav", json={"name": "Главное", "card_type": "folder"})
-        check(same_root.status_code == 409, "duplicate root names are refused too")
+        check(same_root.status_code == 201, "duplicate root names are allowed too")
+        await root.delete(f"/api/nav/{same_root.json()['id']}")
 
         tree = (await root.get("/api/nav/tree", params={"space": "personal"})).json()
         # по ТЗ навигатора: в дереве супер-админа есть системная папка «Пользователи»
@@ -161,7 +166,7 @@ async def main() -> None:
         check(any(i["name"] == "Пользователи" for i in tree["items"]), "system folder «Пользователи» is present")
         kids = [c["name"] for c in root_items[0]["children"]]
         check(kids == ["Бэкапы"], f"children come with the card ({kids})")
-        check(tree["spaces"] == ["personal", "shared"], "a user may switch spaces")
+        check(tree["spaces"] == ["shared", "personal"], "a user may switch spaces")
         node = (await root.get(f"/api/nav/{root_id}")).json()
         check([c["name"] for c in node["children"]] == ["Бэкапы"], "children are returned with the card")
 
@@ -223,7 +228,11 @@ async def main() -> None:
         await root.delete(f"/api/nav/{nested['id']}")
 
         print("4. a guest sees only the shared space")
-        await root.post(f"/api/nav/{root_id}/share", json={"shared": True})
+        # «Общее» — корни дерева суперадмина (отдельного /share в 0.10.x нет:
+        # карточку открывает роль — PUT /api/nav/{id}/roles).
+        granted = await root.put(f"/api/nav/{root_id}/roles",
+                                 json={"role": "guest", "can_read": True, "can_write": False})
+        check(granted.status_code == 200, "superadmin opens the card to the guest role")
         tree = (await guest.get("/api/nav/tree", params={"space": "shared"})).json()
         check(tree["is_guest"] is True, "guest is flagged")
         check(tree["spaces"] == ["shared"], "guest gets no space switch")
@@ -234,13 +243,16 @@ async def main() -> None:
         check(all(i["can_edit"] is False for i in tree["items"]), "guest may not edit shared cards")
         asked_personal = (await guest.get("/api/nav/tree", params={"space": "personal"})).json()
         check(asked_personal["space"] == "shared", "asking for personal space falls back to shared")
-        check(asked_personal["items"] == [], "the guest's personal space is always empty")
+        # личного дерева у гостя нет: запрос personal отдаёт общее дерево
+        check([i["name"] for i in asked_personal["items"]] == names,
+              "the guest's personal space is the shared tree")
         check((await guest.post("/api/nav", json={"name": "X"})).status_code == 403, "guest cannot create cards")
         check((await guest.patch(f"/api/nav/{root_id}", json={"name": "Взлом"})).status_code == 403,
               "guest cannot rename a shared card")
         check((await guest.delete(f"/api/nav/{root_id}")).status_code == 403, "guest cannot delete")
-        check((await guest.get(f"/api/nav/{root_id}")).status_code == 200, "guest may open the card")
-        check((await guest.get(f"/api/nav/{root_id}")).json()["can_edit"] is False, "…read-only inside")
+        opened = await guest.get(f"/api/nav/{root_id}")
+        check(opened.status_code == 200, "guest may open the card")
+        check(opened.json()["can_edit"] is False, "…read-only inside")
 
         print("5. rights decide visibility (no right = no card)")
         roles = {r["code"]: r for r in (await root.get("/api/core/roles")).json()}
@@ -294,7 +306,13 @@ async def main() -> None:
         ann = httpx.AsyncClient(base_url=base, timeout=10)
         await ann.post("/api/auth/login", json={"identifier": "ann@example.com", "password": "ann-password-123"})
         cfg = (await ann.get("/api/auth/config")).json()
-        check([m["name"] for m in cfg["modules"]] == ["demo"], "a custom role sees only its module")
+        # modules в /api/auth/config — список модулей для диалога «Добавить»
+        # в личной папке (все установленные); права роли видны в дереве:
+        cfg_modules = {m["name"] for m in cfg["modules"]}
+        check({"demo", "lab"} <= cfg_modules, f"a logged-in user may create cards of any module ({sorted(cfg_modules)})")
+        ann_tree = (await ann.get("/api/nav/tree", params={"space": "shared"})).json()
+        check([i["name"] for i in ann_tree["items"]] == ["Главное"],
+              "a custom role sees the shared root (plain card), not module cards it lacks rights on")
         await ann.aclose()
         await root.post("/api/admin/users", json={"email": "ann2@example.com", "username": "ann2",
                                              "password": "ann2-password-123", "role": "user"})
@@ -313,22 +331,41 @@ async def main() -> None:
                                              "password": "bob-password-123", "role": "user"})
         await user.post("/api/auth/login", json={"identifier": "bob@example.com", "password": "bob-password-123"})
         own = (await user.get("/api/nav/tree", params={"space": "personal"})).json()["items"]
-        # по ТЗ: у пользователя в личном дереве — его папка (user:<id>), чужих карточек нет
+        # личное пространство пользователя = содержимое его папки (user:<id>);
+        # в свежей базе она пуста, чужих карточек (корня суперадмина) там нет
         check(all(i["name"] != "Главное" for i in own), "bob does not see root's cards")
-        check(any(i["name"] == "bob" for i in own), "bob has his own folder in personal space")
+        check(own == [], f"bob's personal space starts empty ({[i['name'] for i in own]})")
+        folders = (await user.get("/api/nav/folders")).json()
+        own_folder = next((f for f in folders if f["depth"] == 0), None)
+        check(own_folder is not None, f"bob has his personal folder ({[f['name'] for f in folders]})")
         shared = (await user.get("/api/nav/tree", params={"space": "shared"})).json()["items"]
         check("Главное" in [i["name"] for i in shared], "bob sees the shared root he may read")
-        created = await user.post("/api/nav", json={"name": "Мой дневник", "card_type": "folder"})
+        created = await user.post("/api/nav", json={"name": "Мой дневник", "card_type": "folder",
+                                                     "parent_id": own_folder["id"]})
         check(created.status_code == 201, "bob creates a card of his own")
+        own = (await user.get("/api/nav/tree", params={"space": "personal"})).json()["items"]
+        check([i["name"] for i in own] == ["Мой дневник"], "the card lands in bob's personal space")
         foreign = await root.get(f"/api/nav/{created.json()['id']}")
-        # по ТЗ: супер-админ видит корни всего дерева (включая папку пользователя)
+        # по ТЗ: супер-админ видит всё дерево (включая папки пользователей)
         check(foreign.status_code == 200, "the superadmin sees the user's folder")
-        forbidden = await user.post(f"/api/nav/{root_id}/share", json={"shared": True})
-        check(forbidden.status_code == 403, "bob cannot share cards he does not own")
-        unshare = await root.post(f"/api/nav/{root_id}/share", json={"shared": False})
-        check(unshare.status_code == 200, "root unshares the subtree")
+        # «Общее» — корни дерева суперадмина; /share больше нет (0.10.x).
+        # Права роли на карточку выдаёт суперадмин: PUT /api/nav/{id}/roles
+        # (без выдачи карточка видна в дереве, но не открывается — 404).
+        before = await user.get(f"/api/nav/{root_id}")
+        check(before.status_code == 404, "a shared card without a role grant cannot be opened")
+        grant = await root.put(f"/api/nav/{root_id}/roles",
+                               json={"role": "user", "can_read": True, "can_write": False})
+        check(grant.status_code == 200, "superadmin opens the card to the 'user' role")
+        opened = await user.get(f"/api/nav/{root_id}")
+        check(opened.status_code == 200, "with the grant bob opens the shared card")
         shared = (await user.get("/api/nav/tree", params={"space": "shared"})).json()["items"]
-        check(shared == [], "shared space is empty after unsharing")
+        check("Главное" in [i["name"] for i in shared], "bob still sees the shared root")
+        await root.delete(f"/api/nav/{root_id}/roles/user")
+        closed = await user.get(f"/api/nav/{root_id}")
+        check(closed.status_code == 404, "closing the card to the role hides it again")
+        shared = (await user.get("/api/nav/tree", params={"space": "shared"})).json()["items"]
+        check("Главное" in [i["name"] for i in shared],
+              "a module-less root still shows in the shared tree")
 
     server.should_exit = True
     await asyncio.sleep(0.3)

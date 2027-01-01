@@ -342,7 +342,7 @@ class NavService:
 
         ``ui_path``/``icon`` come from the module document (``UI_PATH``/``ICON``)
         when the module declares them — that is how a module says "my screen
-        lives at /coder, not at /module/coder".
+        lives at /<name>, not at /module/<name>".
         """
         if not viewer.is_authenticated:
             return []
